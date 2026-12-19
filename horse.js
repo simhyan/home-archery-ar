@@ -148,11 +148,12 @@ export function makeHorse({coat=0,silk='#b3202a',rider=true}={}){
     let lo=-.64,hi=1.75,z,y;for(let i=0;i<13;i++){const k=(lo+hi)/2,a=-k,c=a+k*.95;z=s0[0]+rz(...s1,a)+rz(...s2,c);y=s0[1]+ry(...s1,a)+ry(...s2,c);if(hypot(z,y)>d)lo=k;else hi=k}
     const k=(lo+hi)/2,a0=ang(fz-top[0],fy-top[1])-ang(z,y),a1=a0-k,a2=a1+k*.95,b=L.b;
     b[0].rotation.x=a0-W.pelvis[2];b[1].rotation.x=a1-a0;b[2].rotation.x=a2-a1;b[3].rotation.x=pp-a2;b[4].rotation.x=fp-pp;return d}
-  function update(dt,{speed=0,boost=0,lean=0,spur=0,onStep=null}={}){
+  function update(dt,{speed=0,boost=0,lean=0,spur=0,air=-1,onStep=null}={}){
+    const A=air>0&&air<1?sin(PI*air)**.6:0; // 울타리를 넘는 정도: 앞발을 접고 뒷발을 뒤로 뻗는다
     dt=clamp(dt,0,.1);t+=dt;if(first){v=speed;ln=lean;first=false}
     v=ease(v,max(0,speed),9,dt);ln=ease(ln,lean,6,dt);bo=ease(bo,boost,5,dt);sp=ease(sp,spur,spur>sp?28:9,dt);
     gaitAt(v,G);const [,stride,duty,pLF,pRF,pRH,lF,lH,y1,y2,pit,flx,drop,neck,head]=G,go=ss(.12,.9,v),gal=ss(6,13,v),fr=v/stride;
-    ph=(ph+fr*dt)%1;const C=(c,n=1)=>cos(TAU*n*(ph-c)),idle=1-go,br=sin(t*1.5);
+    ph=(ph+fr*dt*(1-.9*A))%1;const C=(c,n=1)=>cos(TAU*n*(ph-c)),idle=1-go,br=sin(t*1.5);
     // 몸통: 위아래, 앞뒤 기울임, 허리 굽힘(뒷다리를 당겨 모을 때 둥글게)
     const bob=go*(y1*C(.86)+y2*C(.25,2))-drop*go-bo*.02+idle*br*.003,pt=go*pit*C(.13),fl=go*flx*(C(.93)+.15);
     W.root=[R.root[2]+go*.02*C(.4),R.root[1]+bob,pt];B.root.position.y=W.root[1];B.root.position.z=W.root[0];B.root.rotation.x=pt;
@@ -169,11 +170,12 @@ export function makeHorse({coat=0,silk='#b3202a',rider=true}={}){
     const T=stride*duty,off=[pLF,pRF,0,pRH];
     for(let i=0;i<4;i++){const L=legs[i],p=((ph-off[i])%1+1)%1,f=L.f;L.p=world(f?'thorax':'pelvis',L.top[2],L.top[1]);
       const rest=L.hz,cz=mix(rest,f?-.60:.50,gal)+(1-gal)*go*(f?.04:-.03);let z,y=0,fp=0,pp=0;
-      const down=p<duty;if(down&&!L.st&&v>.3&&onStep)onStep(i);L.st=down;
+      const down=p<duty;if(down&&!L.st&&v>.3&&onStep&&A<.1)onStep(i);L.st=down;
       if(down){const s=p/duty,k=ss(.72,1,s)*go;z=cz+(s-.5)*T;fp=-k*(f?.75:.6);pp=sin(min(1,s*1.15)*PI)*(.1+.28*gal)*go-k*.5}
       else{const s=(p-duty)/(1-duty),m=T*(1-duty)/duty*mix(.8,.36,gal),a=cz+T/2,b=cz-T/2,s2=s*s,s3=s2*s;z=(2*s3-3*s2+1)*a+(s3-2*s2+s)*m+(-2*s3+3*s2)*b+(s3-s2)*m;
         const u=f?s**.82:s**.8;y=(f?lF:lH)*sin(PI*u)**1.35*(1+.2*sin(TAU*s));const cu=ss(0,.22,s)*(1-ss(.5,.93,s));
         fp=mix(-(f?.75:.6)*(1-s)*(1-ss(0,.3,s)),-(f?1.5:1.15)*mix(.55,1,gal),cu)+.12*ss(.8,.95,s)*(1-ss(.95,1,s));pp=fp*.82+cu*.1}
+      if(A>0){const late=ss(.35,.8,air);z=mix(z,f?rest-.42+late*.15:rest+mix(.55,-.1,late),A);y=mix(y,f?.5-.25*late:.18+.38*late,A);const q=f?mix(-1.5,-.4,late):mix(-1.2,-.8,late);fp=mix(fp,q,A);pp=mix(pp,q*.8,A)}
       // 발끝이 길을 따라가고, 발굽이 들리면 관절도 함께 올라간다
       z=mix(rest,z,go)+TOE[0];y=y*go;fp*=go;pp*=go;const j=[z-rz(...TOE,fp),y+L.hy+TOE[1]-ry(...TOE,fp)];
       if(f)foreleg(L,j,fp,pp,0);else hindleg(L,j,fp,pp);

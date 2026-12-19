@@ -338,6 +338,14 @@ export function makeItems(){
     for(const l of L)for(const e of[-1,1]){const h=l+e*.72,x0=Math.min(h,l+e*.02),x1=Math.max(h,l+e*.02);S.box(x0,x1,.5,2.1,Z0-.13,Z0-.07,w);S.box(x0+.07,x1-.07,.62,1.26,Z0-.15,Z0-.05,C.wine);S.box(x0+.07,x1-.07,1.34,1.98,Z0-.15,Z0-.05,C.wine);S.box(x0,x1,1.28,1.32,Z0-.155,Z0-.045,C.gold);mark(h,Z0-.1,e*2)}
     const g=S.make();g.setAttribute('hinge',new THREE.BufferAttribute(new Float32Array(hi),3));return g})();
   sg.boundingSphere=new THREE.Sphere(V(0,1.1,0),.9);hg.boundingSphere=new THREE.Sphere(V(0,1,0),2.2);
-  return{shoe(){const o=new THREE.Group(),h=new THREE.Mesh(hg,hm);h.renderOrder=7;o.add(new THREE.Mesh(sg,sm),h);return o},
+  // 뛰어넘는 울타리: 네모난 생울타리에 흰 기둥과 금빛 띠, 양옆 날개
+  const FB2=(()=>{const S=new Geo(),B=new Geo(1),W=7.75,h=.86,v0=.006,v1=.006+.322*h/1.27,k=n=>[.95*n,.93*n,.84*n],q=(a,b,c,d,n)=>B.pic(a,b,c,d,0,2*W/1.9,v0,v1,k(n),2);
+    q([-W,0,.5],[W,0,.5],[W,h,.3],[-W,h,.3],1);q([W,0,-.5],[-W,0,-.5],[-W,h,-.3],[W,h,-.3],.7);q([-W,h,.3],[W,h,.3],[W,h,-.3],[-W,h,-.3],1.45);
+    S.box(-W,W,0,.2,.46,.58,C.navy);S.box(-W,W,.2,.25,.45,.59,C.gold);S.box(-W,W,0,.2,-.58,-.46,C.navy);
+    for(const x of[-5.17,-2.58,0,2.58,5.17])S.box(x-.06,x+.06,0,h+.02,.36,.56,C.white);S.box(-W,W,h-.02,h+.07,.22,.33,C.white);
+    for(const e of[-1,1]){const x=e*(W+.12);S.box(x-.13,x+.13,0,1.75,-.6,.6,C.white);S.box(x-.16,x+.16,1.75,1.84,-.64,.64,C.gold);S.box(x-.15,x+.15,.5,1.5,-.4,.4,C.wine);S.ball(x,2.02,0,.18,C.gold)}
+    const s=new THREE.Mesh(S.make(),solid()),b=new THREE.Mesh(B.make(),bandMat());return[s,b]})();
+  return{fence(){const o=new THREE.Group();for(const m of FB2){const c=m.clone();c.frustumCulled=false;o.add(c)}return o},
+    shoe(){const o=new THREE.Group(),h=new THREE.Mesh(hg,hm);h.renderOrder=7;o.add(new THREE.Mesh(sg,sm),h);return o},
     mud(){const m=new THREE.Mesh(mg,mm);m.renderOrder=1;return m},
     gate(){const o=new THREE.Group(),m=solid({defines:{DOOR:1}});m.uniforms.uOpen={value:0};o.add(new THREE.Mesh(gateGeo,m));o.userData.open=t=>{const k=Math.max(0,Math.min(1,t));m.uniforms.uOpen.value=.92*(1-(1-k)**3)};return o}}}
