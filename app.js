@@ -7,14 +7,14 @@ import {makeBooth,makeGun,makeCork,prizePics} from './booth.js';
 import {createSiege} from './siege.js';
 import {createOmok} from './omok.js';
 import {think} from './omok-rules.js';
-import {SHOTS,ENDS,TIME,ARROWS,PRIZES,timed,cleared,RULE_NAMES,sum,rush,liveOf,newGame,addPlayer,reduce} from './rules.js';
+import {SHOTS,ENDS,TIME,ARROWS,CORKS,PRIZES,timed,cleared,RULE_NAMES,sum,rush,liveOf,newGame,addPlayer,reduce} from './rules.js';
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), num=v=>Number.isFinite(v)?v:0;
 
 // ---------- 조절할 값들 ----------
 const V_MIN=20, V_MAX=55, G0=V(0,-9.8,0);               // 화살 속도(m/s)
 const MIN_DRAW=.15, NEAR=1.2;
-const DISTS=[3,4,5,7,10,15,20,30,50,70], first=()=>G.rule==='prize'?(S.mode==='practice'?7:4):10;            // 과녁 거리 단계(m)
+const DISTS=[3,4,5,7,10,15,20,30,50,70], first=()=>G.rule==='prize'?7:10;            // 과녁 거리 단계(m)
 const zoomFor=d=>clamp(d*.3,1.6,14);                     // 조준경 배율: 10m에서 3배
 const SIZES={big:1,small:.5};
 
@@ -51,7 +51,7 @@ const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // 실제 벽에 걸 때는 과녁을 k배로 줄여 먼 거리에서 본 크기로 만든다. vd()는 그렇게 본 거리(m)
 const vd=()=>flat(S.head,target.position)/S.k, prize=()=>G.rule==='prize', sg=()=>G.rule==='siege', om=()=>G.rule==='omok';
 const faceCenter=()=>mover.localToWorld(V(0,0,FACE_Z));
-const quick=()=>G.rule==='time'||rush(G), lock=()=>!prize()&&!om()&&!sg()&&G.phase!=='lobby'; // lock: 하던 중에 옮길 때는 거리를 그대로 둔다
+const quick=()=>G.rule==='time'||rush(G), lock=()=>prize()||!om()&&!sg()&&G.phase!=='lobby'; // lock: 하던 중에 옮길 때와 인형 사격은 거리를 바꿀 수 없다
 const holdTime=()=>quick()?.35:prize()?.45:1.6;
 
 // ---------- 판 관리(규칙은 rules.js) ----------
@@ -97,7 +97,7 @@ $('menu').onclick=()=>{S.list=true;lobby();$('home').scrollTop=0};
 document.querySelectorAll('#levels button').forEach(b=>b.onclick=()=>{S.level=+b.dataset.l;try{localStorage.setItem('omok-level',S.level)}catch{}lobby()});
 try{const v=k=>clamp(Math.round(num(+(localStorage.getItem(k)??1))),0,2);S.level=v('omok-level');S.omSize=v('omok-size')}catch{}
 const baseNote=()=>{const o=S.rule==='omok';return!isSecureContext?'https 주소로 열어야 카메라를 쓸 수 있습니다.':arOK?(o?'책상이나 바닥 위에 오목판을 놓고 둡니다.':'벽이 보이는 밝은 곳에서 하세요. 움직이기 전에 주변을 살펴보세요.'):navigator.maxTouchPoints>0?(o?'카메라를 켜면 눈앞에 오목판이 떠 있습니다.':'이 폰은 제자리에 서서 하는 간단한 카메라 방식으로 됩니다.'):o?'카메라는 폰에서 됩니다. PC에서는 카메라 없이 할 수 있습니다.':'카메라 게임은 폰에서 됩니다. PC에서는 연습만 할 수 있습니다.'};
-const RULE_MSG={classic:'3발씩 3회전. 가운데가 10점입니다.',move:'과녁이 좌우로 움직입니다. 조금 앞을 겨누세요.',balloon:'30초 동안 화살 10발로 움직이는 풍선을 터뜨립니다. 작은 풍선일수록 점수가 높습니다. 폰이 여러 대면 모두 동시에 쏘고, 먼저 맞힌 사람이 점수를 가집니다.',time:'30초 동안 마음껏 쏩니다. 처음 당길 때 시간이 갑니다.',prize:'선반의 상품을 떨어뜨리면 가집니다. 30초 안에 다 떨어뜨리면 남은 1초마다 1점을 더 받습니다.',siege:'누르고 있으면 계속 쏩니다. 머리를 맞히면 두 배로 셉니다. 미니맵이 깜빡이면 그쪽으로 도세요. 5번 맞으면 쓰러지고, 코인을 누르면 이어집니다.',omok:'돌 다섯 개를 먼저 나란히 놓으면 이깁니다. 열린 3을 한 번에 두 줄 만드는 3-3은 둘 수 없습니다. 판마다 먼저 두는 사람이 바뀝니다.'};
+const RULE_MSG={classic:'3발씩 3회전. 가운데가 10점입니다.',move:'과녁이 좌우로 움직입니다. 조금 앞을 겨누세요.',balloon:'30초 동안 화살 10발로 움직이는 풍선을 터뜨립니다. 작은 풍선일수록 점수가 높습니다. 폰이 여러 대면 모두 동시에 쏘고, 먼저 맞힌 사람이 점수를 가집니다.',time:'30초 동안 마음껏 쏩니다. 처음 당길 때 시간이 갑니다.',prize:'선반의 상품을 떨어뜨리면 가집니다. 30초 동안 30발까지 쏩니다. 다 떨어뜨리면 남은 1초마다 1점을 더 받습니다.',siege:'누르고 있으면 계속 쏩니다. 머리를 맞히면 두 배로 셉니다. 미니맵이 깜빡이면 그쪽으로 도세요. 5번 맞으면 쓰러지고, 코인을 누르면 이어집니다.',omok:'돌 다섯 개를 먼저 나란히 놓으면 이깁니다. 열린 3을 한 번에 두 줄 만드는 3-3은 둘 수 없습니다. 판마다 먼저 두는 사람이 바뀝니다.'};
 // 받은 상품은 이 폰에 모아 둔다
 const bag=()=>{try{const a=JSON.parse(localStorage.getItem('archery-prizes')||'[]');return PRIZES.map((_,i)=>Math.max(0,+a[i]||0))}catch{return PRIZES.map(()=>0)}};
 function keep(k){const a=bag();a[k]++;try{localStorage.setItem('archery-prizes',JSON.stringify(a))}catch{}}
@@ -149,7 +149,7 @@ function board(){const rows=$('rows');rows.textContent='';const many=G.players.l
   const now=p=>so?p.so.slice(-1):time?p.shots:p.shots.slice(e*SHOTS,e*SHOTS+SHOTS);
   G.players.forEach((p,i)=>{const r=document.createElement('div');r.className='row'+(p.off?' off':'')+(many&&G.phase==='play'&&!ffa()&&i===G.turn?' turn':'');
     if(many){const n=document.createElement('b');n.textContent=nm(p);n.style.borderColor=COLORS[i%4];r.append(n)}
-    if(time){const c=document.createElement('span');c.className='cnt';c.textContent=prize()?`상품 ${p.loot.length}개`:rush(G)?`화살 ${ARROWS-p.shots.length}발`:`${p.shots.length}발`;r.append(c)}
+    if(time){const c=document.createElement('span');c.className='cnt';c.textContent=prize()?`상품 ${p.loot.length}개, ${Math.max(0,CORKS-p.shots.length)}발`:rush(G)?`화살 ${ARROWS-p.shots.length}발`:`${p.shots.length}발`;r.append(c)}
     else if(so)r.append(chip(p.so[so.n-1]));
     else for(let k=0;k<SHOTS;k++)r.append(chip(p.shots[e*SHOTS+k]));
     const t=document.createElement('span');t.className='tot';t.textContent=G.setMode?p.sp:sum(p.shots);r.append(t);rows.append(r)});
@@ -167,7 +167,7 @@ function finishOmok(){const w=G.players[G.win[0]],n=G.om?.m.length||0,solo=S.kin
   if(solo&&w){const key='omok-'+S.level;let r=[0,0];try{r=JSON.parse(localStorage.getItem(key))||r;r[me?0:1]++;localStorage.setItem(key,JSON.stringify(r))}catch{}t=`컴퓨터 ${['쉬움','보통','어려움'][S.level]}: ${r[0]}번 이기고 ${r[1]}번 졌습니다. `}
   $('rends').textContent=t+'다음 판은 먼저 두는 사람이 바뀝니다.';sound(me||S.kind==='pass'?'win':'miss');if(w&&(me||S.kind==='pass'))confetti.burst(target.position.clone().add(V(0,.1,0)),COLORS.concat('#ffd92e'),70,S.mode==='practice'?.16:.35)}
 function finish(){if(sg())return finishWar();if(om())return finishOmok();sound('win');const ps=live();$('loot').hidden=!prize();if(prize()){const w=S.kind==='net'?ps.filter(mine):G.win.length===1?[G.players[G.win[0]]]:ps,c=PRIZES.map(()=>0);w.forEach(p=>p.loot.forEach(k=>c[k]++));pics($('loot'),c,false)}
-  if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best5-${rush(G)?'balloon10':G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
+  if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best5-${rush(G)?'balloon10':prize()?'prize30':G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
     try{best=+localStorage.getItem(key)||0;if(top>best)localStorage.setItem(key,top)}catch{}
     $('rh').textContent=`${RULE_NAMES[G.rule]} ${S.dist.toFixed(1)}m 기록`;$('rt').textContent=`${top}점`;
     $('rends').textContent=(prize()?`상품 ${ps[0].loot.length}개를 받았습니다. `+(ps[0].bonus?`남은 시간 ${ps[0].bonus}점이 들어 있습니다. `:''):rush(G)?`화살 ${ps[0].shots.length}발로 풍선 ${ps[0].shots.filter(s=>s.n).length}개를 터뜨렸습니다. `:G.rule==='time'?`${ps[0].shots.length}발 쐈습니다. `:'90점 만점. ')+(top>best&&best?`최고 기록을 ${top-best}점 넘었습니다.`:top>best?'이 거리 첫 기록입니다.':`이 거리 최고 기록은 ${best}점입니다.`);return}
@@ -417,7 +417,7 @@ function update(dt){
   streamAim(dt);timer(dt,s);
   $('freeBtn').hidden=!(s==='scan'&&S.mode==='ar');
   if(s==='scan'){S.scanT+=dt;const d=S.ghost?flat(S.head,target.position):9;$('freeBtn').textContent=S.free?'벽에 걸기':'허공에';$('snap').disabled=!canSnap();
-    say(!S.tracked?'폰을 천천히 좌우로 움직여 주세요':!S.ghost?'폰을 세워 벽을 비춰 주세요':d<NEAR-.01?'조금만 뒤로 물러나 주세요':lock()?`거리 ${S.freeDist.toFixed(0)}m는 그대로입니다. 새 방향에서 버튼을 누르세요`:(S.kind==='net'?'모두 벽의 같은 곳을 비추고 ':S.air?'벽을 찾는 중입니다. 지금 ':'마음에 드는 자리에서 ')+'버튼을 누르세요')}
+    say(!S.tracked?'폰을 천천히 좌우로 움직여 주세요':!S.ghost?'폰을 세워 벽을 비춰 주세요':d<NEAR-.01?'조금만 뒤로 물러나 주세요':lock()&&G.phase!=='lobby'?`거리 ${S.freeDist.toFixed(0)}m는 그대로입니다. 새 방향에서 버튼을 누르세요`:(S.kind==='net'?'모두 벽의 같은 곳을 비추고 ':S.air?'벽을 찾는 중입니다. 지금 ':'마음에 드는 자리에서 ')+'버튼을 누르세요')}
   $('size').hidden=!(s==='scan'||s==='adjust')||!host()||G.phase!=='lobby'||prize();$('size').textContent=G.size==='big'?'작게':'크게';
   if(s==='adjust'){$('start').textContent=G.phase!=='lobby'?'계속':S.kind==='net'?'준비':'시작';say(`과녁까지 ${vd().toFixed(0)}m`)}
   if(s==='wait'){const a=live();say(a.length<2?'다른 사람이 들어오기를 기다립니다':`${a.length}명 중 ${a.filter(p=>p.ready).length}명 준비. 모두 준비하면 시작합니다`)}
@@ -425,9 +425,9 @@ function update(dt){
   if(s==='watch')say(G.phase==='play'&&S.hold<=0&&!flights.length&&c&&ffa()?(c.done?'화살을 다 썼습니다. 다른 사람을 기다립니다':''):G.phase==='play'&&S.hold<=0&&!flights.length&&c?(S.spy&&S.spy.d>.05&&clock-S.spy.t<1.5?`${c.name} 조준 중`:`${c.name} 차례입니다`):'');
   if(s==='result')say('');
   S.blocked=false;
-  if(s==='aim'){const back=S.mode==='ar'?(S.dist*.75-vd())*S.k:0;S.blocked=back>0||!S.tracked;if(S.blocked){press=null;S.draw=0}
+  if(s==='aim'){const back=S.mode==='ar'?(S.dist*.85-vd())*S.k:0;S.blocked=back>0||!S.tracked;if(S.blocked){press=null;S.draw=0}
     const who=S.kind==='pass'?`${c.name} 차례. `:ffa()?(c.shots.length?'':'모두 같이 쏘세요. '):S.kind==='net'?'내 차례입니다. ':G.so?'':'';
-    say(cleared(G)?'다 떨어뜨렸습니다!':!S.tracked?'위치를 놓쳤습니다. 폰을 천천히 움직여 주세요':back>0?`쏘던 자리로 ${(back+S.dist*.2*S.k).toFixed(1)}m 물러나 주세요`:S.draw>=1?(prize()?'손을 떼면 나갑니다':'조준점을 맞추고 손을 떼세요'):S.draw>0?'덜 당기면 화살이 아래로 떨어집니다':who||!c.shots.length?who+(prize()?'누르고 겨누다가 떼면 나갑니다':S.mode==='practice'?'누르고 있으면 활이 당겨집니다':'화면을 누른 채 아래로 당기세요'):'')}
+    say(cleared(G)?'다 떨어뜨렸습니다!':!S.tracked?'위치를 놓쳤습니다. 폰을 천천히 움직여 주세요':back>0?`쏘던 자리로 ${(back+S.dist*.08*S.k).toFixed(1)}m 물러나 주세요`:S.draw>=1?(prize()?'손을 떼면 나갑니다':'조준점을 맞추고 손을 떼세요'):S.draw>0?'덜 당기면 화살이 아래로 떨어집니다':who||!c.shots.length?who+(prize()?'누르고 겨누다가 떼면 나갑니다':S.mode==='practice'?'누르고 있으면 활이 당겨집니다':'화면을 누른 채 아래로 당기세요'):'')}
   if(wobble){wobble.t+=dt;wobble.m.quaternion.copy(wobble.q).multiply(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),.05*Math.exp(-7*wobble.t)*Math.sin(70*wobble.t)));if(wobble.t>1)wobble=null}
   bow.visible=S.tracked&&(s==='aim'||s==='watch');bow.position.copy(S.head);bow.quaternion.copy(S.quat);
   S.kick*=Math.exp(-9*dt);poseGun(S.kick,s==='aim');poseBow(S.draw,(mine(c)?G.players.indexOf(c):Math.max(0,G.players.findIndex(mine)))%4,s==='aim');
@@ -454,7 +454,7 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
   omok.aim(S.head,V((x+P[8])/P[0],(y+P[9])/P[5],-1).applyQuaternion(S.quat))}
 let brain=null,asked='';
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=13',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=14',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   if(S.mode==='cam'&&!S.placed&&S.tracked)omFree();const prac=S.mode==='practice',g=omok.g;
   if(prac){ // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다

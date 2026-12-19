@@ -1,6 +1,6 @@
 import {CELLS,boardOf,banned,lineAt} from './omok-rules.js';
 // 점수와 차례 규칙. 방장 폰(또는 혼자 하는 폰)에서만 돌린다. 화면과는 무관하다.
-export const SHOTS=3, ENDS=3, SET_ENDS=5, SET_WIN=6, TIME=30, ARROWS=10, MAXP=4; // ARROWS: 풍선에서 한 사람이 쏘는 화살
+export const SHOTS=3, ENDS=3, SET_ENDS=5, SET_WIN=6, TIME=30, ARROWS=10, CORKS=30, MAXP=4; // ARROWS: 풍선에서 한 사람이 쏘는 화살, CORKS: 인형 사격에서 쏘는 총알
 // 시간으로 하는 방식과 그 길이(초)
 export const timed=G=>G.rule==='time'||G.rule==='prize'||G.rule==='balloon'&&!G.ffa, cleared=G=>G.rule==='prize'&&G.hp.length>0&&G.hp.every(h=>h<=0);
 export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'인형 사격',siege:'적 막기',omok:'오목'};
@@ -84,7 +84,7 @@ export function reduce(G,from,m,{multi=false,host='me'}={}){
         if(b!=null)G.popped.push(b)}
       if(G.rule==='prize'){n=0;p=null;const i=m.b;if(Number.isInteger(i)&&G.hp[i]>0){hit=true;G.hp[i]-=m.f===2?2:1;if(G.hp[i]<=0){got=shelf(G.seed)[i].k;n=PRIZES[got].pts;cur.loot.push(got)}}}
       const s={n,x:!!m.x&&n===10,p,d:p?Math.hypot(p.x,p.y):9};G.last={i:idx(G,cur),id:(G.last?.id||0)+1,got,hit,...s};
-      (G.so?cur.so:cur.shots).push(s);if(rush(G)&&(cur.shots.length>=ARROWS||G.popped.length>=balloons(G.seed).length))cur.done=true;
+      (G.so?cur.so:cur.shots).push(s);if(rush(G)&&(cur.shots.length>=ARROWS||G.popped.length>=balloons(G.seed).length))cur.done=true;if(G.rule==='prize'&&cur.shots.length>=CORKS&&!cleared(G))cur.done=true;
       // 다 떨어뜨리면 남은 시간 1초에 1점. 차례는 그 폰이 timeup을 보내면 넘어간다
       if(cleared(G)){cur.bonus=clamp(Math.ceil(num(m.tl)),0,TIME);cur.shots.push({n:cur.bonus,x:false,p:null,d:9})}advance(G);return{}}
     case'timeup':if(G.ffa&&G.phase==='play'){if(from!==host)return null;finish(G,tops(G));return{}}if(!myTurn||!timed(G))return null;cur.done=true;advance(G);return{};
