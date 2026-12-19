@@ -314,13 +314,15 @@ function sound(k,v=0){if(!ac)return;const t=ac.currentTime;out=ac.destination;
 
 // ---------- 손가락 ----------
 const ui=$('ui');
-ui.addEventListener('pointerdown',e=>{if(e.target.closest('button,label,input,#home,#result')||press)return;
-  if(S.screen==='fight'){press={id:e.pointerId,x:e.clientX,py:e.clientY};try{ui.setPointerCapture(e.pointerId)}catch{}return}
+ui.addEventListener('pointerdown',e=>{if(e.target.closest('button,label,input,#home,#result'))return;
+  // 가로로 쥔 손의 엄지가 먼저 닿아 있어도 나중에 누른 손가락이 쏘게 한다
+  if(press){if(S.screen==='aim'){press=null;S.draw=0}else if(press.sport&&G.rule!=='basket'){press=null;sport.up(-1,-1,true)}else return}
+  if(S.screen==='fight'){press={id:e.pointerId,x:e.clientX,py:e.clientY,at:performance.now()};try{ui.setPointerCapture(e.pointerId)}catch{}return}
   if(S.screen==='sport'){press={id:e.pointerId,sport:true,x:e.clientX,y:e.clientY};try{ui.setPointerCapture(e.pointerId)}catch{}sport.down(e.clientX,e.clientY);return}
   if(S.screen==='tank'){if(e.target.closest?.('#cnBar'))return;press={id:e.pointerId,x:e.clientX,y:e.clientY,tank:true};return}
   if(S.screen==='race'){if(e.target.closest?.('#rcBar'))return;press={id:e.pointerId,x:e.clientX,race:true,y:e.clientY,at:performance.now()};return}
   if(S.screen==='omok'){if(omMine()){press={id:e.pointerId,om:true};omAim(e)}return}
-  if(S.screen!=='aim'||S.blocked||(timed(G)||rush(G))&&S.tl<=0||cleared(G))return;press={id:e.pointerId,y:e.clientY,x:e.clientX,py:e.clientY,full:false,step:0};if(prize())S.draw=1;try{ui.setPointerCapture(e.pointerId)}catch{}});
+  if(S.screen!=='aim'||S.blocked||(timed(G)||rush(G))&&S.tl<=0||cleared(G))return;press={id:e.pointerId,y:e.clientY,x:e.clientX,py:e.clientY,full:false,step:0,at:performance.now()};if(prize())S.draw=1;try{ui.setPointerCapture(e.pointerId)}catch{}});
 ui.addEventListener('pointermove',e=>{if(sp()){if(press?.sport&&press.id===e.pointerId)for(const q of e.getCoalescedEvents?.()||[e])sport.move(q.clientX,q.clientY);return}if(cn()){if(press?.tank&&press.id===e.pointerId){cannon.ang-=(e.clientX-press.x)*.005;press.x=e.clientX}return}if(hr()){if(press?.race&&press.id===e.pointerId){race.steer((e.clientX-press.x)/70)}return}if(om()){if(press?.om&&press.id===e.pointerId&&omMine())omAim(e);return}
   if(S.mode==='practice'&&sg()){if(e.pointerType==='mouse'){S.yaw=-(e.clientX/innerWidth-.5)*3.6;S.pitch=-(e.clientY/innerHeight-.5)*.9-.06}
     else if(press?.id===e.pointerId){S.yaw=clamp(S.yaw-(e.clientX-press.x)*.005,-1.8,1.8);S.pitch=clamp(S.pitch-(e.clientY-press.py)*.004,-.6,.5);press.x=e.clientX;press.py=e.clientY}return}
@@ -328,8 +330,15 @@ ui.addEventListener('pointermove',e=>{if(sp()){if(press?.sport&&press.id===e.poi
     if(e.pointerType==='mouse'){S.yaw=-(e.clientX/innerWidth-.5)*.5;S.pitch=-(e.clientY/innerHeight-.5)*.4}
     else if(press?.id===e.pointerId){S.yaw=clamp(S.yaw-(e.clientX-press.x)*.0006,-.4,.4);S.pitch=clamp(S.pitch-(e.clientY-press.py)*.0006,-.3,.3);press.x=e.clientX;press.py=e.clientY}}
   else if(press?.id===e.pointerId&&!prize())S.draw=clamp((e.clientY-press.y)/(innerHeight*.3),0,1)});
-ui.addEventListener('pointerup',e=>{if(press?.id!==e.pointerId)return;if(press.sport){press=null;sport.up(e.clientX,e.clientY);return}if(press.race){race.steer(0);if(performance.now()-press.at<250&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<14)race.jump()}press=null;const d=S.draw;S.draw=0;if(S.screen==='aim'&&!S.blocked&&S.tracked&&d>=MIN_DRAW)shoot(d)});
-ui.addEventListener('pointercancel',e=>{if(press?.id===e.pointerId){if(press.sport)sport.up(-1,-1,true);press=null;S.draw=0}});
+ui.addEventListener('pointerup',e=>{if(press?.id!==e.pointerId)return;if(press.sport){press=null;sport.up(e.clientX,e.clientY);return}if(press.race){race.steer(0);if(performance.now()-press.at<250&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<14)race.jump()}release()});
+function release(){press=null;const d=S.draw;S.draw=0;if(S.screen==='aim'&&!S.blocked&&S.tracked&&d>=MIN_DRAW)shoot(d)}
+ui.addEventListener('pointercancel',e=>{if(press?.id===e.pointerId){if(press.src)return;if(press.sport)sport.up(-1,-1,true);if(prize()&&S.screen==='aim')return release();press=null;S.draw=0}});
+// AR에서 손가락 신호를 놓치면 AR이 따로 알려 주는 누름과 뗌으로 쏜다(인형쏘기, 적막기)
+ui.addEventListener('beforexrselect',e=>{if(e.target.closest('button,label,input,#result'))e.preventDefault()});
+const xrHeld=new Set();
+function xrDown(e){const src=e.inputSource;xrHeld.add(src);setTimeout(()=>{if(!xrHeld.has(src))return;if(press){if(!press.src&&performance.now()-press.at<250)press.src=src;return}
+  if(S.screen==='fight')press={id:'xr',src};else if(S.screen==='aim'&&prize()&&!S.blocked&&S.tl>0&&!cleared(G)){press={id:'xr',src,step:0};S.draw=1}},80)}
+function xrUp(e){const src=e.inputSource;xrHeld.delete(src);setTimeout(()=>{if(press?.src===src)release()},120)}
 ui.addEventListener('contextmenu',e=>e.preventDefault());
 {const held=new Map(),mv=()=>cannon.move([...held.values()].at(-1)||0);for(const[id,d]of[['cnL',-1],['cnR',1]]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();held.set(id,d);mv();try{b.setPointerCapture(e.pointerId)}catch{}};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{held.delete(id);mv()}}
  $('cnFire').onpointerdown=e=>{e.preventDefault();cannon.fire()};
@@ -398,7 +407,7 @@ function enter(mode){S.mode=null;omok.reset();S.omEnd='';unplace();S.mode=mode;S
 async function startAR(){
   const s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local','hit-test','dom-overlay'],domOverlay:{root:ui},
     ...(S.lite?{optionalFeatures:['anchors']}:{optionalFeatures:['anchors','depth-sensing','camera-access'],depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}})});
-  session=s;s.addEventListener('end',()=>{session=null;hitSrc=null;home();setTimeout(()=>{if(!S.mode)narrow()},500)});
+  session=s;xrHeld.clear();s.addEventListener('selectstart',xrDown);s.addEventListener('selectend',xrUp);s.addEventListener('end',()=>{session=null;hitSrc=null;home();setTimeout(()=>{if(!S.mode)narrow()},500)});
   await renderer.xr.setSession(s);const space=await s.requestReferenceSpace('viewer');
   try{hitSrc=await s.requestHitTestSource({space,entityTypes:['plane','point']})}catch{hitSrc=await s.requestHitTestSource({space})}
   enter('ar')}
@@ -530,7 +539,7 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
   omok.aim(S.head,V((x+P[8])/P[0],(y+P[9])/P[5],-1).applyQuaternion(S.quat))}
 let brain=null,asked='';
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=27',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=28',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   const prac=S.mode==='practice',g=omok.g;
   { // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다
