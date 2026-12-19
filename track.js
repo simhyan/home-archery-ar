@@ -1,8 +1,8 @@
 // 경마장: 해 질 녘 잔디 트랙, 흰 난간, 관람석, 산과 하늘. 트랙의 모양은 race-path.js를 그대로 따른다.
 // 움직이지 않는 것은 재질마다 하나로 합쳐 그리고, 나무·꽃·사람은 카메라를 보는 그림판을 한 번에 그린다.
 import * as THREE from 'three';
-import {at,LEN,STRAIGHT,RADIUS,HALF} from './race-path.js';
-const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),H=STRAIGHT/2,PI=Math.PI,ARC=PI*RADIUS,RAIL=HALF+1,EDGE=36; // RAIL: 난간 자리, EDGE: 작은 판에서 보이는 바깥 끝
+import {at,near,LEN,PARTS,HOME,RADIUS,HALF} from './race-path.js';
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),H=HOME,PI=Math.PI,ARC=PI*RADIUS,RAIL=HALF+1,EDGE=36; // RAIL: 난간 자리, EDGE: 작은 판에서 보이는 바깥 끝
 const SUN=V(-.52,.44,-.73).normalize(),col=c=>{const k=new THREE.Color(c);return[k.r,k.g,k.b]},f1=v=>v.toFixed(4);
 const mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k],mixc=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},rr=(a,b)=>a+(b-a)*rnd();
@@ -16,11 +16,16 @@ export function loadTrack(onProgress=()=>{}){if(want){want.then(()=>onProgress(1
 export const trackReady=()=>got>=ART.length&&!!want;
 
 // ---------- 함께 쓰는 빛과 안개 ----------
-const U={uT:{value:0},uHz:{value:1},uS:{value:1},uMini:{value:0},uSun:{value:SUN.clone()},uUp:{value:V(0,1,0)},uRt:{value:V(1,0,0)},uBu:{value:V(0,1,0)},uCam:{value:V()}};
+const U={uT:{value:0},uHz:{value:1},uS:{value:1},uMini:{value:0},uSun:{value:SUN.clone()},uUp:{value:V(0,1,0)},uRt:{value:V(1,0,0)},uBu:{value:V(0,1,0)},uCam:{value:V()},uPath:{value:null}};
+// 길 지도: 1m마다 길까지의 거리와 s를 미리 재어 둔다
+const PM={x:-190,z:-200,w:380,h:340};let pathTex=null;
+function pathMap(){if(pathTex)return pathTex;const a=new Float32Array(PM.w*PM.h*2);for(let j=0;j<PM.h;j++)for(let i=0;i<PM.w;i++){const[d,s]=near(PM.x+i,PM.z+j),q=(j*PM.w+i)*2;a[q]=d;a[q+1]=s}pathTex=new THREE.DataTexture(a,PM.w,PM.h,THREE.RGFormat,THREE.FloatType);pathTex.needsUpdate=true;return U.uPath.value=pathTex}
 const HAZE=`vec3(.66,.53,.36)+vec3(.34,.20,.03)*(k*k*.55+pow(k,10.)*.45)`;
-const COM=`uniform float uT,uHz,uS,uMini;uniform vec3 uSun,uUp,uRt,uBu,uCam;
+const COM=`precision highp sampler2D;uniform sampler2D uPath;uniform float uT,uHz,uS,uMini;uniform vec3 uSun,uUp,uRt,uBu,uCam;
 const vec3 SUNC=vec3(1.42,1.12,.70),SKYC=vec3(.40,.47,.60),GRDC=vec3(.26,.27,.17);
-float dO(vec2 p){return length(vec2(max(abs(p.x)-${f1(H)},0.),p.y))-${f1(RADIUS)};}
+vec2 pathAt(vec2 p){vec2 q=clamp(p-vec2(${f1(PM.x)},${f1(PM.z)}),vec2(0.),vec2(${f1(PM.w-1.01)},${f1(PM.h-1.01)}));ivec2 i=ivec2(floor(q));vec2 f=q-vec2(i);
+  vec2 r=mix(mix(texelFetch(uPath,i,0).rg,texelFetch(uPath,i+ivec2(1,0),0).rg,f.x),mix(texelFetch(uPath,i+ivec2(0,1),0).rg,texelFetch(uPath,i+ivec2(1,1),0).rg,f.x),f.y);r.x+=length(p-vec2(${f1(PM.x)},${f1(PM.z)})-q);return r;}
+float dO(vec2 p){return pathAt(p).x;}
 vec3 hazeC(vec3 v){float k=max(dot(v,uSun),0.);return ${HAZE};}
 vec3 haze(vec3 c,vec3 w){vec3 v=w-cameraPosition;float d=length(v);float f=1.-exp(-pow(d/(uS*330.),1.45));return mix(c,hazeC(v/d),f*uHz*.96);}
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -50,11 +55,11 @@ class Geo{constructor(ex=0){this.p=[];this.n=[];this.c=[];this.u=ex?[]:null}
   make(){const g=new THREE.BufferGeometry(),f=(n,a,s)=>g.setAttribute(n,new THREE.BufferAttribute(new Float32Array(a),s));f('position',this.p,3);f('normal',this.n,3);f('color',this.c,3);if(this.u)f('pic',this.u,3);this.p=this.n=this.c=null;return g}}
 const side=s=>{const a=at(s,0),b=at(s,1);return[b.x-a.x,b.z-a.z]};                                // 바깥쪽 방향
 const steps=(a,b,st)=>{const o=[],n=Math.max(1,Math.round((b-a)/st));for(let i=0;i<=n;i++)o.push(a+(b-a)*i/n);return o};
-const RING=[...steps(-H,H,15),...steps(H,H+ARC,2.3).slice(1),...steps(H+ARC,H+ARC+STRAIGHT,15).slice(1),...steps(LEN-H-ARC,LEN-H,2.3).slice(1)];
+const RING=[0,...PARTS.flatMap(p=>steps(p.s,p.s+p.len,p.k?Math.min(2.3,p.r*.06):15).slice(1))];
 const C={white:col('#f4f1e8'),stone:col('#ddd3c0'),brass:col('#c9963e'),dark:col('#2b2f36'),navy:col('#16264a'),wine:col('#7c1428'),ivory:col('#f3e6c8'),gold:col('#e3a92f'),green:col('#1d4a34'),steel:col('#9aa0a6')};
 
 // ---------- 땅: 잔디 무늬·모래길·물·그림자를 한 장에서 계산한다 ----------
-const SH={x:175,z:112,k:2048/350};                                                               // 그림자 지도가 덮는 넓이
+const SH={x:186,z:176,k:2048/372};                                                               // 그림자 지도가 덮는 넓이
 const LAKE=[6,-2,50,13.5];
 // 풍경 그림: 한 바퀴에 두 번 되풀이, 위아래 -7도~34도
 const SKY=`const vec3 SUNL=vec3(${SUN.toArray().map(f1)});vec3 skyTex(sampler2D m,vec3 d){float el=degrees(asin(clamp(d.y,-1.,1.))),v=.17+el/41.;vec3 c=texture2D(m,vec2(atan(d.x,-d.z)/3.14159265+.12,clamp(v,.004,.996))).rgb;return mix(c,vec3(.10,.26,.60),smoothstep(.86,1.9,v));}
@@ -63,12 +68,11 @@ const ground=shade=>M(`varying vec3 vP,vW;void main(){vP=position;vec4 w=modelMa
 `uniform sampler2D turf,sand,sky,shade;varying vec3 vP,vW;${SKY}
 const vec3 TURFAVG=vec3(.033,.122,.003);const float GAIN=1.5;const vec2 uSh=vec2(${f1(SUN.x/SUN.y)},${f1(SUN.z/SUN.y)});
 float band(float x,float a,float b){float w=fwidth(x)+.02;return smoothstep(a-w,a+w,x)-smoothstep(b-w,b+w,x);}
-void main(){vec2 p=vP.xz;float d=dO(p);if(uMini>.5&&d>${f1(EDGE)})discard;
+void main(){vec2 p=vP.xz,pa=pathAt(p);float d=pa.x;if(uMini>.5&&d>${f1(EDGE)})discard;
   vec3 V=vW-cameraPosition;float dist=length(V)/uS;
   // 길을 따라 잰 거리
-  float h=${f1(H)},R=${f1(RADIUS)},A=${f1(ARC)},s;
-  if(p.x>h)s=h+R*atan(p.x-h,p.y);else if(p.x<-h)s=h+A+2.*h+R*atan(-h-p.x,-p.y);else s=p.y>0.?(p.x<0.?p.x+${f1(LEN)}:p.x):h+A+h-p.x;
-  vec2 tg=abs(p.x)<h?vec2(-sign(p.y+.0001),0.)*-1.:normalize(vec2(p.y,-(p.x-sign(p.x)*h)))*1.;vec2 ds=vec2(dot(dFdx(p),tg),dot(dFdy(p),tg))*R/(R+clamp(abs(p.x)<h?0.:d,-8.8,8.8));
+  float h=${f1(H)},s=pa.y;if(p.y>0.&&abs(p.x)<h)s=p.x<0.?p.x+${f1(LEN)}:p.x;
+  vec2 gd=vec2(dO(p+vec2(.5,0.))-dO(p-vec2(.5,0.)),dO(p+vec2(0.,.5))-dO(p-vec2(0.,.5)));vec2 tg=normalize(vec2(gd.y,-gd.x)+vec2(1e-5,0.));vec2 ds=vec2(dot(dFdx(p),tg),dot(dFdy(p),tg));
   float n1=ns(p*.11),n2=ns(p*.55+7.),n3=ns(p*2.3);
   vec2 tu=abs(d)<8.8?vec2(d*.62,s*.40):p*.5;vec3 t1=textureGrad(turf,tu,abs(d)<8.8?vec2(dFdx(d)*.62,ds.x*.40):dFdx(p)*.5,abs(d)<8.8?vec2(dFdy(d)*.62,ds.y*.40):dFdy(p)*.5).rgb,t2=texture2D(turf,mat2(.8,.6,-.6,.8)*p*.19).rgb,sa=texture2D(sand,mat2(.96,.28,-.28,.96)*p*.29).rgb;
   vec3 g=t1*(.45+.55*t2/TURFAVG);g=mix(g,vec3(dot(g,vec3(.35,.6,.05))),.30)*vec3(1.85,1.45,1.15);
@@ -155,15 +159,16 @@ void main(){vQ=uv;vK=iK;vU=(iA.zw+vec2(iK<0.?1.-uv.x:uv.x,uv.y)*.992+.004)/vec2(
   gl_FragColor=vec4(haze(c,vW),uMini>.5?1.:a);${OUT}}`,{side:THREE.DoubleSide,alphaToCoverage:true,transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor},{map:{value:tex.cards}});
 // 칸 번호(왼쪽 위부터): 0 소나무 1 느티나무 2 은행나무 3 단풍 4 버들 5 편백 | 6 흰장미 7 붉은꽃 8 노란꽃 9 긴풀 10 둥근나무 11 정자 | 12~17 구경꾼. ASP: 그림의 너비/높이
 const ASP=[.66,.86,.72,.82,.80,.56,2.45,2.5,2.5,1.67,1.1,1.05,.94,1.06,.98,.96,.98,1.06];
-const cards=[],card=(c,x,z,h,{w=h*ASP[c],k=2,t=1,y=0}={})=>{const v=[t*rr(.93,1.07),t,t*rr(.92,1.06)];cards.push({c,x,y,z,w,h,k:rnd()<.5&&c!==11?-k-.01:k+.01,t:v})};
+const cards=[],card=(c,x,z,h,{w=h*ASP[c],k=2,t=1,y=0}={})=>{if(!y&&Math.abs(near(x,z)[0])<(c<6?13:9))return; // 길을 막는 것은 심지 않는다
+  const v=[t*rr(.93,1.07),t,t*rr(.92,1.06)];cards.push({c,x,y,z,w,h,k:rnd()<.5&&c!==11?-k-.01:k+.01,t:v})};
 const onPath=(c,s,d,h,o)=>{const p=at(s,d);card(c,p.x,p.z,h,o)};
 
 const INFO={};                                                                                    // 확인용
 export function makeTrack(){
-  seed=7;cards.length=0;const g=new THREE.Group(),S=new Geo(),B=new Geo(1),cloth={p:[],c:[],w:[]},shadowBox=[];
+  pathMap();seed=7;cards.length=0;const g=new THREE.Group(),S=new Geo(),B=new Geo(1),cloth={p:[],c:[],w:[]},shadowBox=[];
   const CLUB=.84,club=(s,d)=>d<38&&s>H&&s<H+ARC/2&&Math.abs((s-H)/RADIUS-CLUB)<32/(RADIUS+d),home=s=>{const p=at(s);return p.z>0&&Math.abs(p.x)<=H};
   // 난간
-  for(const d of[-RAIL,RAIL]){S.rail(d,1.14,.11,.085,C.white);S.rail(d,.6,.04,.04,C.white,RING,5);const n=Math.round((LEN+2*PI*d)/2.6);
+  for(const d of[-RAIL,RAIL]){S.rail(d,1.14,.11,.085,C.white);S.rail(d,.6,.04,.04,C.white,RING,5);const n=Math.round(LEN/2.6);
     for(let i=0;i<n;i++){const q=at(i/n*LEN,d+Math.sign(d)*.10);S.cyl(q.x,q.z,0,1.10,.06,.05,6,C.white)}}
   // 생울타리: 앞면, 비스듬한 어깨, 윗면
   const HB=[.006,.328],cr=(a,n)=>{const k=Math.max(0,a[0]*SUN.x+a[1]*SUN.y+a[2]*SUN.z);return[.46+1.10*k,.50+.88*k,.56+.52*k].map(v=>v*n)};
@@ -227,9 +232,15 @@ export function makeTrack(){
     // 안쪽 결승 기둥
     const p=at(1.6,-9.5);S.cyl(p.x,p.z,0,3.2,.09,.07,8,C.white);for(let i=0;i<4;i++)S.cyl(p.x,p.z,.5+i*.66,.83+i*.66,.1,.1,8,C.wine);S.add(new THREE.TorusGeometry(.5,.09,8,24),new THREE.Matrix4().makeRotationY(PI/2).setPosition(p.x,3.75,p.z),C.gold);S.add(new THREE.CylinderGeometry(.34,.34,.07,20).rotateZ(PI/2),new THREE.Matrix4().setPosition(p.x,3.75,p.z),C.wine)}
   // ---------- 뒤쪽 곧은 길의 꽃문 ----------
-  {const x=-8,m=32,f=(t,r)=>{const a=PI*t;return[-Math.cos(a)*(10.9+r),Math.sin(a)**.75*(6.6+r)]};for(let i=0;i<m;i++){const a=f(i/m,0),b=f((i+1)/m,0),c=f((i+1)/m,1.1),d=f(i/m,1.1),P=(q,o)=>[x+o,q[1],-RADIUS+q[0]],u=i*.4,sh=rr(.9,1.1),v=HB[0]+(HB[1]-HB[0])*.85;
+  {const AS=(q=>q.s+q.len*.2)(PARTS.filter(p=>!p.k&&p.s>200)[1]),m=32,f=(t,r)=>{const a=PI*t;return[Math.cos(a)*(10.9+r),Math.sin(a)**.75*(6.6+r)]};for(let i=0;i<m;i++){const a=f(i/m,0),b=f((i+1)/m,0),c=f((i+1)/m,1.1),d=f(i/m,1.1),P=(q,o)=>{const e=at(AS-o,q[0]);return[e.x,q[1],e.z]},u=i*.4,sh=rr(.9,1.1),v=HB[0]+(HB[1]-HB[0])*.85;
     for(const o of[-.7,.7])B.pic(P(a,o),P(b,o),P(c,o),P(d,o),u,u+.4,HB[0],v,cr([Math.sign(o),0,0],sh),2);B.pic(P(a,-.7),P(b,-.7),P(b,.7),P(a,.7),u,u+.4,HB[0],v,cr([0,-1,0],sh),2);B.pic(P(d,-.7),P(c,-.7),P(c,.7),P(d,.7),u,u+.4,HB[0],v,cr([0,1,0],sh),2);
-    const e=f((i+.5)/m,.55);for(const o of[-.85,.85])if(e[1]>.9&&i%2)card([6,7,8][(i>>1)%3],x+o,-RADIUS+e[0],.95,{y:e[1]-.5,k:1})}boxSh(x-.6,x+.6,-RADIUS+10.5,-RADIUS+11.5,6);boxSh(x-.6,x+.6,-RADIUS-11.5,-RADIUS-10.5,6)}
+    const e=f((i+.5)/m,.55);for(const o of[-.85,.85])if(e[1]>.9&&i%2){const q=at(AS-o,e[0]);card([6,7,8][(i>>1)%3],q.x,q.z,.95,{y:e[1]-.5,k:1})}}for(const e of[-11,11]){const q=at(AS,e);boxSh(q.x-.6,q.x+.6,q.z-.6,q.z+.6,6)}}
+  // ---------- 급하게 굽은 길의 화살표 판: 바깥쪽에 서서 어느 쪽으로 도는지 알려 준다 ----------
+  for(const p of PARTS){if(!p.k||p.r>30)continue;const e=p.k>0?1:-1,n=6;for(let i=0;i<n;i++){const s=p.s+p.len*(.12+i/n*.95),q=at(s,e*9.95),yaw=p.yaw+p.k*(s-p.s),f=[-Math.sin(yaw),-Math.cos(yaw)],o=[-f[1],f[0]],w=1.15,
+      R=[o[0]*.8-f[0]*e*.6,o[1]*.8-f[1]*e*.6],pt=(u,y,g=0)=>[q.x+R[0]*u*w-f[0]*g-o[0]*e*g,y,q.z+R[1]*u*w-f[1]*g-o[1]*e*g];
+      S.quad(pt(-1,1.15),pt(1,1.15),pt(1,2.75),pt(-1,2.75),C.gold);S.quad(pt(-.94,1.22,.03),pt(.94,1.22,.03),pt(.94,2.68,.03),pt(-.94,2.68,.03),C.wine);
+      for(const c of[-.45,.15]){const t=-e;S.quad(pt((c+.05)*1-.1*t,1.35,.06),pt(c+.25-.1*t,1.35,.06),pt(c+.25+.35*t,1.95,.06),pt(c+.05+.35*t,1.95,.06),C.ivory);S.quad(pt(c+.05+.35*t,1.95,.06),pt(c+.25+.35*t,1.95,.06),pt(c+.25-.1*t,2.55,.06),pt(c+.05-.1*t,2.55,.06),C.ivory)}
+      for(const u of[-.8,.8]){const b=pt(u,0,-.06);S.cyl(b[0],b[2],0,1.3,.05,.05,5,C.white)}}}
   // ---------- 남은 거리 표지 ----------
   const num=document.createElement('canvas');num.width=512;num.height=256;const nc=num.getContext('2d'),np=[],nu=[];nc.textAlign='center';nc.textBaseline='middle';
   for(let i=1;i<=5;i++){const cx=((i-1)%4)*128,cy=i>4?128:0;nc.fillStyle='#c9963e';nc.fillRect(cx,cy,128,128);nc.fillStyle='#14233f';nc.fillRect(cx+6,cy+6,116,116);nc.fillStyle='#fff6df';nc.font='700 58px Georgia,serif';nc.fillText(i*100,cx+64,cy+68);
@@ -239,7 +250,7 @@ export function makeTrack(){
   // ---------- 나무와 꽃 ----------
   // 바깥 가로수: 구간마다 다른 나무가 줄지어 선다
   for(let s=H+10;s<LEN-H-8;s+=8.4){if(club(s,14))continue;const c=[2,1,0,2,1,3][Math.floor((s-H)/34)%6];onPath(rnd()<.14?5:c,s+rr(-.8,.8),rr(14.2,15.4),rr(8.6,10.8)*(c===3?.85:1),{t:rr(.94,1.06)})}
-  const belt=(d,gap,h0,h1,set,t)=>{for(let s=0;s<LEN;s+=gap*RADIUS/(RADIUS+d*.62)){const p=at(s,d);if(p.z>0&&Math.abs(p.x)<104&&d<46||club(s,d))continue;onPath(set[Math.floor(rnd()*set.length)],s,d+rr(-2.5,2.5),rr(h0,h1),{t:rr(t-.06,t+.06)})}};
+  const belt=(d,gap,h0,h1,set,t)=>{for(let s=0;s<LEN;s+=gap*1.1){const p=at(s,d);if(p.z>0&&Math.abs(p.x)<104&&d<46||club(s,d)||Math.abs(near(p.x,p.z)[0]-d)>2)continue;onPath(set[Math.floor(rnd()*set.length)],s,d+rr(-2.5,2.5),rr(h0,h1),{t:rr(t-.06,t+.06)})}};
   belt(21,7.6,9,12.5,[0,0,1,2,1,1,5,3],.92);belt(29,8,10,14,[0,1,1,5,1,0],.86);belt(42,8.4,12,16,[0,1,5,0,1,2],.82);belt(60,10,13,18,[0,1,0,5,1],.8);belt(84,11,15,21,[0,1,5,0],.78);
   for(let x=-84;x<=110;x+=8)card([1,0,5][Math.floor(rnd()*3)],x,RADIUS+EDGE+6+rr(-2,2),rr(12,17),{t:.85});
   [[-58,66],[-50,70],[-66,72],[-74,64],[-47,64.5]].forEach(([x,z],i)=>card([2,1,0,3,2,1,3,0][i],x,z,rr(8.5,11.5)));
@@ -271,26 +282,20 @@ export function makeTrack(){
   const q=new THREE.PlaneGeometry(1,1),ig=new THREE.InstancedBufferGeometry();ig.index=q.index;ig.setAttribute('position',q.attributes.position);ig.setAttribute('uv',q.attributes.uv);
   ig.setAttribute('iP',ia(cards.flatMap(k=>[k.x,k.y-k.h*.012,k.z]),3));ig.setAttribute('iA',ia(cards.flatMap(k=>[k.w,k.h,k.c%3,ROWS-1-Math.floor(k.c/3)]),4));ig.setAttribute('iT',ia(cards.flatMap(k=>k.t),3));ig.setAttribute('iK',ia(cards.map(k=>k.k),1));ig.instanceCount=cards.length;
   const tree=mesh(ig,cardMat(),'cards'),sky=mesh(new THREE.SphereGeometry(10,32,16),skyMat(),'sky');sky.renderOrder=5;tree.renderOrder=-1;
-  const puff=makePuffs(g),base=makeBase();base.visible=false;g.add(base);
+  const puff=makePuffs(g);
 
   // ---------- 해와 하늘 빛 ----------
   const light=new THREE.Group(),sun=new THREE.DirectionalLight('#ffdcab',2.9),hemi=new THREE.HemisphereLight('#cfdcf5','#8b8a55',2);sun.position.copy(SUN).multiplyScalar(60);light.add(sun,sun.target,hemi);
   INFO.parts=Object.fromEntries(g.children.map(m=>[m.name||'etc',(m.geometry.index?.count??m.geometry.attributes.position.count)/3*(m.geometry.isInstancedBufferGeometry?m.geometry.instanceCount:1)]));
   const Q=new THREE.Quaternion(),T=V(),R=V(),F=V();let mini=false;
   return{group:g,light,
-    setMini(b){mini=!!b;U.uMini.value=b?1:0;U.uHz.value=b?0:1;sky.visible=!b;base.visible=mini;tree.material.blendSrcAlpha=b?THREE.OneFactor:THREE.ZeroFactor;tree.material.blendDstAlpha=b?THREE.ZeroFactor:THREE.OneFactor},
+    setMini(b){mini=!!b;U.uMini.value=b?1:0;U.uHz.value=b?0:1;sky.visible=!b;tree.material.blendSrcAlpha=b?THREE.OneFactor:THREE.ZeroFactor;tree.material.blendDstAlpha=b?THREE.ZeroFactor:THREE.OneFactor},
     update(dt,time,camera){U.uT.value=time%3600;g.updateWorldMatrix(true,false);camera.updateWorldMatrix(true,false);g.matrixWorld.decompose(T,Q,R);U.uS.value=R.x;U.uSun.value.copy(SUN).applyQuaternion(Q);U.uUp.value.set(0,1,0).applyQuaternion(Q);
       // 그림판은 카메라의 오른쪽을 따라 눕지 않고 선다. 작은 판에서는 내려다보는 만큼 살짝 젖힌다
       const e=camera.matrixWorld.elements;F.set(-e[8],-e[9],-e[10]);R.crossVectors(F,U.uUp.value);if(R.lengthSq()<1e-4)R.set(e[0],e[1],e[2]);U.uRt.value.copy(R.normalize());T.crossVectors(R,F).normalize();U.uBu.value.copy(U.uUp.value).lerp(T,mini?.5:0).normalize();
       U.uCam.value.setFromMatrixPosition(camera.matrixWorld);g.worldToLocal(U.uCam.value);puff.update(dt)},
     dust:puff.dust,boostTrail:puff.boost,info:INFO,
     dispose(){g.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});shade.dispose();nt.dispose();g.removeFromParent();light.removeFromParent()}}}
-
-// ---------- 작은 판의 받침: 짙은 호두나무와 놋쇠 테 ----------
-function makeBase(){const S=new Geo(),wood=col('#4a2716'),deep=col('#2a140b'),list=RING,n=list.length-1;
-  const pr=[[EDGE-.15,.02,C.brass],[EDGE-.1,.75,C.brass],[EDGE+.35,.95,C.brass],[EDGE+.8,.75,C.brass],[EDGE+.85,.1,wood],[EDGE+2.2,-.1,wood],[EDGE+3.1,-.8,wood],[EDGE+3.4,-1.9,wood],[EDGE+3.4,-5.2,wood],[EDGE+3,-5.9,deep],[EDGE+2.6,-6.1,C.brass],[EDGE+2.6,-6.7,C.brass],[EDGE+2,-7.2,deep],[EDGE-6,-7.2,deep]];
-  for(let i=0;i<n;i++){const a=list[i],b=list[i+1],o1=side(a),o2=side(b);for(let j=0;j<pr.length-1;j++){const[d0,y0]=pr[j],[d1,y1,k]=pr[j+1],l=Math.hypot(d1-d0,y1-y0),nx=-(y1-y0)/l,ny=(d1-d0)/l,P=(s,d,y)=>{const p=at(s,d);return[p.x,y,p.z]},A=[o1[0]*nx,ny,o1[1]*nx],Z=[o2[0]*nx,ny,o2[1]*nx];S.smooth(P(a,d0,y0),P(b,d0,y0),P(b,d1,y1),P(a,d1,y1),k,A,Z,Z,A)}}
-  const m=new THREE.Mesh(S.make(),solid());m.frustumCulled=false;return m}
 
 // ---------- 흙먼지·잔디 조각과 부스터 빛 ----------
 const PV=`attribute vec3 iP,iV;attribute vec4 iA;varying vec2 vU;varying vec4 vA;varying vec3 vW;
