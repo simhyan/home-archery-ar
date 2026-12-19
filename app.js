@@ -116,7 +116,7 @@ function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};c
 
 // ---------- 첫 화면 ----------
 // 목록에 나오는 게임. 새 게임은 여기에 한 줄 더한다: [고르는 값, 이름, 설명, 그림]
-const GAMES=[['arch','별빛 활터','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','달빛 인형쏘기','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','수성전','성안과 성벽에서 산적 떼를 막습니다','siege'],['omok','솔숲 오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','바람 말 경주','굽이진 트랙 두 바퀴를 달립니다','horse'],['cannon','천둥 대포','차례 없이 모두 동시에 대포를 쏩니다','cannon'],['baseball','달밤 야구','투수와 타자가 공 하나로 맞붙습니다','baseball'],['soccer','들판 축구','키커와 골키퍼가 번갈아 겨룹니다','soccer'],['basket','불꽃 농구','60초 동안 다섯 자리에서 슛을 던집니다','basket']];
+const GAMES=[['arch','양궁','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','인형쏘기','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','적막기','성안과 성벽에서 산적 떼를 막습니다','siege'],['omok','오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','경마','굽이진 트랙 두 바퀴를 달립니다','horse'],['cannon','대포쏘기','차례 없이 모두 동시에 대포를 쏩니다','cannon'],['baseball','야구','투수와 타자가 공 하나로 맞붙습니다','baseball'],['soccer','축구','키커와 골키퍼가 번갈아 겨룹니다','soccer'],['basket','농구','60초 동안 다섯 자리에서 슛을 던집니다','basket']];
 for(const[g,name,text,pic]of GAMES){const b=document.createElement('button'),i=new Image(),d=document.createElement('span'),n=document.createElement('b');b.dataset.g=g;i.src=`art/menu-${pic}.webp`;i.alt='';n.textContent=name.replace(' ','\n');d.append(n,text);b.append(i,d);b.onclick=()=>pick(g);$('games').append(b)}
 // 첫 목록: 작은 그림을 누르면 장면이 바뀌고, 시작하기를 누르면 그 게임으로 들어간다
 const bests=p=>{let b=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(p))b=Math.max(b,+localStorage.getItem(k)||0)}}catch{}return b};
@@ -129,7 +129,7 @@ function pick(g){S.pick=g;try{localStorage.setItem('home-pick',g)}catch{}const[,
 addEventListener('load',()=>GAMES.forEach(g=>sceneOf(g[0])));
 const gameOf=r=>GAMES.some(g=>g[0]===r)?r:'arch';
 $('menu').onclick=()=>{S.list=true;narrow();lobby();$('home').scrollTop=0};
-// 수성전: 10스테이지마다 저장해 두고 그다음부터 이어서 한다
+// 적막기: 10스테이지마다 저장해 두고 그다음부터 이어서 한다
 const reached=()=>{try{return clamp(Math.floor(+localStorage.getItem('siege-stage')||1),1,WAVES)}catch{return 1}};
 function froms(show){const n=Math.floor((reached()-1)/10);$('from').hidden=!show||!n;if(S.from>n*10+1)S.from=1;if(n)$('from').replaceChildren(...[...Array(n+1)].map((_,i)=>{const b=document.createElement('button'),v=i*10+1;b.textContent=i?v+'부터':'처음부터';b.setAttribute('aria-pressed',S.from===v);b.onclick=()=>{S.from=v;lobby()};return b}))}
 document.querySelectorAll('#levels button').forEach(b=>b.onclick=()=>{S.level=+b.dataset.l;try{localStorage.setItem('omok-level',S.level)}catch{}lobby()});
@@ -510,7 +510,7 @@ function update(dt){
   S.kick*=Math.exp(-9*dt);poseGun(S.kick,s==='aim');poseBow(S.draw,(mine(c)?G.players.indexOf(c):Math.max(0,G.players.findIndex(mine)))%4,s==='aim');
   $('pow').firstElementChild.style.transform=`scaleY(${S.draw})`;$('pow').classList.toggle('full',S.draw>=1)}
 
-// 수성전: 누르고 있으면 계속 쏜다
+// 적막기: 누르고 있으면 계속 쏜다
 function updateWar(dt){if(S.mode==='cam')S.floor=S.head.y-1.4;target.visible=false;confetti.update(dt);show(screenNow());const s=S.screen,f=gaze(),g=siege.guide;
   if(s==='fight'&&!G.map&&siege.st?.w%10===1&&siege.st.w>reached())try{localStorage.setItem('siege-stage',siege.st.w)}catch{}
   if(S.mode!=='ar')S.halfW=Math.tan(camera.fov*Math.PI/360)*camera.aspect;
@@ -530,7 +530,7 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
   omok.aim(S.head,V((x+P[8])/P[0],(y+P[9])/P[5],-1).applyQuaternion(S.quat))}
 let brain=null,asked='';
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=25',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=26',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   const prac=S.mode==='practice',g=omok.g;
   { // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다
