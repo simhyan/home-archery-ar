@@ -33,7 +33,7 @@ const booth=makeBooth((o,k)=>{confetti.burst(o.getWorldPosition(V()),['#ffd92e',
 mover.add(bal.group,booth.group);bow.add(scope.group,gun);
 const siege=createSiege({scene,confetti,getAc:()=>ac,buzz:n=>buzz(n),popText:t=>popText(t),
   send(m){if(m.t==='over')send(m);else if(m.t==='sg'){if(S.kind==='net')net.all(m)}else net.send(m)},
-  el:{radar:$('radar'),wave:$('sgWave'),life:$('sgLife'),lifeN:$('sgLifeN'),score:$('sgScore'),ammo:$('ammo'),left:$('eL'),right:$('eR'),hurt:$('hurt'),mark:$('mark'),pts:$('sgPts'),down:$('down'),downN:$('downN'),giveUp:$('giveUp'),shake:$('sg'),renderer,names:()=>G.players.map(nm)}});
+  el:{radar:$('radar'),wave:$('sgWave'),life:$('sgLife'),lifeN:$('sgLifeN'),score:$('sgScore'),ammo:$('ammo'),left:$('eL'),right:$('eR'),hurt:$('hurt'),mark:$('mark'),pts:$('sgPts'),boss:$('sgBoss'),down:$('down'),downN:$('downN'),giveUp:$('giveUp'),shake:$('sg'),renderer,names:()=>G.players.map(nm)}});
 const omok=createOmok({sound:k=>sound(k),buzz:n=>buzz(n)});scene.add(omok.g);
 const race=createRace({scene,camera,lights:[sky,sun],getAc:()=>ac,buzz:n=>buzz(n),popText:t=>popText(t),
   send(m){if(m.t==='fin')send(m);else if(m.t==='rs')net.all(m);else net.send(m)},
@@ -109,7 +109,16 @@ function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};c
 // ---------- 첫 화면 ----------
 // 목록에 나오는 게임. 새 게임은 여기에 한 줄 더한다: [고르는 값, 이름, 설명, 그림]
 const GAMES=[['arch','양궁','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','인형 사격','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','적 막기','몰려오는 산적과 두목을 쇠뇌로 막습니다','siege'],['omok','오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','말 경주','굽이진 트랙 두 바퀴를 달립니다','horse'],['cannon','대포 싸움','차례 없이 모두 동시에 대포를 쏩니다','cannon']];
-for(const[g,name,text,pic]of GAMES){const b=document.createElement('button'),i=new Image(),d=document.createElement('span'),n=document.createElement('b');b.dataset.g=g;i.src=`art/menu-${pic}.webp`;i.alt='';n.textContent=name;d.append(n,text);b.append(i,d);$('games').append(b)}
+for(const[g,name,text,pic]of GAMES){const b=document.createElement('button'),i=new Image(),d=document.createElement('span'),n=document.createElement('b');b.dataset.g=g;i.src=`art/menu-${pic}.webp`;i.alt='';n.textContent=name;d.append(n,text);b.append(i,d);b.onclick=()=>pick(g);$('games').append(b)}
+// 첫 목록: 작은 그림을 누르면 장면이 바뀌고, 시작하기를 누르면 그 게임으로 들어간다
+const bests=p=>{let b=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(p))b=Math.max(b,+localStorage.getItem(k)||0)}}catch{}return b};
+function record(g){let v=0;if(g==='arch')return(v=bests('archery-best5-classic-'))?['기본 최고 기록',v+'점']:null;if(g==='prize')return(v=bests('archery-best5-prize30-'))?['최고 기록',v+'점']:null;
+  try{if(g==='siege')return(v=+localStorage.getItem('siege-best'))?['최고 기록',v+'점']:(v=+localStorage.getItem('siege-best2'))?['2인 최고 기록',v+'점']:null;if(g==='horse')return(v=+localStorage.getItem('horse-best3'))?['최고 기록',race.clock(v)]:null;if(g==='cannon')return(v=+localStorage.getItem('cannon-best'))?['최고 기록',v+'점']:null;
+    const r=JSON.parse(localStorage.getItem('omok-'+S.level));return r?[`컴퓨터 ${['쉬움','보통','어려움'][S.level]}`,`${+r[0]||0}승 ${+r[1]||0}패`]:null}catch{return null}}
+const scenes={};function sceneOf(g){if(!scenes[g]){const i=scenes[g]=new Image(),pic=GAMES.find(x=>x[0]===g)[3];i.alt='';i.src=pic==='siege'?'art/cover.webp':`art/scene-${pic}.webp`;$('scene').append(i)}return scenes[g]}
+function pick(g){S.pick=g;try{localStorage.setItem('home-pick',g)}catch{}const[,name,text]=GAMES.find(x=>x[0]===g),r=record(g),b=document.createElement('b');sceneOf(g);void scenes[g].offsetWidth;for(const k in scenes)scenes[k].classList.toggle('on',k===g);
+  document.querySelectorAll('#games button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.g===g));$('pkName').textContent=name;$('pkText').textContent=text;$('pkRec').textContent=r?r[0]+' ':'';if(r){b.textContent=r[1];$('pkRec').append(b)}}
+addEventListener('load',()=>GAMES.forEach(g=>sceneOf(g[0])));
 const gameOf=r=>GAMES.some(g=>g[0]===r)?r:'arch';
 $('menu').onclick=()=>{S.list=true;lobby();$('home').scrollTop=0};
 document.querySelectorAll('#levels button').forEach(b=>b.onclick=()=>{S.level=+b.dataset.l;try{localStorage.setItem('omok-level',S.level)}catch{}lobby()});
@@ -125,11 +134,11 @@ function lobby(){const k=S.kind,inRoom=k==='net'&&!!net.code&&G.players.length>0
   document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
   document.querySelectorAll('#rules button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===rule));
   const shootG=rule==='prize',war=rule==='siege',omk=rule==='omok',hor=rule==='horse',can=rule==='cannon',rac=hor||can,now=gameOf(rule);if(!own)S.list=false;$('home').classList.toggle('list',S.list);$('home').dataset.g=now;$('menu').hidden=S.list||!own;$('title').textContent=S.list?'우리집 게임':shootG?'인형 사격장':war?'우리집 지키기':omk?'우리집 오목':can?'대포 싸움':hor?'우리집 경마장':'우리집 양궁';$('kPass').hidden=war||rac;$('kPass').innerHTML='폰 하나로<br>둘이';$('kSolo').textContent=omk||rac?'컴퓨터와':'혼자';$('kNet').textContent=war||omk?'2인 (폰 두 대)':rac?'각자 폰으로 (4명까지)':'각자 폰으로 같이';$('levels').hidden=!(omk&&k==='solo'||rac&&own);document.querySelectorAll('#levels button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===S.level));$('goPr').textContent=omk?'카메라 없이 하기':can?'카메라 없이 시작':hor?'달리기 시작':'카메라 없이 연습';document.title=$('title').textContent;
-  $('games').hidden=!S.list;$('bagBtn').hidden=!shootG;$('rules').hidden=$('opts').hidden=!own||shootG||war||omk||rac;$('setRow').hidden=k==='solo'||rule==='time'||rule==='balloon';
-  $('ruleMsg').hidden=k==='net'&&!inRoom;$('ruleMsg').textContent=(own?'':RULE_NAMES[rule]+'. ')+(k==='pass'?`폰을 넘겨 가며 번갈아 ${omk?'둡':'쏩'}니다. `:'')+RULE_MSG[rule];
+  $('games').hidden=!S.list;if(S.list){let g='';try{g=localStorage.getItem('home-pick')}catch{}pick(gameOf(S.pick||g))}$('bagBtn').hidden=!shootG;$('rules').hidden=$('opts').hidden=!own||shootG||war||omk||rac;$('setRow').hidden=k==='solo'||rule==='time'||rule==='balloon';
+  $('ruleMsg').hidden=k==='net'&&!inRoom;$('ruleMsg').textContent=(own?'':RULE_NAMES[rule]+'. ')+(k==='pass'?`폰을 넘겨 가며 번갈아 ${omk?'둡':'쏩'}니다. `:'')+RULE_MSG[rule];$('ruleMsg').textContent=$('ruleMsg').textContent.replace(/\. (?=\S)/g,'.\n');
   $('names').hidden=k==='solo'||inRoom;$('n2').hidden=k!=='pass';
   $('room').hidden=k!=='net';$('roomNew').hidden=inRoom;$('roomIn').hidden=!inRoom;
-  document.body.classList.toggle('dark',(war||omk||rac)&&!S.list);$('goCam').hidden=hor;$('goPr').classList.toggle('main',rac);$('goCam').classList.toggle('main',!rac);const gm=can?cannon:hor?race:siege,wait=(war||rac)&&!S.list&&!gm.ready();$('loadT').textContent=can?'대포와 싸움터를 불러오는 중':hor?'말과 경주장을 불러오는 중':'적들을 불러오는 중';if(wait)gm.load(p=>{$('load').style.setProperty('--p',p);if(p>=1)lobby()}).catch(()=>{$('note').textContent='그림을 불러오지 못했습니다. 인터넷을 확인하고 새로고침해 주세요.'});$('load').hidden=!wait;
+  document.body.classList.toggle('dark',!S.list);$('goCam').hidden=hor;$('goPr').classList.toggle('main',rac);$('goCam').classList.toggle('main',!rac);const gm=can?cannon:hor?race:siege,wait=(war||rac)&&!S.list&&!gm.ready();$('loadT').textContent=can?'대포와 싸움터를 불러오는 중':hor?'말과 경주장을 불러오는 중':'적들을 불러오는 중';if(wait)gm.load(p=>{$('load').style.setProperty('--p',p);if(p>=1)lobby()}).catch(()=>{$('note').textContent='그림을 불러오지 못했습니다. 인터넷을 확인하고 새로고침해 주세요.'});$('load').hidden=!wait;
   $('goCam').disabled=$('goPr').disabled=k==='net'&&!inRoom||wait;
   if(inRoom){$('roomCode').textContent=net.code;$('roomCnt').textContent=live().map(p=>nm(p)+(p.ready?'(준비)':'')).join(', ')+(G.phase==='lobby'||G.phase==='result'?'':', 게임 중')}}
 async function qr(code){try{
@@ -138,7 +147,7 @@ async function qr(code){try{
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+2)*s,(y+2)*s,s,s);c.hidden=false}catch{$('qr').hidden=true}}
 document.querySelectorAll('#kinds button').forEach(b=>b.onclick=()=>{if(b.dataset.k===S.kind)return;if(net.on)leaveRoom();S.kind=b.dataset.k;S.me='me';$('roomMsg').textContent='';lobby()});
 document.querySelectorAll('#rules button').forEach(b=>b.onclick=()=>{S.rule=S.arch=b.dataset.r;opts()});
-document.querySelectorAll('#games button').forEach(b=>b.onclick=()=>{const g=b.dataset.g;S.list=false;S.rule=g==='arch'?S.arch||'classic':g;if((g==='siege'||g==='horse'||g==='cannon')&&S.kind==='pass')S.kind='solo';opts();$('note').textContent=baseNote();$('home').scrollTop=0});
+$('enter').onclick=()=>{const g=S.pick;S.list=false;S.rule=g==='arch'?S.arch||'classic':g;if((g==='siege'||g==='horse'||g==='cannon')&&S.kind==='pass')S.kind='solo';opts();$('note').textContent=baseNote();$('home').scrollTop=0};
 function opts(){if(net.on&&net.isHost){if(G.phase==='result')G.phase='lobby';act(S.me,{t:'opt',rule:S.rule,wind:$('wind').checked,sets:$('sets').checked})}lobby()}
 for(const id of['n1','n2']){try{$(id).value=localStorage.getItem('archery-'+id)||''}catch{}$(id).onchange=()=>{try{localStorage.setItem('archery-'+id,$(id).value.trim())}catch{}}}
 const busy=(on,t='')=>{$('mk').disabled=$('jn').disabled=on;$('roomMsg').textContent=t};
@@ -155,7 +164,7 @@ function screenNow(){if(!S.mode)return'home';if(!S.placed)return'scan';if(!S.con
   if(S.hold>0||(ffa()&&G.phase==='play'?flights.some(f=>f.own):flights.length))return'watch';if(G.phase==='play')return mine(cur())&&!(ffa()&&cur().done)?'aim':'watch';return G.phase}
 function show(s){if(s===S.screen)return;S.screen=s;press=null;S.draw=0;
   $('home').hidden=s!=='home';$('hud').hidden=s==='home';const play=['aim','watch','break'].includes(s);
-  $('board').style.visibility=play?'':'hidden';$('pow').hidden=s!=='aim'||prize();$('snap').hidden=s!=='scan';$('sg').hidden=s!=='fight';$('hud').classList.toggle('war',sg()||flatOn());$('hud').classList.toggle('rac',hr()||cn());$('rc').hidden=s!=='race';$('cn').hidden=s!=='tank';$('hud').classList.toggle('om',om());$('om').hidden=s!=='omok';$('omSize').hidden=!flatOn()||S.mode==='practice'||s!=='scan';$('omSize').textContent=cn()?'싸움터 크기':'판 크기';$('move').hidden=flatOn()&&S.mode==='practice';$('move').textContent=om()?'판 옮기기':cn()?'싸움터 옮기기':'다시 걸기';$('front').hidden=s!=='fight';$('mus').hidden=s!=='fight'&&s!=='race'&&s!=='tank';$('moveBtn').hidden=!play||S.mode==='practice';$('clock').hidden=!(play&&(timed(G)||rush(G)));$('near').hidden=$('far').hidden=lock();
+  $('board').style.visibility=play?'':'hidden';$('pow').hidden=s!=='aim'||prize();$('snap').hidden=s!=='scan';$('sg').hidden=s!=='fight';$('hud').classList.toggle('war',sg()||flatOn());$('hud').classList.toggle('sgw',sg());$('hud').classList.toggle('tnk',cn());$('hud').classList.toggle('rac',hr()||cn());$('rc').hidden=s!=='race';$('cn').hidden=s!=='tank';$('hud').classList.toggle('om',om());$('om').hidden=s!=='omok';$('omSize').hidden=!flatOn()||S.mode==='practice'||s!=='scan';$('omSize').textContent=cn()?'싸움터 크기':'판 크기';$('move').hidden=flatOn()&&S.mode==='practice';$('move').textContent=om()?'판 옮기기':cn()?'싸움터 옮기기':'다시 걸기';$('front').hidden=s!=='fight';$('mus').hidden=s!=='fight'&&s!=='race'&&s!=='tank';$('moveBtn').hidden=!play||S.mode==='practice';$('clock').hidden=!(play&&(timed(G)||rush(G)));$('near').hidden=$('far').hidden=lock();
   $('freeBar').hidden=s!=='scan'&&s!=='adjust'||sg()||flatOn();$('adjBar').hidden=s!=='adjust';$('redo').hidden=S.mode==='practice';$('nextBar').hidden=s!=='break';$('result').hidden=s!=='result';
   if(s==='break')$('next').textContent=G.pend?'한 발 승부 시작':G.setMode?'다음 세트':'화살 뽑고 다음 회전';
   if(s==='result')finish();board()}
@@ -175,29 +184,37 @@ function board(){const rows=$('rows');rows.textContent='';const many=G.players.l
   $('info').textContent=`${where}, ${S.dist.toFixed(1)}m`+(G.useWind?`, 바람 ${G.wind<0?'←':'→'} ${Math.abs(G.wind).toFixed(1)}`:'');
   const g=$('mini').getContext('2d');g.clearRect(0,0,276,276);$('mini').hidden=G.rule==='balloon'||prize();drawFace(g,138,118);
   G.players.forEach((p,i)=>now(p).forEach(s=>{if(!s?.p)return;g.beginPath();g.arc(138+s.p.x/FACE_R*118,138-s.p.y/FACE_R*118,10,0,7);g.fillStyle=COLORS[i%4];g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke()}))}
+function table(rows){$('rends').textContent='';for(const[k,v]of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(k,b);$('rends').append(d)}}
+// 점수가 차례로 나타난다. 누르면 바로 끝까지 보인다
+let cnt=0;function countUp(n,unit=''){const e=$('result'),u=document.createElement('small'),num=document.createTextNode(''),still=matchMedia('(prefers-reduced-motion:reduce)').matches,id=++cnt,t0=performance.now()+600;u.textContent=unit;$('rt').textContent='';$('rt').append(num,u);
+  const end=()=>{cnt++;num.data=n;e.classList.remove('play');e.onpointerdown=null};e.onpointerdown=end;num.data=typeof n==='number'?0:n;e.classList.remove('play');if(still)return end();void e.offsetWidth;e.classList.add('play');
+  const t=setInterval(()=>{if(id!==cnt)return clearInterval(t);const k=clamp((performance.now()-t0)/600,0,1);if(typeof n==='number')num.data=Math.round(n*(1-(1-k)**3));if(performance.now()>t0+1300){clearInterval(t);end()}},33)}
 function finishWar(){const r=G.sg||{p:[],life:0},a=G.players.map((p,i)=>[p,r.p[i]||[0,0,0]]),top=a.reduce((t,[,x])=>t+x[0],0)+r.life*20;let best=0;
   if(!r.quit)siege.over(r.win);const key='siege-best'+(a.length>1?'2':'');try{best=+localStorage.getItem(key)||0;if(top>best&&!r.quit)localStorage.setItem(key,top)}catch{}
-  $('loot').hidden=true;$('rh').textContent=r.quit?'방장이 그만두었습니다':r.win?'10번째 무리까지 모두 막았습니다':`${r.wave}번째 무리에서 쓰러졌습니다`;$('rt').textContent=`${top}점`;
-  $('rends').textContent=a.map(([p,x])=>(a.length>1?`${nm(p)} ${x[0]}점, `:'')+`쓰러뜨린 적 ${x[1]}명, 머리 ${x[2]}번`).join('. ')+'. '+(r.coins?`코인 ${r.coins}개를 썼습니다. `:'')+(r.life?`남은 생명 ${r.life}개로 ${r.life*20}점을 더했습니다. `:'')+(r.quit?'':top>best?(best?'최고 기록입니다!':'첫 기록입니다.'):`최고 기록은 ${best}점입니다.`);
+  $('loot').hidden=true;$('em').classList.toggle('lost',!r.win||!!r.quit);$('rh').textContent=r.quit?'방장이 그만두었습니다':r.win?'모두 막았습니다':`${r.wave}번째 무리에서 쓰러졌습니다`;
+  $('rn').textContent=r.quit?'':top>best?(best?'최고 기록을 새로 썼습니다':'첫 기록입니다'):`최고 기록 ${best}점`;
+  table([...a.length>1?a.map(([p,x])=>[nm(p),`${x[0]}점, 적 ${x[1]}명, 머리 ${x[2]}번`]):[['물리친 적',a[0][1][1]+'명'],['머리 명중',a[0][1][2]+'번']],...r.life?[[`남은 생명 ${r.life}개`,`+${r.life*20}점`]]:[],...r.coins?[['이어하기',r.coins+'번']]:[]]);countUp(top,'점');
   if(r.win&&!r.quit)confetti.burst(S.head.clone().addScaledVector(gaze(),2.5),COLORS.concat('#ffd92e'),110,1.2)}
 function finishOmok(){const w=G.players[G.win[0]],n=G.om?.m.length||0,solo=S.kind==='solo',me=w&&mine(w)&&S.kind!=='pass',play=S.kind==='pass'||G.players.slice(0,2).some(mine),left=G.om&&!G.om.line&&w;
-  $('loot').hidden=true;$('rh').textContent=left?'상대가 나갔습니다':`${n}수 만에 끝났습니다`;$('rt').textContent=!w?'비겼습니다':S.kind==='pass'||!play?`${w.name} 승리`:me?'이겼습니다':'졌습니다';let t='';
-  if(solo&&w){const key='omok-'+S.level;let r=[0,0];try{r=JSON.parse(localStorage.getItem(key))||r;r[me?0:1]++;localStorage.setItem(key,JSON.stringify(r))}catch{}t=`컴퓨터 ${['쉬움','보통','어려움'][S.level]}: ${r[0]}번 이기고 ${r[1]}번 졌습니다. `}
-  $('rends').textContent=t+'다음 판은 먼저 두는 사람이 바뀝니다.';sound(me||S.kind==='pass'?'win':'miss');if(w&&(me||S.kind==='pass'))confetti.burst(target.position.clone().add(V(0,.1,0)),COLORS.concat('#ffd92e'),70,S.mode==='practice'?.16:.35)}
+  $('loot').hidden=true;$('rh').textContent=!w?'비겼습니다':S.kind==='pass'||!play?`${w.name} 승리`:me?'이겼습니다':'졌습니다';$('rn').textContent=left?'상대가 나갔습니다':'다음 판은 먼저 두는 사람이 바뀝니다';const rows=[];
+  if(solo&&w){const key='omok-'+S.level;let r=[0,0];try{r=JSON.parse(localStorage.getItem(key))||r;r[me?0:1]++;localStorage.setItem(key,JSON.stringify(r))}catch{}rows.push([`컴퓨터 ${['쉬움','보통','어려움'][S.level]}`,`${r[0]}승 ${r[1]}패`])}
+  table(rows);countUp(n,'수');sound(me||S.kind==='pass'?'win':'miss');if(w&&(me||S.kind==='pass'))confetti.burst(target.position.clone().add(V(0,.1,0)),COLORS.concat('#ffd92e'),70,S.mode==='practice'?.16:.35)}
 function finishCannon(){const r=G.rc||[],i=G.players.findIndex(mine),pl=r.findIndex(a=>a[0]===i)+1,t=pl?r[pl-1]:[0,0,0];let best=0;cannon.over(pl===1);$('loot').hidden=true;
   try{best=+localStorage.getItem('cannon-best')||0;if(t[1]>best)localStorage.setItem('cannon-best',t[1])}catch{}
-  $('rh').textContent=`${t[1]}점, 쓰러뜨린 대포 ${t[2]}대`;$('rt').textContent=pl===1?'이겼습니다':pl?`${pl}등`:'끝';const nmc=k=>G.players[k]?(mine(G.players[k])?'나':nm(G.players[k])):CPU_NAMES[k];$('rends').textContent=r.map((a,k)=>`${k+1}등 ${nmc(a[0])} ${a[1]}점`).join('\n')+'\n'+(!best?'첫 기록입니다.':t[1]>best?`최고 점수를 ${t[1]-best}점 넘었습니다.`:`최고 점수는 ${best}점입니다.`);if(pl===1&&S.mode!=='practice')confetti.burst(target.position.clone().add(V(0,.4,0)),COLORS.concat('#ffd92e'),70,.4)}
+  $('rh').textContent=pl===1?'이겼습니다':pl?`${pl}등`:'끝';$('rn').textContent=!best?'첫 기록입니다':t[1]>best?`최고 점수를 ${t[1]-best}점 넘었습니다`:`최고 점수 ${best}점`;const nmc=k=>G.players[k]?(mine(G.players[k])?'나':nm(G.players[k])):CPU_NAMES[k];table(r.map((a,k)=>[`${k+1}등 ${nmc(a[0])}`,`${a[1]}점, 격파 ${a[2]||0}`]));countUp(t[1],'점');if(pl===1&&S.mode!=='practice')confetti.burst(target.position.clone().add(V(0,.4,0)),COLORS.concat('#ffd92e'),70,.4)}
 function finishRace(){const r=G.rc||[],i=G.players.findIndex(mine),pl=r.findIndex(a=>a[0]===i)+1,t=pl&&r[pl-1][1];let best=0,note='';race.over(pl===1);$('loot').hidden=true;
   if(t){const key='horse-best3';try{best=+localStorage.getItem(key)||0;if(!best||t<best)localStorage.setItem(key,t)}catch{}note=!best?'첫 기록입니다.':t<best?`최고 기록을 ${(best-t).toFixed(1)}초 앞당겼습니다.`:`최고 기록은 ${race.clock(best)}입니다.`}
-  $('rh').textContent=t?`두 바퀴 ${race.clock(t)}`:'끝까지 달리지 못했습니다';$('rt').textContent=pl?`${pl}등`:'끝';$('rends').textContent=r.map((a,k)=>`${k+1}등 ${horseName(a[0])} ${a[1]?race.clock(a[1]):'들어오지 못함'}`).join('\n')+(note?'\n'+note:'');if(pl===1&&S.mode!=='practice')confetti.burst(target.position.clone().add(V(0,.2,0)),COLORS.concat('#ffd92e'),70,.4)}
+  $('rh').textContent=pl?`${pl}등`:'끝';$('rn').textContent=note;table(r.map((a,k)=>[`${k+1}등 ${horseName(a[0])}`,a[1]?race.clock(a[1]):'들어오지 못함']));countUp(t?race.clock(t):'끝까지 달리지 못했습니다');if(pl===1&&S.mode!=='practice')confetti.burst(target.position.clone().add(V(0,.2,0)),COLORS.concat('#ffd92e'),70,.4)}
 function finish(){if(sg())return finishWar();if(om())return finishOmok();if(hr())return finishRace();if(cn())return finishCannon();sound('win');const ps=live();$('loot').hidden=!prize();if(prize()){const w=S.kind==='net'?ps.filter(mine):G.win.length===1?[G.players[G.win[0]]]:ps,c=PRIZES.map(()=>0);w.forEach(p=>p.loot.forEach(k=>c[k]++));pics($('loot'),c,false)}
   if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best5-${rush(G)?'balloon10':prize()?'prize30':G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
     try{best=+localStorage.getItem(key)||0;if(top>best)localStorage.setItem(key,top)}catch{}
-    $('rh').textContent=`${RULE_NAMES[G.rule]} ${S.dist.toFixed(1)}m 기록`;$('rt').textContent=`${top}점`;
-    $('rends').textContent=(prize()?`상품 ${ps[0].loot.length}개를 받았습니다. `+(ps[0].bonus?`남은 시간 ${ps[0].bonus}점이 들어 있습니다. `:''):rush(G)?`화살 ${ps[0].shots.length}발로 풍선 ${ps[0].shots.filter(s=>s.n).length}개를 터뜨렸습니다. `:G.rule==='time'?`${ps[0].shots.length}발 쐈습니다. `:'90점 만점. ')+(top>best&&best?`최고 기록을 ${top-best}점 넘었습니다.`:top>best?'이 거리 첫 기록입니다.':`이 거리 최고 기록은 ${best}점입니다.`);return}
+    const p=ps[0],n=p.shots.length;$('em').classList.remove('lost');$('rh').textContent=prize()?'인형 사격 기록':rush(G)?'풍선 기록':`양궁 ${RULE_NAMES[G.rule]} 기록`;
+    $('rn').textContent=top>best?(best?`최고 기록을 ${top-best}점 넘었습니다`:'이 거리 첫 기록입니다'):`이 거리 최고 기록 ${best}점`;
+    table([['거리',S.dist.toFixed(1)+'m'],...prize()?[['받은 상품',p.loot.length+'개'],...p.bonus?[['남은 시간 점수',`+${p.bonus}점`]]:[]]:rush(G)?[['쏜 화살',n+'발'],['터뜨린 풍선',p.shots.filter(s=>s.n).length+'개']]:G.rule==='time'?[['쏜 화살',n+'발']]:[['만점','90점']]]);countUp(top,'점');return}
   const w=G.win.map(i=>G.players[i]).filter(Boolean),iWin=S.kind==='net'&&w.length===1&&mine(w[0]);
-  $('rh').textContent=G.setMode?'세트 점수':'결과';$('rt').textContent=w.length!==1?'비겼습니다':iWin?'이겼습니다':`${nm(w[0])} 승리`;
-  $('rends').textContent=[...ps].sort((a,b)=>(G.setMode?b.sp-a.sp:sum(b.shots)-sum(a.shots))).map(p=>`${nm(p)} ${G.setMode?p.sp:sum(p.shots)}점`+(rush(G)?`(풍선 ${p.shots.filter(s=>s.n).length}개)`:'')+(p.bonus?`(남은 시간 ${p.bonus}점)`:'')).join(', ')+(ps.some(p=>p.so.length)?'. 한 발 승부로 갈렸습니다.':'');
+  const pt=p=>G.setMode?p.sp:sum(p.shots),rank=[...ps].sort((a,b)=>pt(b)-pt(a));$('em').classList.toggle('lost',S.kind==='net'&&w.length===1&&!iWin);$('rh').textContent=w.length!==1?'비겼습니다':iWin?'이겼습니다':`${nm(w[0])} 승리`;
+  $('rn').textContent=ps.some(p=>p.so.length)?'한 발 승부로 갈렸습니다':G.setMode?'세트 점수':'';
+  table(rank.map(p=>[nm(p),`${pt(p)}점`+(rush(G)?`, 풍선 ${p.shots.filter(s=>s.n).length}개`:'')+(p.bonus?`, 남은 시간 ${p.bonus}점`:'')]));countUp(pt(w[0]||rank[0]),'점');
   if(iWin||S.kind==='pass'&&w.length===1)confetti.burst(faceCenter(),COLORS.concat('#ffd92e'),90,Math.max(1,S.dist*.12)*S.k)}
 
 // ---------- 화살 ----------
@@ -309,7 +326,7 @@ $('near').onclick=()=>shift(-1);$('far').onclick=()=>shift(1);
 $('freeBtn').onclick=()=>{S.free=!S.free;S.lostT=0;S.scanT=0};
 $('quit').onclick=()=>quit();
 $('front').onclick=()=>{siege.setBase(S.head,gaze(),S.floor);buzz(25);popText('앞을 맞췄습니다')};
-const muLabel=()=>$('mus').textContent=siege.snd.quiet?'음악 켜기':'음악 끄기';$('mus').onclick=()=>{const q=siege.snd.toggle();race.snd.mute(q);cannon.snd.mute(q);muLabel()};muLabel();
+const muLabel=()=>{$('mus').textContent=siege.snd.quiet?'음악 켜기':'음악 끄기';$('mus').classList.toggle('off',siege.snd.quiet)};$('mus').onclick=()=>{const q=siege.snd.toggle();race.snd.mute(q);cannon.snd.mute(q);muLabel()};muLabel();
 
 // ---------- 과녁 걸기 ----------
 function unplace(){if(S.mode&&S.placed&&lock())S.freeDist=S.dist;S.confirmed=false;if(S.mode==='practice')return;S.placed=S.ghost=false;S.scanT=0;dropAnchor()}
@@ -488,7 +505,7 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
   omok.aim(S.head,V((x+P[8])/P[0],(y+P[9])/P[5],-1).applyQuaternion(S.quat))}
 let brain=null,asked='';
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=20',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=21',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   if(S.mode==='cam'&&!S.placed&&S.tracked)omFree();const prac=S.mode==='practice',g=omok.g;
   if(prac){ // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다
