@@ -24,6 +24,10 @@ export function contact(e,dx,dy,rnd=gauss,w=1){const r=Math.hypot(dx/(.34*w),dy/
   if(q<.16)return{foul:true,q};const s=18+33.5*Math.pow(q,.76)+rnd(1),la=clamp(15+dy/.29*-44+rnd(5),-28,78)*Math.PI/180,a=clamp(e/(OPEN*w)*62+dx/.34*-8+rnd(6),-88,88)*Math.PI/180;
   return{q,v:[r3(s*Math.cos(la)*Math.sin(a)),r3(s*Math.sin(la)),r3(-s*Math.cos(la)*Math.cos(a))]}}
 
+// 선수 명단: 그림판, 살색, 몸집이 저마다 다르다. 타자는 타석이 끝날 때마다, 투수는 회가 바뀔 때마다 다음 사람이 나온다
+const BAT=[['batter',1,1,1],['batter2',1,1.04,1.02],['batter3',1,.97,1.04],['batter',.5,1.1,.97],['batter3',.72,1.07,.95],['batter2',1.35,.95,1.03],['batter',1.12,.92,1.06]];
+const PIT=[['pitcher',1,1,1],['pitcher2',1,1.03,1],['pitcher3',1,.97,1.04],['pitcher',.5,1.06,1.03],['pitcher3',.7,1.06,.97],['pitcher2',.6,.96,1.03]];
+const TEAM=['#a01c28','#1c429a'],who=(l,team,k)=>{const[sheet,skin,w,h]=l[(team*3+k)%l.length];return{sheet,skin,w,h,team:TEAM[team]}};
 export function createBaseball(K){
   const{THREE}=K;let bat,pit,men=[],ball,mode='',swing=-1,done=false,A=null,res=null,tgt={x:0,y:.8},type=0,gauge=-1,hold=-1,late=0,swept=null,fl=null,clock=0,rings=[],stopT=0;
   const G={duel:true,shown:0};const ROT=60;
@@ -49,7 +53,7 @@ export function createBaseball(K){
     bat=K.actor('batter',2.23);pit=K.actor('pitcher',2.19);men=POS.slice(1).map(p=>K.actor('fielder',2.19));root.add(bat.o,pit.o,...men.map(m=>m.o));
     ball=K.ball(.055,K.canvas(256,128,(g,w,h)=>{g.fillStyle='#fbf8ef';g.fillRect(0,0,w,h);g.strokeStyle='#c8281e';g.lineWidth=4;g.setLineDash([5,4]);g.beginPath();for(let x=0;x<=w;x+=4)g.lineTo(x,h/2+Math.sin(x/w*Math.PI*4)*h*.27);g.stroke()}));root.add(ball.o)};
   // ---------- 규칙(방장) ----------
-  G.fresh=round=>({inn:1,half:0,first:round%2,att:0,def:0,b:1,s:1,o:0,bs:0,run:[0,0],hit:[0,0],n:0,hr:0,over:false});
+  G.fresh=round=>({inn:1,half:0,first:round%2,att:0,def:0,b:1,s:1,o:0,bs:0,run:[0,0],hit:[0,0],bn:[0,0],n:0,hr:0,over:false});
   G.turn=D=>{D.def=D.half?1-D.first:D.first;D.att=1-D.def;D.n++};
   G.clean=(D,v)=>{const k=clamp(Math.round(num(v.k)),0,4),q=clamp(Math.abs(num(v.q)),0,1),P=PITCH[k],w=P[5];let x=clamp(num(v.x),-.62,.62),y=clamp(num(v.y),.12,1.5),m=1,wild=0;
     const sd=q<w?.025:.04+(q-w)*.24;if(q>.82){wild=1;x*=.25;y=mix(.8,y,.2);m=.25}return{k,x:r3(x+gauss(sd)),y:r3(Math.max(.06,y+gauss(sd))),m,w:wild,g:q<w?1:0,T:r3(P[1]*(K.net?1.06:SLOW[K.level])*(q<w?.97:1.03))}};
@@ -67,7 +71,7 @@ export function createBaseball(K){
       else{const p=[a.x,a.y,-.1],f=fly(p,c.v);r.v=c.v;r.q=r3(c.q);r.k=f.res.k;r.h=f.res.t;r.f=f.res.f;r.show=Math.min(7.2,f.res.t+(r.k==='hr'?3.1:r.k==='foul'?.7:1.9));
         if(r.k==='foul'){if(D.s<2)D.s++}else if(r.k==='fly'||r.k==='ground'){out=1;end=true}else{const n={single:1,double:2,triple:3,hr:4}[r.k];D.hit[D.def]++;r.run=force(D,n);end=true}}}
     if(D.s>=3){r.so=1;out=1;end=true;r.show=1.9}else if(D.b>=4){r.bb=1;r.run=force(D,0);end=true;r.show=1.8}
-    if(end){D.b=1;D.s=1}D.o+=out;
+    if(end){D.b=1;D.s=1;D.bn[D.def]++}D.o+=out;
     const bot=D.half===1,lead=D.run[D.def]-D.run[D.att];
     if(bot&&D.inn>=2&&lead>0){D.over=true;r.show+=.8}
     else if(D.o>=3||D.hr>=5){r.cap=D.o<3?1:0;D.o=0;D.hr=0;D.bs=0;r.sw=1;r.show+=.9;D.half^=1;if(!D.half){D.inn++;if(D.inn>2){if(lead!==0||D.inn>5)D.over=true;else D.bs=3}}else if(D.inn>=2&&lead<0){D.over=true}else if(D.inn>2)D.bs=3}
@@ -77,7 +81,7 @@ export function createBaseball(K){
   const iPitch=d=>d&&d.att===K.me,iBat=d=>d&&d.def===K.me,role=d=>iPitch(d)?'p':iBat(d)?'b':'w';
   G.begin=()=>{tgt={x:0,y:.8};type=0;home(1)};
   const home=k=>{const f=K.fov(25,21);K.cam(0,1.72,6.4,0,mix(1.02,1.12,Math.min(1,K.camera.aspect)),-6,f,k)};
-  G.onTurn=(d,lateJoin)=>{A=res=null;G.shown=0;swing=-1;done=false;gauge=hold=-1;swept=null;fl=null;mode='t';pit.m.scale.x=1;men.forEach(m=>m.m.scale.x=1);home(1);ball.reset();K.bar(iPitch(d)?'bb':'');document.querySelectorAll('#spPitch button').forEach((b,i)=>b.setAttribute('aria-pressed',i===type));spBtn('던지기')};
+  G.onTurn=(d,lateJoin)=>{A=res=null;G.shown=0;swing=-1;done=false;gauge=hold=-1;swept=null;fl=null;mode='t';bat.look(who(BAT,d.def,d.bn?.[d.def]||0));pit.look(who(PIT,d.att,d.inn-1));men.forEach((m,i)=>m.look({team:TEAM[d.att],skin:[1,.62,1.1,.85,.5,1,.75][i%7],w:[1,1.06,.94,1.02,.97,1.08,1][i%7],h:[1,.97,1.04,1,1.03,.98,1.02][i%7]}));home(1);ball.reset();K.bar(iPitch(d)?'bb':'');document.querySelectorAll('#spPitch button').forEach((b,i)=>b.setAttribute('aria-pressed',i===type));spBtn('던지기')};
   const spBtn=t=>{if(K.el.go.textContent!==t)K.el.go.textContent=t};
   G.onAct=a=>{A=a;mode='a';K.bar('');K.snd.play('step',{gain:.6,at:.35})};
   const at=u=>{const P=PITCH[A.k],n=P[4],bx=P[2]*A.m,by=P[3]*A.m,[rx,ry,rz]=REL,un=Math.pow(Math.max(0,u),n);return[rx+(A.x-bx-rx)*u+bx*un,ry+(A.y-by-ry)*u+by*un+(u<1?4.9*A.T*A.T*.75*(u-u*u):0),rz*(1-u)]};
@@ -95,7 +99,7 @@ export function createBaseball(K){
     else if(r.k==='tip'){K.snd.play('foul');K.flash(new THREE.Vector3(x,y,.1),.6)}else{K.snd.play('glove');K.puff(x,y,.9,5,'#d9c39c',.8)}
     late=0}
   function tell(r,d){if(late)return;late=1;const t=r.k==='fly'&&r.v[1]<6?'직선타 아웃':r.so?'삼진 아웃':r.bb?'볼넷':r.k==='double'&&r.f==null?'인정 2루타':NAME[r.k];K.pop(t+(r.run?`\n${r.run}점`:''));const good=['single','double','triple','hr'].includes(r.k)||r.bb;
-    if(r.k==='hr'){K.snd.play('roar');K.buzz([60,40,60,40,120])}else if(r.run)K.snd.play('roar',{gain:.8});else if(good)K.snd.play('cheer');else if(r.so||r.k==='fly'||r.k==='ground')K.snd.play(iBat(d)?'ooh':'cheer',{gain:.8})}
+    if(r.k==='hr'){K.snd.play('roar');K.buzz([60,40,60,40,120])}else if(r.run)K.snd.play('roar',{gain:.8});else if(good)K.snd.play('cheer');else if(r.so||r.k==='fly'||r.k==='ground')K.snd.play(iBat(d)?'ooh':r.so?'cheer':'clap',{gain:.85})}
   G.update=(dt,s)=>{const{T,phase,d}=s;clock+=dt;if(!d)return;G.hud(s);
     if(phase==='t'&&gauge>=0&&!done)gauge+=dt;if(stopT>0){stopT-=dt;dt=0}
     if(swing>=0)swing+=dt;
@@ -108,7 +112,7 @@ export function createBaseball(K){
     if(phase==='a'&&iBat(d)&&!done&&T>G.len(A)+.14){done=true;K.reply({n:1})}
     if(s.r&&!res)start(s.r,d);
     if(res){G.shown+=dt;if(fl){const i=Math.min(fl.path.length-1,Math.floor(G.shown*60)),p=fl.path[i],caught=res.f!=null&&G.shown>=res.h;ball.seen=!caught;ball.hot=res.k==='hr'?0xffb347:0;if(!caught)ball.put(...p);
-        if(res.f!=null){const S=POS[res.f],e=fl.path[Math.min(fl.path.length-1,Math.floor(res.h*60))],k=clamp((G.shown-.3)/Math.max(.1,res.h-.3),0,1),m=res.f?men[res.f-1]:pit,x=mix(S[0],e[0],ease(k)),z=mix(S[1],e[2],ease(k));m.at(x,z);m.m.scale.x=e[0]<S[0]?-1:1;m.cell(k>=1?(G.shown<res.h+.35?(res.k==='fly'?(e[1]>1.2?4:5):5):res.k==='fly'?4:6):G.shown<.3?0:1+Math.floor(clock*9)%3)}
+        if(res.f!=null){const S=POS[res.f],e=fl.path[Math.min(fl.path.length-1,Math.floor(res.h*60))],k=clamp((G.shown-.3)/Math.max(.1,res.h-.3),0,1),m=res.f?men[res.f-1]:pit,x=mix(S[0],e[0],ease(k)),z=mix(S[1],e[2],ease(k));m.at(x,z);m.m.scale.x=m.w*(e[0]<S[0]?-1:1);m.cell(k>=1?(G.shown<res.h+.35?(res.k==='fly'?(e[1]>1.2?4:5):5):res.k==='fly'?4:6):G.shown<.3?0:1+Math.floor(clock*9)%3)}
         if(!K.photo){const q=ball.p,kk=1-Math.exp(-dt*(G.shown<.25?1.5:4));const far=Math.min(0,q.z);if(G.shown>.12)K.cam(q.x*.72,Math.max(3.2,q.y*.55+4.5),far*.78+13,q.x,Math.max(1,q.y*.8),far-4,K.fov(30,34),kk)}
         if(G.shown>=res.h)tell(res,d)}
       else{tell(res,d)}
@@ -129,4 +133,4 @@ export function createBaseball(K){
     if(s.phase==='a'&&A&&s.T<WIND&&iPitch(d)&&hold>-1)K.text(A.g?'완벽한 제구':A.w?'실투!':'',W/2,H*.3,26,A.g?'#8dffac':'#ff8a6a');
     if(res&&iBat(d))K.text(PITCH[A.k][0],b[0]+12,b[1]-4,16,'#fff','left')};
   return G}
-createBaseball.ART=['batter','pitcher','fielder','ballpark','track/turf'];
+createBaseball.ART=['batter','batter2','batter3','pitcher','pitcher2','pitcher3','fielder','ballpark','track/turf'];
