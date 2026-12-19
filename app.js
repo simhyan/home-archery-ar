@@ -108,7 +108,7 @@ function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};c
 
 // ---------- 첫 화면 ----------
 // 목록에 나오는 게임. 새 게임은 여기에 한 줄 더한다: [고르는 값, 이름, 설명, 그림]
-const GAMES=[['arch','양궁','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','인형 사격','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','적 막기','몰려오는 산적과 두목을 쇠뇌로 막습니다','siege'],['omok','오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','말 경주','굽이진 트랙 두 바퀴를 달립니다','horse']];
+const GAMES=[['arch','양궁','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','인형 사격','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','적 막기','몰려오는 산적과 두목을 쇠뇌로 막습니다','siege'],['omok','오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','말 경주','굽이진 트랙 두 바퀴를 달립니다','horse'],['cannon','대포 싸움','차례 없이 모두 동시에 대포를 쏩니다','cannon']];
 for(const[g,name,text,pic]of GAMES){const b=document.createElement('button'),i=new Image(),d=document.createElement('span'),n=document.createElement('b');b.dataset.g=g;i.src=`art/menu-${pic}.webp`;i.alt='';n.textContent=name;d.append(n,text);b.append(i,d);$('games').append(b)}
 const gameOf=r=>GAMES.some(g=>g[0]===r)?r:'arch';
 $('menu').onclick=()=>{S.list=true;lobby();$('home').scrollTop=0};
