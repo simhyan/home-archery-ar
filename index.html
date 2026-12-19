@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex">
-<title>우리집 한마당</title>
+<title>우리집게임</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Song+Myung&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><circle cx='5' cy='5' r='5' fill='%2341b7e6'/><circle cx='5' cy='5' r='3.4' fill='%23e8382f'/><circle cx='5' cy='5' r='1.7' fill='%23ffd92e'/></svg>">
 <style>
@@ -175,14 +175,14 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 .shake{animation:sk .32s}@keyframes sk{20%{transform:translate(-9px,5px)}45%{transform:translate(8px,-5px)}70%{transform:translate(-4px,3px)}}
 @media(prefers-reduced-motion:reduce){.shake,#coin{animation:none}}
 </style>
-<link rel="stylesheet" href="skin.css?v=26">
+<link rel="stylesheet" href="skin.css?v=27">
 </head>
 <body>
 <video id="cam" playsinline muted hidden></video>
 <div id="ui">
   <section id="home">
     <div id="scene" aria-hidden="true"></div>
-    <button id="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>목록</button><h1 id="title">우리집 한마당</h1>
+    <button id="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>목록</button><h1 id="title">우리집게임</h1>
     <div id="pk"><h2 id="pkName"></h2><div class="rule"><i></i></div><p id="pkText"></p><p id="pkRec"></p><button id="enter">시작하기</button></div>
     <div class="acts">
       <div id="games" role="group" aria-label="게임 고르기"></div>
@@ -245,10 +245,10 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
  <path d="M105 31l55 24v45c0 31-25 51-55 64-30-13-55-33-55-64V55z" fill="url(#g1)" stroke="#1a0d06" stroke-width="2"/><path d="M105 39l48 21v40c0 26-21 44-48 56-27-12-48-30-48-56V60z" fill="url(#g3)" stroke="#1a0d06"/><g fill="none" stroke="url(#g1)"><circle cx="105" cy="96" r="31" stroke-width="4"/><circle cx="105" cy="96" r="18" stroke-width="3"/></g><circle cx="105" cy="96" r="7" fill="url(#g1)"/></svg><h2 id="rh"></h2><div class="rule" id="rl"><i></i></div><div id="rt"></div><p id="rn"></p><div id="rends"></div><div id="loot" class="pics" hidden></div><div class="g"><button class="main" id="again">한 번 더</button><button id="move">다시 걸기</button></div></div></div>
   </div>
 </div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./net.js":"./net.js?v=26","./models.js":"./models.js?v=26","./scope.js":"./scope.js?v=26","./fx.js":"./fx.js?v=26","./booth.js":"./booth.js?v=26","./dolls.js":"./dolls.js?v=26","./rampart.js":"./rampart.js?v=26","./siege.js":"./siege.js?v=26","./foes.js":"./foes.js?v=26","./stage.js":"./stage.js?v=26","./sound.js":"./sound.js?v=26","./rules.js":"./rules.js?v=26","./omok.js":"./omok.js?v=26","./omok-rules.js":"./omok-rules.js?v=26","./race.js":"./race.js?v=26","./race-path.js":"./race-path.js?v=26","./race-sound.js":"./race-sound.js?v=26","./horse.js":"./horse.js?v=26","./track.js":"./track.js?v=26","./cannon.js":"./cannon.js?v=26","./cannon-sound.js":"./cannon-sound.js?v=26","./cannon-art.js":"./cannon-art.js?v=26","./sport.js":"./sport.js?v=26","./sport-sound.js":"./sport-sound.js?v=26","./baseball.js":"./baseball.js?v=26","./soccer.js":"./soccer.js?v=26","./basket.js":"./basket.js?v=26"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./net.js":"./net.js?v=27","./models.js":"./models.js?v=27","./scope.js":"./scope.js?v=27","./fx.js":"./fx.js?v=27","./booth.js":"./booth.js?v=27","./dolls.js":"./dolls.js?v=27","./rampart.js":"./rampart.js?v=27","./siege.js":"./siege.js?v=27","./foes.js":"./foes.js?v=27","./stage.js":"./stage.js?v=27","./sound.js":"./sound.js?v=27","./rules.js":"./rules.js?v=27","./omok.js":"./omok.js?v=27","./omok-rules.js":"./omok-rules.js?v=27","./race.js":"./race.js?v=27","./race-path.js":"./race-path.js?v=27","./race-sound.js":"./race-sound.js?v=27","./horse.js":"./horse.js?v=27","./track.js":"./track.js?v=27","./cannon.js":"./cannon.js?v=27","./cannon-sound.js":"./cannon-sound.js?v=27","./cannon-art.js":"./cannon-art.js?v=27","./sport.js":"./sport.js?v=27","./sport-sound.js":"./sport-sound.js?v=27","./baseball.js":"./baseball.js?v=27","./soccer.js":"./soccer.js?v=27","./basket.js":"./basket.js?v=27"}}</script>
 <script>
 setTimeout(()=>{if(!window.game)document.getElementById('note').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'},12000);
 </script>
-<script type="module" src="app.js?v=26"></script>
+<script type="module" src="app.js?v=27"></script>
 </body>
 </html>
