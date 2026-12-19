@@ -1,4 +1,4 @@
-// 적 막기: 앞쪽 160도에서 다가오는 적을 막는다.
+// 적 막기: 앞쪽 120도에서 다가오는 적을 막는다.
 // 방장 폰(혼자면 이 폰)이 적을 움직이고, 다른 폰은 0.1초마다 받은 자리를 부드럽게 따라 그린다.
 // 적의 자리는 (각도 a, 거리 r)로 적는다. a=0이 시작할 때 본 앞쪽, 오른쪽이 +.
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.min(b,Math.
 
 // ---------- 조절할 값들 ----------
 export const WAVES=10, LIFE=5, MAG=15;
-const EDGE=80*Math.PI/180, FIRST=.5, FAR=13;      // 나오는 각도 한쪽(라디안), 첫 무리의 각도, 나오는 거리(m)
+const EDGE=60*Math.PI/180, FIRST=.5, FAR=13;      // 나오는 각도 한쪽(라디안), 첫 무리의 각도, 나오는 거리(m)
 const PACE=1.35, WAIT=10;                         // 다가오는 빠르기 배율, 쓰러진 뒤 코인을 기다리는 시간(초)
 const GAP=.2, RELOAD=1.1;                        // 발사 간격, 장전 시간(초)
 // 무리마다 나오는 적. 숫자는 foes.js의 순서(0 칼잡이, 1 날쌘돌이, 2 활잡이, 3 방패병, 4 산적, 5 두목, 6 멧돼지, 7 두꺼비)
@@ -21,18 +21,19 @@ const BOSS={3:8,6:12,8:15};                      // 두목 체력(나머지는 f
 export const newWar=n=>({n,wave:0,gap:2.6,life:LIFE,list:[],queue:[],late:[],next:0,id:1,ev:[],ps:[...Array(4)].map(()=>({s:0,k:0,h:0})),over:null,lastA:0,down:0,coins:0});
 const windOf=k=>FOES[k].bow?1.5:FOES[k].big?1.2:.9;     // 무기를 치켜들고 있는 시간
 function spawn(W){const k=W.queue.shift(),T=FOES[k],m=W.n>1&&T.big?1.6:1,side=W.wave<=1?FIRST:EDGE;
-  let a=0;for(let i=0;i<8;i++){a=k===5?(Math.random()-.5)*.8:(Math.random()*2-1)*side;if(Math.abs(a-W.lastA)>.45)break}W.lastA=a;
+  let a=0;for(let i=0;i<8;i++){a=k===5?(Math.random()-.5)*.8:(Math.random()+Math.random()-1)*side;if(Math.abs(a-W.lastA)>.3)break} // 가운데 쪽에서 더 자주 나온다
+  W.lastA=a;
   const hp=Math.round((k===5&&BOSS[W.wave]||T.hp)*m),e={id:W.id++,k,a,r:FAR+Math.random()*2,hp,max:hp,sh:T.sh,s:0,t:0,z:Math.random()*6};W.list.push(e);W.ev.push({t:'spawn',id:e.id,k,a})}
 export function stepWar(W,dt){if(W.over)return;
   if(W.down>0){W.down-=dt;if(W.down<=0){W.down=0;W.over={win:false}}return}   // 쓰러져 있는 동안은 모두 멈춘다
   if(W.gap>0){W.gap-=dt;if(W.gap<=0){W.wave++;W.queue=[...WAVE[W.wave-1]].map(Number);if(W.n>1)W.queue=W.queue.flatMap((k,i)=>k!==5&&i%3!==2?[k,k]:[k]);W.next=0;W.ev.push({t:'wave',n:W.wave})}return}
   W.next-=dt;if(W.queue.length&&W.next<=0&&W.list.length<12){spawn(W);W.next=Math.max(1.3,3.3-W.wave*.17)/(W.n>1?1.5:1)*(.8+Math.random()*.4)}
   for(const e of W.list){const T=FOES[e.k];e.t+=dt;
-    if(e.s===0){if(e.r>T.stop){e.r=Math.max(T.stop,e.r-T.v*PACE*(1+W.wave*.02)*(T.jump?e.t%1<.5?2:0:1)*dt);if(e.k===1)e.a=clamp(e.a+Math.cos(e.t*2.6+e.z)*1.7/Math.max(3,e.r)*dt,-EDGE,EDGE)}else{e.s=1;e.t=0}}
+    if(e.s===0){if(e.r>T.stop){e.a*=1-.05*dt;e.r=Math.max(T.stop,e.r-T.v*PACE*(1+W.wave*.02)*(T.jump?e.t%1<.5?2:0:1)*dt);if(e.k===1)e.a=clamp(e.a+Math.cos(e.t*2.6+e.z)*1.7/Math.max(3,e.r)*dt,-EDGE,EDGE)}else{e.s=1;e.t=0}}
     else if(e.s===1){if(e.t>=windOf(e.k)){e.s=2;e.t=0;if(T.bow)W.ev.push({t:'arrow',id:e.id});W.late.push({at:T.bow?1.2:.12,d:T.dmg,a:e.a,id:T.bow?0:e.id})}}
     else if(e.t>=(T.bow?2.8:1.8)){e.s=1;e.t=0}}
   // 가까이에서 서로 겹치지 않게
-  for(const p of W.list)for(const q of W.list)if(p.id<q.id&&Math.abs(p.r-q.r)<1.2){const w=.8/Math.max(1.5,Math.min(p.r,q.r)),d=q.a-p.a;if(Math.abs(d)<w){const g=(d<0?-1:1)*(w-Math.abs(d))*dt*1.5;p.a=clamp(p.a-g,-EDGE,EDGE);q.a=clamp(q.a+g,-EDGE,EDGE)}}
+  for(const p of W.list)for(const q of W.list)if(p.id<q.id&&Math.abs(p.r-q.r)<1.2){const w=.6/Math.max(1.5,Math.min(p.r,q.r)),d=q.a-p.a;if(Math.abs(d)<w){const g=(d<0?-1:1)*(w-Math.abs(d))*dt*1.5;p.a=clamp(p.a-g,-EDGE,EDGE);q.a=clamp(q.a+g,-EDGE,EDGE)}}
   for(const x of W.late){x.at-=dt;if(x.at<=0&&!W.over&&(!x.id||W.list.some(e=>e.id===x.id))){W.life=Math.max(0,W.life-1);W.ev.push({t:'hurt',a:x.a});if(!W.life){W.down=WAIT;W.ev.push({t:'down'});break}}}
   if(W.down){W.late=[];return}
   W.late=W.late.filter(x=>x.at>0);
@@ -47,7 +48,7 @@ export function hitWar(W,i,id,head){const e=W.list.find(x=>x.id===id),p=W.ps[i];
 const snap=W=>({w:W.wave,l:W.life,c:+W.down.toFixed(1),e:W.list.map(e=>[e.id,e.k,+e.a.toFixed(3),+e.r.toFixed(2),e.hp,e.sh,e.s,+e.t.toFixed(2),e.max]),p:W.ps.map(p=>[p.s,p.k,p.h]),v:W.ev.splice(0)});
 
 // ---------- 보이는 부분 ----------
-// 앞쪽 160도를 보여주는 바닥 표시
+// 앞쪽 120도를 보여주는 바닥 표시
 function makeGuide(){const guide=new THREE.Group(),flat=(geo,c,o,y=0)=>{const m=new THREE.Mesh(geo.rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:2,depthWrite:false}));m.position.y=y;guide.add(m)},ring=(a,b)=>new THREE.RingGeometry(a,b,60,1,Math.PI/2-EDGE,EDGE*2);
   flat(ring(1.2,6),'#ffd92e',.16);flat(ring(1.2,1.28),'#ffd92e',.95);flat(ring(5.9,6),'#ffd92e',.95);
   const s=new THREE.Shape();s.moveTo(0,4.6);s.lineTo(.6,3.7);s.lineTo(.22,3.7);s.lineTo(.22,2.4);s.lineTo(-.22,2.4);s.lineTo(-.22,3.7);s.lineTo(-.6,3.7);flat(new THREE.ShapeGeometry(s),'#e8382f',1,.01);

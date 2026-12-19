@@ -8,10 +8,10 @@ export function makeBalloons(onPop){
   const lab={};for(const n of[5,7,10]){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#fff';g.font='900 84px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n,64,70);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;lab[n]=t}
   const items=[...Array(20)].map(()=>{const o=new THREE.Group(),m=new THREE.MeshStandardMaterial({roughness:.25});o.add(new THREE.Mesh(geo,m),new THREE.Mesh(knot,m));
     const l=new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.2),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}));l.position.z=1.02;o.add(l);o.userData={m,l};group.add(o);return o});
-  let seed=null,list=[],gone=new Set();
+  let seed=null,len=0,list=[],gone=new Set();
   const at=(i,t)=>new THREE.Vector3(...floatAt(list[i],t));
   return{group,at,get list(){return list},has:i=>!gone.has(i),
-    sync(s,popped){if(s!==seed){const had=seed!==null;if(had&&group.visible)list.forEach((b,i)=>{if(!gone.has(i))gone.add(i)});seed=s;list=balloons(s);gone=new Set(popped);
+    sync(s,popped){const fresh=s!==seed||popped.length<len;len=popped.length;if(fresh){const had=seed!==null;if(had&&group.visible)list.forEach((b,i)=>{if(!gone.has(i))gone.add(i)});seed=s;list=balloons(s);gone=new Set(popped);
         items.forEach((o,i)=>{const b=list[i];o.scale.setScalar(b.r);o.userData.m.color.set(HUE[b.n]);o.userData.l.material.map=lab[b.n];o.userData.l.material.needsUpdate=true})}
       else popped.forEach(i=>this.pop(i))},
     pop(i){if(gone.has(i)||!list[i])return;gone.add(i);onPop(items[i],HUE[list[i].n])},
