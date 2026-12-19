@@ -85,10 +85,10 @@ export function createRace({scene,camera,lights,getAc,buzz,send,popText,el}){
   function chase(dt){const h=me();let p,l,k=1-Math.exp(-dt*9),f=62;
     if(!h){p=V(-13,2.2,RADIUS+10);l=V(0,1.5,RADIUS)}
     else if(T<-1.6){const u=clamp((T+COUNT)/(COUNT-1.6),0,1),e=u*u*(3-2*u),a=at(-11+e*5,h.x*.9-3*(1-e)),b=at(9-e*3,h.x*.85);p=V(a.x,7.5-e*4.4,a.z);l=V(b.x,1.6-e*1.2,b.z);f=62}
-    else if(h.fin){const u=clamp((h.s-GOAL)/22,0,1),a=at(h.s-5.5+u*13,h.x+u*4.2),b=at(h.s+3*(1-u),h.x);p=V(a.x,3-u*1.2,a.z);l=V(b.x,1.4,b.z);k=1-Math.exp(-dt*4)}
+    else if(h.fin){const u=clamp((h.s-GOAL)/22,0,1),a=at(h.s-5.5+u*13,h.x+Math.sqrt(u)*4.8),b=at(h.s+3*(1-u),h.x);p=V(a.x,3-u*1.2,a.z);l=V(b.x,1.4,b.z);k=1-Math.exp(-dt*4)}
     else{const fast=h.boost>0?1:0,a=at(h.s-5.4-fast*.9,h.x*.9),b=at(h.s+7,h.x*.82);p=V(a.x,3.05-fast*.35,a.z);l=V(b.x,.35+fast*.2,b.z);f=62+fast*13+h.push*3;if(T<-.2)k=1-Math.exp(-dt*5)}
     if(!camOK){camP.copy(p);camL.copy(l);camOK=true}
-    if(T>1&&h&&!h.fin){const j=h.v*dt;camP.add(V(-Math.sin(at(h.s).yaw)*j,0,-Math.cos(at(h.s).yaw)*j));camL.add(V(-Math.sin(at(h.s).yaw)*j,0,-Math.cos(at(h.s).yaw)*j))}   // 말과 함께 움직인 만큼 먼저 옮겨 뒤처지지 않게
+    if(T>1&&h){const j=h.v*dt;camP.add(V(-Math.sin(at(h.s).yaw)*j,0,-Math.cos(at(h.s).yaw)*j));camL.add(V(-Math.sin(at(h.s).yaw)*j,0,-Math.cos(at(h.s).yaw)*j))}   // 말과 함께 움직인 만큼 먼저 옮겨 뒤처지지 않게
     camP.lerp(p,k);camL.lerp(l,k);fov=mix(fov,f,1-Math.exp(-dt*3.5));const q=h&&h.boost>0?.035:h&&T>0?.012:0;
     camera.position.copy(camP).add(V(0,Math.sin(time*15)*q,0));camera.lookAt(camL);camera.fov=fov+(camera.aspect>1?-18:0);camera.updateProjectionMatrix()}
 

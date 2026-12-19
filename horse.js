@@ -16,8 +16,8 @@ const base=new URL('art/horse/',import.meta.url).href;
 export const horsesReady=()=>!!D;
 export async function loadHorses(onProgress=()=>{}){
   if(D){onProgress(1);return}
-  if(!wait)wait=(async()=>{let n=0;const L=new THREE.TextureLoader(),tick=x=>{onProgress(++n/4);return x},img=(f,srgb)=>L.loadAsync(base+f).then(t=>{t.anisotropy=4;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return tick(t)});
-    const [b,coat,hair,cloth]=await Promise.all([fetch(base+'horse.bin').then(r=>{if(!r.ok)throw Error('horse.bin '+r.status);return r.arrayBuffer()}).then(tick),img('coat.webp'),img('hair.webp'),img('rider.webp')]);
+  if(!wait)wait=(async()=>{let n=0;const L=new THREE.TextureLoader(),tick=x=>{onProgress(++n/4);return x},img=f=>L.loadAsync(base+f).catch(()=>L.loadAsync(base+f)).catch(()=>{throw Error(f+' 불러오기 실패')}).then(t=>{t.anisotropy=4;return tick(t)});
+    const [b,coat,hair,cloth]=await Promise.all([fetch(base+'horse.bin?2').then(r=>{if(!r.ok)throw Error('horse.bin '+r.status);return r.arrayBuffer()}).then(tick),img('coat.webp?2'),img('hair.webp'),img('rider.webp')]);
     coat.wrapS=coat.wrapT=THREE.ClampToEdgeWrapping;hair.wrapS=THREE.RepeatWrapping;tex={coat,hair,cloth};D=parse(b)})().catch(e=>{wait=null;throw e});
   await wait}
 const ARR={u1:Uint8Array,u2:Uint16Array,i1:Int8Array};
@@ -39,9 +39,9 @@ function hairGeo(body,bones,ix){
   const R=rnd(7),P=[],N=[],U=[],H=[],SI=[],SW=[],I=[];let n=0;
   // 꼬리: 가운데 축을 둘러싼 얇은 가닥 띠들. 축 하나마다 마디 뼈 둘에 나눠 붙는다
   const t0=bones[ix.tail0].p,zc=t0[2]+.07,yc=t0[1]-.02;
-  for(let k=0;k<26;k++){const a=k*2.399,r0=.012+.02*R(),sp=.03+.085*sqrt(R()),w=.035+.035*R(),len=.72+.34*R(),u=R(),uw=.16+.1*R(),seg=8,tw=a+PI/2+(R()-.5)*.9,cv=(R()-.5)*.05;
-    for(let j=0;j<=seg;j++){const v=j/seg,L=v*len*TN*TL*1.06,rr=r0+sp*sin(min(1,v*1.25)*PI*.62),x=cos(a)*rr+cv*sin(v*5+k),z=sin(a)*rr*.8+cv*cos(v*4+k),ww=w*(.55+.9*sin(min(1,v*1.4)*PI/2))*(1-.35*v),b=min(TN-.001,L/TL),i=b|0,f=b-i;
-      for(const s of[-1,1]){P.push(x+cos(tw)*ww*s,yc-L,zc+z+sin(tw)*ww*s);const nl=hypot(x,z)||1;N.push(x/nl*.8,.35,z/nl*.8);U.push(u+uw*(s+1)/2,1-v*.97-.01);H.push(v,0,R());
+  for(let k=0;k<38;k++){const a=k*2.399,r0=.004+.012*R(),sp=.012+.075*sqrt(R()),w=.016+.020*R(),len=.5+.6*sqrt(R()),u=R(),uw=.10+.08*R(),seg=7,tw=a+PI/2+(R()-.5)*1.3,cv=(R()-.5)*.11,tone=R();
+    for(let j=0;j<=seg;j++){const v=j/seg,L=v*len*TN*TL*1.06,rr=r0+sp*sin(min(1,v*1.2)*PI*.66),x=cos(a)*rr+cv*v*sin(v*6+k),z=sin(a)*rr*.85+cv*v*cos(v*5+k*2),ww=w*(.5+1.1*sin(min(1,v*1.7)*PI/2))*(1-.55*v*v),b=clamp((L-.03)/TL,0,TN-.001),i=b|0,f=b-i;
+      for(const s of[-1,1]){P.push(x+cos(tw)*ww*s,yc+.03-L,zc+z+sin(tw)*ww*s);const nl=hypot(x,z)||1;N.push(x/nl*.8,.35,z/nl*.8);U.push(u+uw*(s+1)/2,1-v*.97-.01);H.push(v,0,tone);
         SI.push(ix['tail'+i],ix['tail'+min(TN,i+1)],0,0);SW.push(1-f,f,0,0)}
       if(j<seg)I.push(n,n+2,n+1,n+1,n+2,n+3);n+=2}}
   // 갈기: 목 윗선을 따라 난 짧은 가닥 띠(양쪽으로 조금씩, 오른쪽으로 더 넘어감)
@@ -80,33 +80,36 @@ vec3 coatTex(){const vec2 A=vec2(1./1536.,1./1024.);vec3 n=normalize(vRN);float 
  float mz=smoothstep(-1.36,-1.43,vR.z-(vR.y-1.62)*.12),crest=smoothstep(1.36,1.44,vR.y)*(1.-mz)*smoothstep(-1.33,-1.2,vR.z);
  vec3 pt=mix(cG,cH,crest);pt=mix(pt,cZ,mz);gPt=max(gPt,mz*.75);
  float white=0.;{float s0=vR.z<0.?(vR.x<0.?sock.x:sock.y):(vR.x<0.?sock.z:sock.w),e=.30*s0+.03*sin(vR.z*55.)+.02*sin(vR.x*90.);white=s0*smoothstep(e+.02,e-.02,vR.y);
-  float bl=smoothstep(.022,.013,abs(vR.x)+.006*sin(vR.y*50.))*smoothstep(1.66,1.72,vR.y)*smoothstep(2.,1.92,vR.y)*step(vR.z,-1.16)*smoothstep(.2,.5,-vRN.z+vRN.y*.4);white=max(white,bl*blz);}
+  float bl=smoothstep(.022,.013,abs(vR.x)+.006*sin(vR.y*50.))*smoothstep(1.66,1.72,vR.y)*smoothstep(2.,1.92,vR.y)*smoothstep(-1.15,-1.19,vR.z)*smoothstep(.1,.5,-vRN.z+vRN.y*.4);white=max(white,bl*blz);}
  cc=mix(cc,pt*mix(.55,1.35,smoothstep(.3,1.7,gD)),gPt);cc=mix(cc,vec3(.86,.82,.76)*mix(.75,1.08,clamp(gD*.6,0.,1.)),white);
  gHoof=smoothstep(.098,.088,vR.y-(vR.z<0.?-vR.z-.745:.755-vR.z)*.22);cc=mix(cc,mix(vec3(.07,.06,.055),vec3(.30,.24,.18),max(white,step(.5,dot(cG,vec3(.5)))*.5))*(.8+.25*sin(vR.y*260.)),gHoof);
  gEye=smoothstep(.0245,.0215,length(vec2(vR.z+1.2807,vR.y-1.885)*vec2(1.,1.25)));cc=mix(cc,vec3(.012,.006,.004),gEye);
  float ao=mix(.32,1.,vAO);diffuseColor.rgb=cc*ao;`)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.52,.62,gPt),.12,gEye);roughnessFactor=mix(roughnessFactor,.35,gHoof);')
     .replace('#include <normal_fragment_maps>',`{vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);float b=gD*.0045;vec3 g=sign(dt)*(dFdx(b)*r1+dFdy(b)*r2);normal=normalize(abs(dt)*normal-g*smoothstep(0.,1e-12,abs(dt)));}`)
-    .replace('#include <opaque_fragment>',`{vec3 sg=skyGloss(normal,normalize(vViewPosition),2.2)*gl*(1.-.5*gPt)*mix(.35,1.,vAO)*mix(.7,1.25,clamp(gD*.6,0.,1.));outgoingLight+=sg*mix(vec3(1.),cL*1.6+.25,.55)*.9+gEye*skyGloss(normal,normalize(vViewPosition),1.)*1.2;}
+    .replace('#include <opaque_fragment>',`{vec3 sg=skyGloss(normal,normalize(vViewPosition),2.2)*gl*(1.-.5*gPt)*mix(.35,1.,vAO)*mix(.7,1.25,clamp(gD*.6,0.,1.));vec3 vv=normalize(vViewPosition),hv=normalize(vv+normalize((viewMatrix*vec4(.3,.9,.25,0.)).xyz));float nh=max(dot(normal,hv),0.),sh=(pow(nh,12.)*.16+pow(nh,55.)*.22)*gl*(1.-.6*gPt)*mix(.3,1.,vAO)*mix(.55,1.3,clamp(gD*.6,0.,1.));
+ outgoingLight+=sh*mix(vec3(1.,.97,.92),cL*1.5+.2,.45);outgoingLight+=sg*mix(vec3(1.),cL*1.6+.25,.55)*.9+gEye*skyGloss(normal,normalize(vViewPosition),1.)*1.2;}
 #include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>'horseCoat';return m}
-function hairMat(i){const c=COATS[i%COATS.length],m=new THREE.MeshStandardMaterial({color:c.mane,roughness:.55,side:THREE.DoubleSide,alphaTest:.42,alphaToCoverage:true}),u={tHair:{value:tex.hair},wind:{value:0},tm:{value:0}};m.userData.u=u;
-  const V='attribute vec3 hair;varying vec2 vH;varying float vT;uniform float wind,tm;',M=`#include <begin_vertex>
- vT=hair.x;vH=uv;if(hair.y>.5){float k=hair.x*hair.x,p=hair.z*6.283;float g=sin(tm*(5.+wind*9.)+p*2.+position.z*9.)*.5+sin(tm*(8.+wind*15.)+p*5.)*.35;
+// 가닥 가장자리는 다중 표본으로 다듬되 화면 투명도는 건드리지 않는다(뒤 바탕색이 새어 푸른 테두리가 생기던 것)
+function hairMat(i){const c=COATS[i%COATS.length],m=new THREE.MeshStandardMaterial({color:c.mane,roughness:.55,side:THREE.DoubleSide,alphaTest:.5,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneFactor}),u={tHair:{value:tex.hair},wind:{value:0},tm:{value:0}};m.userData.u=u;
+  const V='attribute vec3 hair;varying vec2 vH;varying vec2 vT;uniform float wind,tm;',M=`#include <begin_vertex>
+ vT=vec2(hair.x,fract(hair.z*7.31));vH=uv;if(hair.y>.5){float k=hair.x*hair.x,p=hair.z*6.283;float g=sin(tm*(5.+wind*9.)+p*2.+position.z*9.)*.5+sin(tm*(8.+wind*15.)+p*5.)*.35;
  transformed+=k*vec3((.012+.05*wind)*g,wind*(.135+.05*g),wind*(.11+.03*g))+k*vec3(-sign(position.x)*.03*wind,0.,0.);}`;
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+V).replace('#include <begin_vertex>',M);
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vH;varying float vT;uniform sampler2D tHair;'+SKY).replace('#include <map_fragment>',`vec2 hx=texture2D(tHair,vH).xy;diffuseColor.a=hx.y;diffuseColor.rgb*=mix(.35,1.5,hx.x)*mix(.6,1.1,vT);`)
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vH;varying vec2 vT;uniform sampler2D tHair;'+SKY).replace('#include <map_fragment>',`vec2 hx=texture2D(tHair,vH).xy;diffuseColor.a=hx.y*mix(1.,smoothstep(.12,.55,hx.x),smoothstep(.15,.95,vT.x));diffuseColor.rgb*=mix(.2,1.8,hx.x)*mix(.5,1.1,min(1.,vT.x*1.6))*mix(.72,1.25,vT.y);`)
     .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
-    .replace('#include <opaque_fragment>',`{outgoingLight+=skyGloss(normal,normalize(vViewPosition),3.)*(.35+diffuse*1.1)*hx.x*.8;}
+    .replace('#include <opaque_fragment>',`{vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition),T=normalize(px*dFdy(vH.y)-py*dFdx(vH.y)+1e-9),hv=normalize(normalize(vViewPosition)+normalize((viewMatrix*vec4(.25,.9,.3,0.)).xyz));float q=dot(T,hv),a=sqrt(max(0.,1.-q*q));
+ outgoingLight+=(skyGloss(normal,normalize(vViewPosition),3.)*vec3(.3,.28,.25)+pow(a,26.)*.22*(.4+vT.y))*(.25+diffuse*1.6)*smoothstep(.1,.8,hx.x)*1.3;}
 #include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>'horseHair';return m}
 // ---------- 걸음새 ----------
 // 빠르기마다: 보폭, 발이 땅에 있는 비율, 발 차례(왼앞·오른앞·오른뒤, 왼뒤가 0), 앞·뒷발 드는 높이, 위아래(한 번·두 번), 몸 기울임, 허리 굽힘, 낮추기, 목, 머리
 const GAIT=[
   [0,  1.2,.75, .25,.75,.5,  .05,.04, 0,.004, 0,0, 0, 0,0],
-  [1.6,1.75,.62,.25,.75,.5,  .10,.07, 0,.014, .008,.02, .005,-.10,.06],
+  [1.6,1.75,.62,.25,.75,.5,  .10,.07, 0,.014, .008,.02, .035,-.10,.06],
   [4,  2.7,.42, .5,1,.5,     .20,.15, 0,.035, .012,.04, .02,-.12,.02],
-  [8,  4.0,.31, .34,.62,.20, .30,.22, .04,.008, .07,.12, .035,-.28,.16],
+  [8,  4.0,.31, .34,.62,.20, .30,.22, .04,.008, .07,.12, .05,-.28,.16],
   [15, 6.3,.215,.33,.49,.11, .40,.30, .042,0, .075,.22, .065,-.44,.26],
   [24, 8.6,.17, .32,.46,.10, .46,.36, .045,0, .085,.28, .085,-.54,.34]];
 function gaitAt(v,o){let i=1;while(i<GAIT.length-1&&v>GAIT[i][0])i++;const a=GAIT[i-1],b=GAIT[i],t=clamp((v-a[0])/(b[0]-a[0]));for(let k=0;k<a.length;k++)o[k]=mix(a[k],b[k],t);return o}
@@ -197,7 +200,7 @@ function riderMat(silk){const m=new THREE.MeshStandardMaterial({roughness:.5,sid
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 ao;varying vec3 vR;varying vec3 vRN;varying vec2 vA;uniform float wind,tm;').replace('#include <begin_vertex>',`#include <begin_vertex>
  vR=position;vRN=normal;vA=vec2(ao.x,floor(ao.y*255./20.+.5));
  if(vA.y<.5){float k=smoothstep(-.42,-.1,position.z)*smoothstep(1.78,1.9,position.y)+.35;transformed+=normal*wind*k*(.006+.007*sin(tm*31.+position.z*38.+position.x*17.)+.004*sin(tm*47.-position.z*61.));}
- else if(vA.y>7.5&&vA.y<8.5){float k=smoothstep(1.5,1.2,position.y)*(.3+.7*smoothstep(-.3,.2,position.z));transformed.x+=sign(position.x)*k*wind*(.014+.014*sin(tm*24.-position.z*26.+position.y*9.));}`);
+ else if(vA.y>7.5&&vA.y<8.5){float k=smoothstep(1.5,1.2,position.y)*(.3+.7*smoothstep(-.3,.2,position.z));transformed.x+=sign(position.x)*k*wind*(.004+.008*sin(tm*24.-position.z*26.+position.y*9.));}`);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 varying vec3 vR;varying vec3 vRN;varying vec2 vA;uniform sampler2D tR;uniform vec3 pc[11];uniform vec3 c2;float gD,gl;${SKY}`).replace('#include <color_fragment>',`int p=int(vA.y+.5);vec3 n=normalize(vRN);float px=(vR.z*456.8+730.5)/.981,py=1071.-vR.y*456.8,V=.918*vR.y-.395*vR.z,bx=510.+vR.x*541.,by=118.+(2.151-V)*541.;
  float ds=texture2D(tR,vec2((clamp(px,401.,829.)-400.)/820.,1.-(clamp(py,96.,514.)-95.)/544.)).x,db=texture2D(tR,vec2((clamp(bx,321.,699.)+116.)/820.,1.-(clamp(by,111.,648.)-110.)/544.)).x;
@@ -208,8 +211,8 @@ varying vec3 vR;varying vec3 vRN;varying vec2 vA;uniform sampler2D tR;uniform ve
  if(p==5){float a=atan(vR.x,vR.z+.55);cc*=1.-.18*smoothstep(.06,.0,abs(abs(sin(a*2.))))*step(1.97,vR.y);if(py<112.)cc=pc[0];}
  float k=p==0||p==8?.95:p==1||p==5?.62:p==4?.35:p==9?.0:.8;cc*=mix(1.,gD,k);if(p==0||p==8)cc=mix(cc,cc*cc*1.6,.25*(1.-clamp(gD,0.,1.)));
  gl=p==0||p==8?1.3:p==2||p==10?1.5:p==9?3.:p==3||p==7?.9:p==5?.8:.35;
- diffuseColor.rgb=cc*mix(.45,1.,vA.x);`).replace('#include <roughnessmap_fragment>','float roughnessFactor=p==0||p==8?.38:p==2||p==10?.22:p==9?.2:p==5?.35:.6;')
-    .replace('#include <normal_fragment_maps>',`{vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1),b=gD*(p==0||p==8?.006:.0025);vec3 g=sign(dt)*(dFdx(b)*r1+dFdy(b)*r2);normal=normalize(abs(dt)*normal-g);}`)
+ diffuseColor.rgb=cc*mix(.45,1.,vA.x);`).replace('#include <roughnessmap_fragment>','float roughnessFactor=p==0||p==8?.46:p==2||p==10?.22:p==9?.2:p==5?.35:.6;')
+    .replace('#include <normal_fragment_maps>',`{vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1),b=gD*(p==0||p==8?.0035:.002);vec3 g=sign(dt)*(dFdx(b)*r1+dFdy(b)*r2);normal=normalize(abs(dt)*normal-g);}`)
     .replace('#include <opaque_fragment>',`outgoingLight+=skyGloss(normal,normalize(vViewPosition),2.)*gl*mix(vec3(1.),cc*1.8+.15,p==9?.3:.6)*clamp(gD,.4,1.5)*mix(.3,1.,vA.x);
 #include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>'horseRider';return m}
@@ -227,8 +230,8 @@ function makeRider({B,R,add,silk,inner,W,world}){
     const w=W.thorax,u=mat.userData.u;u.tm.value=t;u.wind.value=clamp(v/18,.05,1.2);
     // 엉덩이는 말 등의 출렁임을 반쯤만 따라가고(무릎이 받아 준다) 앞뒤로 밀어 준다
     sit=ease(sit,1-ss(.4,5,v),3,dt);const [bz,by]=world('thorax',R.rPel[2],R.rPel[1]),push=gal*C(.42),trot=go*(1-ss(5,8,v))*ss(2,3.5,v);
-    const hp=V3(-ln*.03,mix(R.rPel[1],by,mix(.45,1,sit))-sit*.125-bo*.035+gal*.018*C(.1)+trot*.03*C(.1,2)-sp*.02,mix(R.rPel[2],bz,.6)-push*.035-sp*.06-bo*.03-sit*.05);
-    const lean=-bo*.09-sp*.13-gal*.05*C(.45)+sit*.62+w[2]*.35+(1-gal)*(1-sit)*.1+idle*sin(t*1.3)*.012;
+    const hp=V3(-ln*.03,mix(R.rPel[1],by,mix(.45,1,sit))-sit*.125-bo*.035-gal*.035+gal*.018*C(.1)+trot*.03*C(.1,2)-sp*.02,mix(R.rPel[2],bz,.6)-push*.035-sp*.06-bo*.03-sit*.05);
+    const lean=-bo*.09-sp*.13-gal*(.13+.05*C(.45))+sit*.62+w[2]*.35+(1-gal)*(1-sit)*.1+idle*sin(t*1.3)*.012;
     const off=p=>V3().copy(p).sub(hip).add(hp);
     B.rPel.position.copy(hp);B.rPel.rotation.set(lean*.35,-ln*.05,0);const tp=rot(off(tor),hp,lean*.35);B.rTor.position.copy(tp);B.rTor.rotation.set(lean,-ln*.08,-ln*.04);
     const onT=p=>V3().copy(p).sub(tor).applyQuaternion(B.rTor.quaternion).add(tp);B.rHd.position.copy(onT(hd));B.rHd.rotation.set(-.06+lean*.25+gal*.03*C(.2)-bo*.03,-ln*.22+idle*sin(t*.4)*.25,-ln*.06);
