@@ -55,7 +55,7 @@ export function createBasket(K){
     const[off,side]=aimMiss(ex,ey),v=launch(b.p3,off,side);b.f={p:[...b.p3],v,in:0};b.perfect=perfect;b.scored=false;pose=.001;cool=.45;K.snd.play('throw',{gain:.5});K.buzz(perfect?[12,20,20]:10);
     msg=perfect?'완벽!':q<OK?'':Math.abs(ex)>Math.abs(ey)?(ex<0?'왼쪽으로 빗나갔어요':'오른쪽으로 빗나갔어요'):ey>0?'짧아요':'길어요';msgT=.8;if(++n%PER===0){from=spot;moveT=0;spot=(spot+1)%SPOT.length}}
   function score(b){b.scored=true;const far=SPOT[b.sp][1]>6.75,v=((far?3:2)+(fire>0?1:0))*(b.gold?2:1)+(b.perfect&&!b.f.touch?1:0);made++;streak++;pts+=v;nt=.6;K.snd.play('swish');if(b.perfect&&!b.f.touch)K.snd.play('perfect',{at:.05,gain:.7});K.flash(new THREE.Vector3(0,RIM-.1,0),b.gold?1.6:.9,b.gold?'#ffd04a':'#fff');
-    if(fire>0)fire=Math.min(10,fire+1);else if(streak>=3){fire=FIRE;K.snd.play('fire');K.pop('불꽃 슛!')}K.snd.play(b.gold||streak>2?'cheer':'cheer',{gain:b.gold?.9:.45,gap:.8});K.buzz(30);bump=`+${v}`;bumpT=1;K.post({k:'p',p:pts,m:made,n:shots})}
+    if(fire>0)fire=Math.min(10,fire+1);else if(streak>=3){fire=FIRE;K.snd.play('fire');K.pop('불꽃 슛!')}K.snd.play(b.gold||streak>2?'cheer':'small',{gain:.7});K.buzz(30);bump=`+${v}`;bumpT=1;K.post({k:'p',p:pts,m:made,n:shots})}
   let bump='',bumpT=0,who=0,synced=false;
   // 방장: 점수를 모아 알려 준다
   G.input=(i,m,send)=>{if(!all[i]||m.k!=='p')return;all[i]=[clamp(num(m.p),0,999),clamp(num(m.m),0,99),clamp(num(m.n),0,99)];send({k:'p',S:all})};

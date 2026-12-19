@@ -95,11 +95,11 @@ export function createBaseball(K){
   const NAME={strike:'스트라이크',ball:'볼',swing:'헛스윙',tip:'파울',foul:'파울',fly:'뜬공 아웃',ground:'땅볼 아웃',single:'안타',double:'2루타',triple:'3루타',hr:'홈런!'};
   function start(r,d){res=r;G.shown=0;const x=A.x,y=A.y;
     if(r.e!=null&&swing<0){swing=0;K.snd.play('whoosh')}
-    if(r.v){fl=fly([x,y,-.1],r.v);stopT=r.q>.55?.09:.04;K.flash(new THREE.Vector3(x,y,.1),r.q>.6?1.5:.8);K.snd.play(r.k==='foul'?'foul':'bat',{gain:.6+r.q*.5,rate:.9+r.q*.2});K.shake=r.q>.6?1:.4;K.buzz(r.q>.6?[40,20,60]:25);if(r.q>.5)K.snd.play('cheer',{at:.25,gain:.6})}
+    if(r.v){fl=fly([x,y,-.1],r.v);stopT=r.q>.55?.09:.04;K.flash(new THREE.Vector3(x,y,.1),r.q>.6?1.5:.8);K.snd.play(r.k==='foul'?'foul':'bat',{gain:.6+r.q*.5,rate:.9+r.q*.2});K.shake=r.q>.6?1:.4;K.buzz(r.q>.6?[40,20,60]:25);if(r.q>.5&&r.k!=='foul')K.snd.play('small',{at:.2})}
     else if(r.k==='tip'){K.snd.play('foul');K.flash(new THREE.Vector3(x,y,.1),.6)}else{K.snd.play('glove');K.puff(x,y,.9,5,'#d9c39c',.8)}
     late=0}
   function tell(r,d){if(late)return;late=1;const t=r.k==='fly'&&r.v[1]<6?'직선타 아웃':r.so?'삼진 아웃':r.bb?'볼넷':r.k==='double'&&r.f==null?'인정 2루타':NAME[r.k];K.pop(t+(r.run?`\n${r.run}점`:''));const good=['single','double','triple','hr'].includes(r.k)||r.bb;
-    if(r.k==='hr'){K.snd.play('roar');K.buzz([60,40,60,40,120])}else if(r.run)K.snd.play('roar',{gain:.8});else if(good)K.snd.play('cheer');else if(r.so||r.k==='fly'||r.k==='ground')K.snd.play(iBat(d)?'ooh':r.so?'cheer':'clap',{gain:.85})}
+    if(r.k==='hr'){K.snd.play('roar');K.buzz([60,40,60,40,120])}else if(r.run)K.snd.play('roar',{gain:.8});else if(good)K.snd.play('cheer');else if(r.so||r.k==='fly'||r.k==='ground')K.snd.play(iBat(d)?'ooh':r.so?'cheer':'clap',{gain:.85});else if(r.k==='strike'||r.k==='swing')K.snd.play('small',{gain:.6})}
   G.update=(dt,s)=>{const{T,phase,d}=s;clock+=dt;if(!d)return;G.hud(s);
     if(phase==='t'&&gauge>=0&&!done)gauge+=dt;if(stopT>0){stopT-=dt;dt=0}
     if(swing>=0)swing+=dt;
