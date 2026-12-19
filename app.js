@@ -27,9 +27,9 @@ const{target,mover,disc,stand,shade}=makeTarget(),{bow,arch,poseBow,sight}=makeB
 const confetti=makeConfetti(),bal=makeBalloons((o,c)=>{confetti.burst(o.getWorldPosition(V()),[c,'#ffffff'],26,target.scale.x);sound('pop');buzz(40)});
 const booth=makeBooth((o,k)=>{confetti.burst(o.getWorldPosition(V()),['#ffd92e','#e8382f','#41b7e6','#ffffff'],50,target.scale.x);sound('cheer');buzz([50,40,90]);popText(`${PRIZES[k].name.replace(' 인형','')} +${PRIZES[k].pts}`)});
 mover.add(bal.group,booth.group);bow.add(scope.group,gun);
-const siege=createSiege({scene,confetti,sound:(k,v)=>sound(k,v),buzz:n=>buzz(n),popText:t=>popText(t),
+const siege=createSiege({scene,confetti,getAc:()=>ac,buzz:n=>buzz(n),popText:t=>popText(t),
   send(m){if(m.t==='over')send(m);else if(m.t==='sg'){if(S.kind==='net')net.all(m)}else net.send(m)},
-  el:{radar:$('radar'),wave:$('sgWave'),life:$('sgLife'),lifeN:$('sgLifeN'),score:$('sgScore'),ammo:$('ammo'),left:$('eL'),right:$('eR'),hurt:$('hurt'),mark:$('mark'),pts:$('sgPts'),names:()=>G.players.map(nm)}});
+  el:{radar:$('radar'),wave:$('sgWave'),life:$('sgLife'),lifeN:$('sgLifeN'),score:$('sgScore'),ammo:$('ammo'),left:$('eL'),right:$('eR'),hurt:$('hurt'),mark:$('mark'),pts:$('sgPts'),shake:$('sg'),renderer,names:()=>G.players.map(nm)}});
 bow.add(siege.gun);scene.add(target,bow,field,confetti.mesh);
 function resize(){if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
   camera.fov=S.mode==='cam'||S.mode&&sg()?(innerHeight>innerWidth?62:40):38;camera.updateProjectionMatrix()}
@@ -97,7 +97,8 @@ function lobby(){const k=S.kind,inRoom=k==='net'&&!!net.code&&G.players.length>0
   $('ruleMsg').hidden=k==='net'&&!inRoom;$('ruleMsg').textContent=(own?'':RULE_NAMES[rule]+'. ')+(k==='pass'?'폰을 넘겨 가며 번갈아 쏩니다. ':'')+RULE_MSG[rule];
   $('names').hidden=k==='solo'||inRoom;$('n2').hidden=k!=='pass';
   $('room').hidden=k!=='net';$('roomNew').hidden=inRoom;$('roomIn').hidden=!inRoom;
-  $('goCam').disabled=$('goPr').disabled=k==='net'&&!inRoom;
+  document.body.classList.toggle('siege',war);const wait=war&&!siege.ready();if(wait)siege.load(p=>{$('load').style.setProperty('--p',p);if(p>=1)lobby()}).catch(()=>{$('note').textContent='그림을 불러오지 못했습니다. 인터넷을 확인하고 새로고침해 주세요.'});$('load').hidden=!wait;
+  $('goCam').disabled=$('goPr').disabled=k==='net'&&!inRoom||wait;
   if(inRoom){$('roomCode').textContent=net.code;$('roomCnt').textContent=live().map(p=>nm(p)+(p.ready?'(준비)':'')).join(', ')+(G.phase==='lobby'||G.phase==='result'?'':', 게임 중')}}
 async function qr(code){try{
   const m=await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm'),q=m.default(0,'M');q.addData(location.origin+location.pathname+'?room='+code);q.make();
@@ -122,7 +123,7 @@ function screenNow(){if(!S.mode)return'home';if(!S.placed)return'scan';if(!S.con
   if(S.hold>0||flights.length)return'watch';if(G.phase==='play')return mine(cur())?'aim':'watch';return G.phase}
 function show(s){if(s===S.screen)return;S.screen=s;press=null;S.draw=0;
   $('home').hidden=s!=='home';$('hud').hidden=s==='home';const play=['aim','watch','break'].includes(s);
-  $('board').style.visibility=play?'':'hidden';$('pow').hidden=s!=='aim'||prize();$('snap').hidden=s!=='scan';$('sg').hidden=s!=='fight';$('hud').classList.toggle('war',sg());$('moveBtn').hidden=!play||S.mode==='practice';$('clock').hidden=!(play&&timed(G));
+  $('board').style.visibility=play?'':'hidden';$('pow').hidden=s!=='aim'||prize();$('snap').hidden=s!=='scan';$('sg').hidden=s!=='fight';$('hud').classList.toggle('war',sg());$('mus').hidden=s!=='fight';$('moveBtn').hidden=!play||S.mode==='practice';$('clock').hidden=!(play&&timed(G));
   $('freeBar').hidden=s!=='scan'&&s!=='adjust'||sg();$('adjBar').hidden=s!=='adjust';$('redo').hidden=S.mode==='practice';$('nextBar').hidden=s!=='break';$('result').hidden=s!=='result';
   if(s==='break')$('next').textContent=G.pend?'한 발 승부 시작':G.setMode?'다음 세트':'화살 뽑고 다음 회전';
   if(s==='result')finish();board()}
@@ -143,10 +144,10 @@ function board(){const rows=$('rows');rows.textContent='';const many=G.players.l
   const g=$('mini').getContext('2d');g.clearRect(0,0,276,276);$('mini').hidden=G.rule==='balloon'||prize();drawFace(g,138,118);
   G.players.forEach((p,i)=>now(p).forEach(s=>{if(!s?.p)return;g.beginPath();g.arc(138+s.p.x/FACE_R*118,138-s.p.y/FACE_R*118,10,0,7);g.fillStyle=COLORS[i%4];g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke()}))}
 function finishWar(){const r=G.sg||{p:[],life:0},a=G.players.map((p,i)=>[p,r.p[i]||[0,0,0]]),top=a.reduce((t,[,x])=>t+x[0],0)+r.life*20;let best=0;
-  if(r.win)sound('win');const key='siege-best'+(a.length>1?'2':'');try{best=+localStorage.getItem(key)||0;if(top>best&&!r.quit)localStorage.setItem(key,top)}catch{}
+  if(!r.quit)siege.over(r.win);const key='siege-best'+(a.length>1?'2':'');try{best=+localStorage.getItem(key)||0;if(top>best&&!r.quit)localStorage.setItem(key,top)}catch{}
   $('loot').hidden=true;$('rh').textContent=r.quit?'방장이 그만두었습니다':r.win?'10번째 무리까지 모두 막았습니다':`${r.wave}번째 무리에서 쓰러졌습니다`;$('rt').textContent=`${top}점`;
   $('rends').textContent=a.map(([p,x])=>(a.length>1?`${nm(p)} ${x[0]}점, `:'')+`쓰러뜨린 적 ${x[1]}명, 머리 ${x[2]}번`).join('. ')+'. '+(r.life?`남은 생명 ${r.life}개로 ${r.life*20}점을 더했습니다. `:'')+(r.quit?'':top>best?(best?'최고 기록입니다!':'첫 기록입니다.'):`최고 기록은 ${best}점입니다.`);
-  if(r.win)confetti.burst(S.head.clone().addScaledVector(gaze(),2.5),COLORS.concat('#ffd92e'),110,1.2)}
+  if(r.win&&!r.quit)confetti.burst(S.head.clone().addScaledVector(gaze(),2.5),COLORS.concat('#ffd92e'),110,1.2)}
 function finish(){if(sg())return finishWar();sound('win');const ps=live();$('loot').hidden=!prize();if(prize()){const w=S.kind==='net'?ps.filter(mine):G.win.length===1?[G.players[G.win[0]]]:ps,c=PRIZES.map(()=>0);w.forEach(p=>p.loot.forEach(k=>c[k]++));pics($('loot'),c,false)}
   if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best5-${G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
     try{best=+localStorage.getItem(key)||0;if(top>best)localStorage.setItem(key,top)}catch{}
@@ -211,21 +212,14 @@ function clearArrows(){stuck.forEach(m=>m.parent?.remove(m));flights.forEach(f=>
 
 // ---------- 소리·진동 ----------
 let ac,out;const buzz=n=>{try{navigator.vibrate?.(n)}catch{}};
-function wakeAudio(){try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}}
-function sound(k,v=0){if(!ac)return;const t=ac.currentTime;out=ac.destination;if(k==='warn'&&ac.createStereoPanner){out=ac.createStereoPanner();out.pan.value=v;out.connect(ac.destination)} // 적이 나온 쪽 귀에서 들리게
+function wakeAudio(){try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();if(sg())siege.snd.init()}catch{}}
+document.addEventListener('visibilitychange',()=>{try{document.hidden?ac?.suspend():ac?.resume()}catch{}});
+function sound(k,v=0){if(!ac)return;const t=ac.currentTime;out=ac.destination;
   const tone=(f,f2,d,v,at=0,type='sine')=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t+at);o.frequency.exponentialRampToValueAtTime(f2,t+at+d);g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.001,t+at+d);o.connect(g).connect(out);o.start(t+at);o.stop(t+at+d)};
   const noise=(d,f,v)=>{const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*(1-i/x.length)**2;const s=ac.createBufferSource(),l=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;l.type='lowpass';l.frequency.value=f;g.gain.value=v;s.connect(l).connect(g).connect(out);s.start()};
   if(k==='creak'){tone(90+v*22,80+v*22,.05,.1,0,'sawtooth');noise(.03,700+v*120,.12);return}
   if(k==='gun'){noise(.1,3800,.7);tone(420,90,.1,.5);return}
   if(k==='tok'){tone(330,170,.08,.6,0,'triangle');noise(.05,1500,.5)}
-  if(k==='warn'){tone(740,740,.12,.3,0,'square');tone(988,988,.16,.3,.14,'square');return}
-  if(k==='zap'){tone(1250,260,.1,.2,0,'square');noise(.05,5000,.25);return}
-  if(k==='tok2'||k==='tok3'){tone(300,150,.07,.45,0,'triangle');if(k==='tok3')tone(1320,1760,.09,.22);return}
-  if(k==='clang'){tone(1900,1700,.16,.18,0,'triangle');tone(2750,2500,.12,.12,0,'triangle');return}
-  if(k==='down'){tone(420,110,.26,.35,0,'triangle');noise(.16,800,.5);return}
-  if(k==='hurt'){tone(150,50,.3,.8,0,'sawtooth');noise(.2,700,.9);return}
-  if(k==='reload'){noise(.04,3500,.5);setTimeout(()=>sound('snap2'),850);return}
-  if(k==='horn'){tone(196,196,.45,.2,0,'sawtooth');tone(294,294,.6,.2,.28,'sawtooth');return}
   if(k==='snap'){noise(.03,6000,.6);setTimeout(()=>sound('snap2'),70)}
   if(k==='snap2')noise(.04,4200,.5);
   if(k==='pop'){noise(.12,5200,.9);tone(520,140,.09,.4)}
@@ -260,6 +254,7 @@ $('size').onclick=()=>send({t:'opt',size:G.size==='big'?'small':'big'});
 $('near').onclick=()=>shift(-1);$('far').onclick=()=>shift(1);
 $('freeBtn').onclick=()=>{S.free=!S.free;S.lostT=0;S.scanT=0};
 $('quit').onclick=()=>quit();
+const muLabel=()=>$('mus').textContent=siege.snd.quiet?'음악 켜기':'음악 끄기';$('mus').onclick=()=>{siege.snd.toggle();muLabel()};muLabel();
 
 // ---------- 과녁 걸기 ----------
 function unplace(){S.confirmed=false;if(S.mode==='practice')return;S.placed=S.ghost=false;S.scanT=0;dropAnchor()}
@@ -297,7 +292,7 @@ function wallFromDepth(frame,ps){const v=ps.views[0];let d;try{d=frame.getDepthI
 function enter(mode){S.mode=null;unplace();S.mode=mode;S.free=mode!=='ar';S.k=1;S.scope=0;S.view=null;S.tracked=false;press=null;
   S.m=0;S.floor=null;S.sure=false;S.lens='';if(S.kind!=='net'){S.me='me';G=newG();seen={round:-1,id:0};const n=names();addPlayer(G,'me',S.kind==='pass'?n[0]:'');if(S.kind==='pass')addPlayer(G,'me',n[1])}
   S.freeDist=first();S.kindNow=prize();
-  view();field.visible=mode==='practice';scene.background=mode==='practice'?new THREE.Color('#bfe3f2'):null;$('cam').hidden=mode!=='cam';resize()}
+  view();field.visible=mode==='practice'&&!sg();scene.background=mode==='practice'?new THREE.Color('#bfe3f2'):null;$('cam').hidden=mode!=='cam';resize()}
 async function startAR(){
   const s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local','hit-test','dom-overlay'],domOverlay:{root:ui},
     ...(S.lite?{optionalFeatures:['anchors']}:{optionalFeatures:['anchors','depth-sensing','camera-access'],depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}})});
@@ -407,7 +402,7 @@ function update(dt){
 // 적 막기: 누르고 있으면 계속 쏜다
 function updateWar(dt){if(S.mode==='cam')S.floor=S.head.y-1.4;target.visible=false;confetti.update(dt);show(screenNow());const s=S.screen,f=gaze(),g=siege.guide;
   if(S.mode!=='ar')S.halfW=Math.tan(camera.fov*Math.PI/360)*camera.aspect;
-  g.visible=(s==='scan'||s==='wait')&&S.tracked&&S.floor!=null;if(s==='scan'&&g.visible){g.position.set(S.head.x,S.floor+.01,S.head.z);g.rotation.y=Math.atan2(-f.x,-f.z)}
+  if(S.mode==='practice'&&field.visible)field.visible=false;g.visible=(s==='scan'||s==='wait')&&S.tracked&&S.floor!=null;if(s==='scan'&&g.visible){g.position.set(S.head.x,S.floor+.01,S.head.z);g.rotation.y=Math.atan2(-f.x,-f.z)}
   if(s==='scan'){const ok=canSnap();siege.warm();$('snap').disabled=!ok;say(!S.tracked?'폰을 천천히 좌우로 움직여 주세요':!ok?'폰을 세워 앞을 비춰 주세요':(S.kind==='net'?'둘이 나란히 서서 같은 앞쪽을 보고 ':'적이 올 앞쪽을 보고 ')+'버튼을 누르세요')}
   else if(s==='wait'){const a=live();say(a.length<2?'다른 사람이 들어오기를 기다립니다':`${a.length}명 중 ${a.filter(p=>p.ready).length}명 준비. 모두 준비하면 시작합니다`)}
   else say(s!=='fight'?'':!S.tracked?'위치를 놓쳤습니다. 폰을 천천히 움직여 주세요':!siege.st.w?'제자리에서 몸만 돌려 쏘세요':'');
@@ -415,7 +410,7 @@ function updateWar(dt){if(S.mode==='cam')S.floor=S.head.y-1.4;target.visible=fal
   if(S.sure)siege.root.position.y+=(S.floor-siege.root.position.y)*Math.min(1,dt*2);
   if(s==='fight'&&press&&S.tracked&&siege.fire(S.head,S.quat))S.kick=1;
   S.kick*=Math.exp(-14*dt);bow.visible=S.tracked&&s==='fight';bow.position.copy(S.head);bow.quaternion.copy(S.quat);
-  siege.update(dt,{head:S.head,quat:S.quat,halfW:S.halfW,playing:s==='fight',kick:S.kick})}
+  siege.update(dt,{head:S.head,quat:S.quat,halfW:S.halfW,halfH:S.mode==='ar'&&S.view?1/S.view.projectionMatrix[5]:Math.tan(camera.fov*Math.PI/360),playing:s==='fight',kick:S.kick,practice:S.mode==='practice',px:renderer.domElement.height})}
 
 // 30초 방식: 쏘는 폰이 시간을 잰다
 function timer(dt,s){if(!timed(G)||G.phase!=='play')return;const k=`${G.round}:${G.turn}`;if(S.tKey!==k){S.tKey=k;S.tl=TIME;S.tOn=S.up=false;S.clr=0}

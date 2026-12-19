@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex">
 <title>우리집 양궁</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Song+Myung&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><circle cx='5' cy='5' r='5' fill='%2341b7e6'/><circle cx='5' cy='5' r='3.4' fill='%23e8382f'/><circle cx='5' cy='5' r='1.7' fill='%23ffd92e'/></svg>">
 <style>
 :root{--ink:#101a20;--blue:#41b7e6;--red:#e8382f;--gold:#ffd92e;--paper:#fff}
@@ -103,6 +104,35 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 #mark.head{color:var(--gold)}#mark.on{animation:mk .22s ease-out}@keyframes mk{from{opacity:1;transform:scale(1.25)}to{opacity:0}}
 #sgPts{position:absolute;left:0;right:0;top:calc(50% - 84px);text-align:center}#sgPts i{display:block;font-style:normal;font-size:26px;font-weight:900;color:var(--gold);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;animation:pt .8s ease-out forwards}@keyframes pt{70%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
 .war #board{display:none}.war #msg{bottom:calc(env(safe-area-inset-bottom) + 170px)}.war .side{margin-left:auto}.war #moveBtn{display:none}.war #pop{top:21%}
+/* 적 막기: 먹빛 바탕에 놋쇠 테두리 */
+.siege{--brass:#c99a52;--paperk:#f6ead6;--inkk:#150e0b}
+.siege #home{background:#0d0908 url(art/cover.webp) center top/auto 72% no-repeat;color:var(--paperk)}
+@media(max-aspect-ratio:2/3){.siege #home{background-size:max(100%,48vh) auto}}
+.siege #home::before{width:auto;aspect-ratio:auto;inset:0;left:0;top:0;transform:none;border-radius:0;background:linear-gradient(#0d090800 30%,#0d0908c0 52%,#0d0908 70%)}
+.siege h1{font-family:"Song Myung",serif;font-weight:400;letter-spacing:-.02em;text-shadow:0 2px 18px #000,0 0 3px #000;color:#ffe9c4}
+.siege #home button,.siege #home .card,.siege #home label{border-radius:3px}
+.siege #home button{background:#1d1411e6;color:var(--paperk);box-shadow:inset 0 0 0 1px #c99a5280}
+.siege #games button[aria-pressed=true],.siege #kinds button[aria-pressed=true]{background:linear-gradient(#8e241b,#5f130e);color:#fff3dc;box-shadow:inset 0 0 0 2px var(--brass)}
+.siege #home button.main{background:linear-gradient(#a82c1f,#6d1610);color:#fff3dc;box-shadow:inset 0 0 0 2px var(--brass),0 6px 20px #0009;font-size:20px;min-height:60px}
+.siege #home button:disabled{background:#2a211d;color:#b5a590;box-shadow:inset 0 0 0 1px #c99a5240}
+.siege #home .card{background:#1d1411e6;color:#e9dcc6;box-shadow:inset 0 0 0 1px #c99a5240}.siege #names input,.siege .join input{background:#fbf3e4}
+#load{position:relative;height:40px;border-radius:3px;background:#1d1411;overflow:hidden;color:#f6ead6;font-weight:700;font-size:15px}#load i{position:absolute;inset:0;background:#8e241b;transform-origin:left;transform:scaleX(var(--p,0));transition:transform .2s}#load span{position:absolute;inset:0;display:grid;place-items:center}
+.war::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 75% at 50% 45%,#0000 55%,#0a050399 100%)}
+.war .side button{background:#150e0bd0;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a52a0;border-radius:3px}
+.war #sgTop{background:#150e0bd0;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a52a0;border-radius:3px;width:186px}
+.war .lf{height:22px;border-radius:2px;background:#000;box-shadow:0 0 0 1px #c99a52}.war .lf i{background:linear-gradient(#e2553f,#96190f 60%,#6b0f08)}.war .lf span{font-size:14px;text-shadow:0 1px 2px #000}
+.war #sgWave{color:#d9b986}.war #sgScore{color:#ffe9c4}
+.war #msg{background:#150e0bd8;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a52a0;border-radius:3px}
+.war #pop{font-family:"Song Myung",serif;font-weight:400;font-size:clamp(52px,17vw,88px);color:#ffe2a8;-webkit-text-stroke:0;text-shadow:0 0 4px #000,0 3px 10px #000,0 0 34px #b3301a}
+.war #pop::after{content:"";display:block;width:min(64vw,300px);height:2px;margin:12px auto 0;background:linear-gradient(90deg,#0000,#c99a52,#0000)}
+.war #ammo{color:#ffe9c4;background:radial-gradient(circle closest-side,#150e0bf0 80%,#0000 82%),conic-gradient(#5fc9c0 calc(var(--a,1)*360deg),#3a2a1e 0);box-shadow:0 0 14px #0008;font-size:20px}
+.war .edge{-webkit-text-stroke:4px #150e0b}.war .edge svg{stroke:#e8402f;filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 9px #e8402f)}.war .edge.near svg{stroke:#ffcf4a;filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 9px #ffcf4a)}
+.war #sgPts i{font-family:"Song Myung",serif;font-weight:400;font-size:30px;color:#fff3dc;-webkit-text-stroke:0;text-shadow:0 0 3px #000,0 2px 6px #000}.war #sgPts i.hd{color:#ffcf4a;font-size:38px}
+.war #snap{background:#150e0b;border-color:#c99a52;box-shadow:inset 0 0 0 5px #150e0b,inset 0 0 0 42px #a82c1f}
+.war #result{background:#0a0503a8}.war #result>div{background:#1a110df2;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a52,0 20px 60px #000;border-radius:4px}.war #rt{font-family:"Song Myung",serif;font-weight:400;color:#ffcf6b}
+.war #result button,.war .bar button{border-radius:3px;background:#2a1e18;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a5280}.war #result button.main,.war .bar button.main{background:linear-gradient(#a82c1f,#6d1610);box-shadow:inset 0 0 0 2px #c99a52}
+.shake{animation:sk .32s}@keyframes sk{20%{transform:translate(-9px,5px)}45%{transform:translate(8px,-5px)}70%{transform:translate(-4px,3px)}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
 </style>
 </head>
 <body>
@@ -124,6 +154,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
       <button id="bagBtn" hidden>내가 받은 상품 보기</button>
       <div id="opts"><label><input type="checkbox" id="wind"> 바람</label><label id="setRow"><input type="checkbox" id="sets" checked> 세트제</label></div>
       <p class="card" id="note" role="status">카메라를 확인하는 중</p>
+      <div id="load" hidden><i></i><span>적들을 불러오는 중</span></div>
       <button class="main" id="goCam" disabled>카메라 켜고 시작</button>
       <button id="goPr" disabled>카메라 없이 연습</button>
     </div>
@@ -132,7 +163,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
   <div id="hud" hidden>
     <div class="top">
       <div id="board"><div><div id="rows"></div><div id="info"></div></div><canvas id="mini" width="276" height="276" aria-label="이번 회전에 맞은 자리"></canvas></div>
-      <div class="side"><button id="quit">그만</button><button id="moveBtn">옮기기</button></div>
+      <div class="side"><button id="quit">그만</button><button id="mus" hidden>음악 끄기</button><button id="moveBtn">옮기기</button></div>
     </div>
     <div id="sg" hidden>
       <div id="hurt"></div>
@@ -158,6 +189,6 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 <script>
 setTimeout(()=>{if(!window.game)document.getElementById('note').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'},12000);
 </script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
