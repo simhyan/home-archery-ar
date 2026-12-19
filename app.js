@@ -137,7 +137,7 @@ function screenNow(){if(!S.mode)return'home';if(!S.placed)return'scan';if(!S.con
   if(S.hold>0||(ffa()&&G.phase==='play'?flights.some(f=>f.own):flights.length))return'watch';if(G.phase==='play')return mine(cur())?'aim':'watch';return G.phase}
 function show(s){if(s===S.screen)return;S.screen=s;press=null;S.draw=0;
   $('home').hidden=s!=='home';$('hud').hidden=s==='home';const play=['aim','watch','break'].includes(s);
-  $('board').style.visibility=play?'':'hidden';$('pow').hidden=s!=='aim'||prize();$('snap').hidden=s!=='scan';$('sg').hidden=s!=='fight';$('hud').classList.toggle('war',sg()||om());$('hud').classList.toggle('om',om());$('om').hidden=s!=='omok';$('omSize').hidden=!om()||S.mode==='practice'||s!=='omok'&&s!=='scan';$('move').hidden=om()&&S.mode==='practice';$('move').textContent=om()?'판 옮기기':'다시 걸기';$('mus').hidden=s!=='fight';$('moveBtn').hidden=!(play||s==='omok')||S.mode==='practice';$('clock').hidden=!(play&&(timed(G)||rush(G)&&S.kind==='solo'));$('near').hidden=$('far').hidden=lock();
+  $('board').style.visibility=play?'':'hidden';$('pow').hidden=s!=='aim'||prize();$('snap').hidden=s!=='scan';$('sg').hidden=s!=='fight';$('hud').classList.toggle('war',sg()||om());$('hud').classList.toggle('om',om());$('om').hidden=s!=='omok';$('omSize').hidden=!om()||S.mode==='practice'||s!=='scan';$('move').hidden=om()&&S.mode==='practice';$('move').textContent=om()?'판 옮기기':'다시 걸기';$('mus').hidden=s!=='fight';$('moveBtn').hidden=!play||S.mode==='practice';$('clock').hidden=!(play&&(timed(G)||rush(G)&&S.kind==='solo'));$('near').hidden=$('far').hidden=lock();
   $('freeBar').hidden=s!=='scan'&&s!=='adjust'||sg()||om();$('adjBar').hidden=s!=='adjust';$('redo').hidden=S.mode==='practice';$('nextBar').hidden=s!=='break';$('result').hidden=s!=='result';
   if(s==='break')$('next').textContent=G.pend?'한 발 승부 시작':G.setMode?'다음 세트':'화살 뽑고 다음 회전';
   if(s==='result')finish();board()}
@@ -360,10 +360,19 @@ function arFrame(frame){const ref=renderer.xr.getReferenceSpace(),ps=ref&&frame.
     for(const h of frame.getHitTestResults(hitSrc)){const m=h.getPose(ref)?.transform.matrix;if(m&&Math.abs(m[5])<.35){w={p:V(m[12],m[13],m[14]),n:V(m[4],m[5],m[6])};break}}
     w??=wallFromDepth(frame,ps);
     if(w&&S.head.distanceTo(w.p)<12){S.air=false;ghostTo(w.p,w.n);S.k=clamp(flat(S.head,target.position)/S.freeDist,.01,3);S.lostT=0}else if(++S.lostT>20)ghostFree()} // 벽이 없으면 허공에
-  if(wantAnchor){wantAnchor=false;const t=target.position;try{frame.createAnchor?.(new XRRigidTransform({x:t.x,y:t.y,z:t.z}),ref).then(a=>{if(session&&S.placed)anchor=a;else a.delete()}).catch(()=>{})}catch{}}
+  if(wantAnchor){wantAnchor=false;const t=target.position,keepA=a=>{if(session&&S.placed)anchor=a;else a.delete()};let hit=null;
+    // 오목판은 폰이 찾은 책상면에 바로 붙인다
+    if(om()&&!S.air&&hitSrc)for(const h of frame.getHitTestResults(hitSrc)){const m=h.getPose(ref)?.transform.matrix;if(m&&m[5]>.85&&Math.abs(m[13]-t.y)<.06&&h.createAnchor){hit=h;break}}
+    if(hit)try{hit.createAnchor().then(keepA).catch(()=>{})}catch{}
+    else try{frame.createAnchor?.(new XRRigidTransform({x:t.x,y:t.y,z:t.z}),ref).then(keepA).catch(()=>{})}catch{}}
   // 폰이 공간을 다시 계산해도 과녁이 제자리에 있게 함
-  if(anchor&&!flights.length){let q=null;try{q=frame.getPose(anchor.anchorSpace,ref)}catch{dropAnchor()}if(q){const a=q.transform.position;
+  if(anchor&&!flights.length){let q=null;try{q=frame.getPose(anchor.anchorSpace,ref)}catch{dropAnchor()}if(q&&om())stickBoard(q.transform);else if(q){const a=q.transform.position;
     if(!anchorOff)anchorOff=target.position.clone().sub(a);else target.position.set(a.x+anchorOff.x,a.y+anchorOff.y,a.z+anchorOff.z)}}}
+// 오목판: 자리와 방향을 함께 고정하고, 몇 밀리미터짜리 떨림은 무시한다
+function stickBoard({position:p,orientation:o}){if(!S.tracked)return;const a=new THREE.Matrix4().compose(V(p.x,p.y,p.z),new THREE.Quaternion(o.x,o.y,o.z,o.w),V(1,1,1));
+  if(!anchorOff){anchorOff=a.clone().invert().multiply(new THREE.Matrix4().compose(target.position,target.quaternion,V(1,1,1)));return}
+  a.multiply(anchorOff);const to=V().setFromMatrixPosition(a),e=a.elements,yaw=new THREE.Quaternion().setFromAxisAngle(V(0,1,0),Math.atan2(e[8],e[10])),d=to.distanceTo(target.position);
+  if(d>.004||target.quaternion.angleTo(yaw)>.01)S.slip=true;if(!S.slip)return;const k=d>.3?1:.15;target.position.lerp(to,k);target.quaternion.slerp(yaw,k);if(d<.001)S.slip=false}
 let last=0,clock=0;
 function tick(time,frame){const dt=clamp((time-last)/1000,0,.05);last=time;clock+=dt;
   if(S.mode==='ar'&&frame)arFrame(frame);
@@ -446,7 +455,7 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
   omok.aim(S.head,V((x+P[8])/P[0],(y+P[9])/P[5],-1).applyQuaternion(S.quat))}
 let brain=null,asked='';
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=11',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=12',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   if(S.mode==='cam'&&!S.placed&&S.tracked)omFree();const prac=S.mode==='practice',g=omok.g;
   if(prac){ // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다
@@ -455,11 +464,12 @@ function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.vis
   g.visible=prac||S.placed||S.ghost;g.position.copy(target.position);g.quaternion.copy(target.quaternion);omok.table.visible=prac;g.updateMatrixWorld(true);
   show(screenNow());const s=S.screen,my=s==='omok'&&omMine(),c=cur(),put=(e,t)=>{if(e.textContent!==t)e.textContent=t};if(!my)omok.drop();
   omok.update(dt,my?G.om.m.length%2:-1);
-  if(s==='scan'){$('snap').disabled=!canSnap();say(!S.tracked?'폰을 천천히 좌우로 움직여 주세요':!S.ghost?'폰을 기울여 책상이나 바닥을 비춰 주세요':(S.kind==='net'?'각자 편한 곳에 놓으면 됩니다. ':'')+'놓을 자리에서 버튼을 누르세요')}
+  if(s==='scan'){$('snap').disabled=!canSnap();say(!S.tracked?'폰을 천천히 좌우로 움직여 주세요':!S.ghost?'폰을 기울여 책상이나 바닥을 비춰 주세요':(S.kind==='net'?'각자 편한 곳에 놓으면 됩니다. ':'')+'버튼을 누르면 그 자리에 고정됩니다')}
   else if(s==='wait'){const a=live();say(a.length<2?'다른 사람이 들어오기를 기다립니다':`${a.length}명 중 ${a.filter(p=>p.ready).length}명 준비. 모두 준비하면 시작합니다`)}
   else if(s==='adjust'){$('start').textContent='시작';say('')}
   else if(s==='omok'&&S.mode==='ar'&&!S.tracked)say('위치를 놓쳤습니다. 폰을 천천히 움직여 주세요');else say('');
   if(s!=='omok'||!G.om)return;
+  $('moveBtn').hidden=prac||flat(S.head,target.position)<2; // 판이 멀리 벗어났을 때만 다시 놓을 수 있다
   if(G.phase==='play'&&S.kind==='solo')cpuTurn();
   G.players.slice(0,2).forEach((p,i)=>{const e=$('omP'+i);put(e.lastElementChild,S.kind==='solo'&&mine(p)?'나':nm(p));e.className=(i===G.om.first?'bk':'wh')+(G.phase==='play'&&i===G.turn?' on':'')});
   const b=$('omPut');b.hidden=!my;b.disabled=omok.pick<0||omok.bad;put(b,omok.pick<0?'둘 자리를 누르세요':omok.bad?'3-3이라 둘 수 없습니다':'여기에 두기');
