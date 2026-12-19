@@ -29,7 +29,7 @@ const booth=makeBooth((o,k)=>{confetti.burst(o.getWorldPosition(V()),['#ffd92e',
 mover.add(bal.group,booth.group);bow.add(scope.group,gun);
 const siege=createSiege({scene,confetti,getAc:()=>ac,buzz:n=>buzz(n),popText:t=>popText(t),
   send(m){if(m.t==='over')send(m);else if(m.t==='sg'){if(S.kind==='net')net.all(m)}else net.send(m)},
-  el:{radar:$('radar'),wave:$('sgWave'),life:$('sgLife'),lifeN:$('sgLifeN'),score:$('sgScore'),ammo:$('ammo'),left:$('eL'),right:$('eR'),hurt:$('hurt'),mark:$('mark'),pts:$('sgPts'),shake:$('sg'),renderer,names:()=>G.players.map(nm)}});
+  el:{radar:$('radar'),wave:$('sgWave'),life:$('sgLife'),lifeN:$('sgLifeN'),score:$('sgScore'),ammo:$('ammo'),left:$('eL'),right:$('eR'),hurt:$('hurt'),mark:$('mark'),pts:$('sgPts'),down:$('down'),downN:$('downN'),giveUp:$('giveUp'),shake:$('sg'),renderer,names:()=>G.players.map(nm)}});
 bow.add(siege.gun);scene.add(target,bow,field,confetti.mesh);
 function resize(){if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
   camera.fov=S.mode==='cam'||S.mode&&sg()?(innerHeight>innerWidth?62:40):38;camera.updateProjectionMatrix()}
@@ -73,7 +73,7 @@ const net=createNet({
   onOpen(code){if(net.isHost){S.me='host';G=newG();addPlayer(G,'host',names()[0]);qr(code)}else{S.me=net.pid;G=newG();$('qr').hidden=true}seen={round:-1,id:0};lobby()},
   hello:()=>({name:names()[0]}),
   onMsg(from,m){
-    if(net.isHost){if(m.t==='sh'){const i=G.players.findIndex(p=>p.owner===from);if(i>=0)siege.onShot(i,m);return}if(['join','ready','shot','aim','land','timeup','next','again'].includes(m.t))act(from,m);return}
+    if(net.isHost){if(m.t==='sh'){const i=G.players.findIndex(p=>p.owner===from);if(i>=0)siege.onShot(i,m);return}if(m.t==='coin'){if(G.players.some(p=>p.owner===from))siege.onCoin(m);return}if(['join','ready','shot','aim','land','timeup','next','again'].includes(m.t))act(from,m);return}
     if(m.t==='st'&&Array.isArray(m.g?.players)){G=m.g;view()}
     else if(m.t==='shot'||m.t==='aim')remote(m);
     else if(m.t==='sg')siege.onSnap(m);
@@ -83,7 +83,7 @@ const net=createNet({
 function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};clearArrows();if(S.mode)quit();lobby();$('roomMsg').textContent=why}
 
 // ---------- 첫 화면 ----------
-const RULE_MSG={classic:'3발씩 3회전. 가운데가 10점입니다.',move:'과녁이 좌우로 움직입니다. 조금 앞을 겨누세요.',balloon:'작은 풍선일수록 점수가 높습니다.',time:'30초 동안 마음껏 쏩니다. 처음 당길 때 시간이 갑니다.',prize:'선반의 상품을 떨어뜨리면 가집니다. 30초 안에 다 떨어뜨리면 남은 1초마다 1점을 더 받습니다.',siege:'누르고 있으면 계속 쏩니다. 머리를 맞히면 두 배로 셉니다. 미니맵이 깜빡이면 그쪽으로 도세요.'};
+const RULE_MSG={classic:'3발씩 3회전. 가운데가 10점입니다.',move:'과녁이 좌우로 움직입니다. 조금 앞을 겨누세요.',balloon:'작은 풍선일수록 점수가 높습니다.',time:'30초 동안 마음껏 쏩니다. 처음 당길 때 시간이 갑니다.',prize:'선반의 상품을 떨어뜨리면 가집니다. 30초 안에 다 떨어뜨리면 남은 1초마다 1점을 더 받습니다.',siege:'누르고 있으면 계속 쏩니다. 머리를 맞히면 두 배로 셉니다. 미니맵이 깜빡이면 그쪽으로 도세요. 5번 맞으면 쓰러지고, 코인을 누르면 이어집니다.'};
 // 받은 상품은 이 폰에 모아 둔다
 const bag=()=>{try{const a=JSON.parse(localStorage.getItem('archery-prizes')||'[]');return PRIZES.map((_,i)=>Math.max(0,+a[i]||0))}catch{return PRIZES.map(()=>0)}};
 function keep(k){const a=bag();a[k]++;try{localStorage.setItem('archery-prizes',JSON.stringify(a))}catch{}}
@@ -146,7 +146,7 @@ function board(){const rows=$('rows');rows.textContent='';const many=G.players.l
 function finishWar(){const r=G.sg||{p:[],life:0},a=G.players.map((p,i)=>[p,r.p[i]||[0,0,0]]),top=a.reduce((t,[,x])=>t+x[0],0)+r.life*20;let best=0;
   if(!r.quit)siege.over(r.win);const key='siege-best'+(a.length>1?'2':'');try{best=+localStorage.getItem(key)||0;if(top>best&&!r.quit)localStorage.setItem(key,top)}catch{}
   $('loot').hidden=true;$('rh').textContent=r.quit?'방장이 그만두었습니다':r.win?'10번째 무리까지 모두 막았습니다':`${r.wave}번째 무리에서 쓰러졌습니다`;$('rt').textContent=`${top}점`;
-  $('rends').textContent=a.map(([p,x])=>(a.length>1?`${nm(p)} ${x[0]}점, `:'')+`쓰러뜨린 적 ${x[1]}명, 머리 ${x[2]}번`).join('. ')+'. '+(r.life?`남은 생명 ${r.life}개로 ${r.life*20}점을 더했습니다. `:'')+(r.quit?'':top>best?(best?'최고 기록입니다!':'첫 기록입니다.'):`최고 기록은 ${best}점입니다.`);
+  $('rends').textContent=a.map(([p,x])=>(a.length>1?`${nm(p)} ${x[0]}점, `:'')+`쓰러뜨린 적 ${x[1]}명, 머리 ${x[2]}번`).join('. ')+'. '+(r.coins?`코인 ${r.coins}개를 썼습니다. `:'')+(r.life?`남은 생명 ${r.life}개로 ${r.life*20}점을 더했습니다. `:'')+(r.quit?'':top>best?(best?'최고 기록입니다!':'첫 기록입니다.'):`최고 기록은 ${best}점입니다.`);
   if(r.win&&!r.quit)confetti.burst(S.head.clone().addScaledVector(gaze(),2.5),COLORS.concat('#ffd92e'),110,1.2)}
 function finish(){if(sg())return finishWar();sound('win');const ps=live();$('loot').hidden=!prize();if(prize()){const w=S.kind==='net'?ps.filter(mine):G.win.length===1?[G.players[G.win[0]]]:ps,c=PRIZES.map(()=>0);w.forEach(p=>p.loot.forEach(k=>c[k]++));pics($('loot'),c,false)}
   if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best5-${G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
@@ -249,7 +249,7 @@ ui.addEventListener('contextmenu',e=>e.preventDefault());
 $('next').onclick=()=>send({t:'next'});$('again').onclick=()=>send({t:'again'});
 $('move').onclick=()=>{unplace();send({t:'ready',v:false})};$('moveBtn').onclick=$('redo').onclick=()=>unplace();
 $('start').onclick=()=>{S.dist=vd();S.confirmed=true;send({t:'ready',v:true})};
-$('snap').onclick=()=>snap();$('ammo').onclick=()=>siege.reload();
+$('snap').onclick=()=>snap();$('ammo').onclick=()=>siege.reload();$('coin').onclick=()=>siege.coin();$('giveUp').onclick=()=>siege.giveUp();
 $('size').onclick=()=>send({t:'opt',size:G.size==='big'?'small':'big'});
 $('near').onclick=()=>shift(-1);$('far').onclick=()=>shift(1);
 $('freeBtn').onclick=()=>{S.free=!S.free;S.lostT=0;S.scanT=0};

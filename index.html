@@ -131,8 +131,12 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 .war #snap{background:#150e0b;border-color:#c99a52;box-shadow:inset 0 0 0 5px #150e0b,inset 0 0 0 42px #a82c1f}
 .war #result{background:#0a0503a8}.war #result>div{background:#1a110df2;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a52,0 20px 60px #000;border-radius:4px}.war #rt{font-family:"Song Myung",serif;font-weight:400;color:#ffcf6b}
 .war #result button,.war .bar button{border-radius:3px;background:#2a1e18;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a5280}.war #result button.main,.war .bar button.main{background:linear-gradient(#a82c1f,#6d1610);box-shadow:inset 0 0 0 2px #c99a52}
+#sg{position:absolute;inset:0;pointer-events:none}#sg[hidden]{display:none}#sg button{pointer-events:auto}
+#down{position:absolute;inset:0;z-index:3;display:grid;justify-items:center;align-content:center;gap:14px;text-align:center;background:#0a0503c4;color:#f6ead6;pointer-events:auto}#down[hidden]{display:none}#down h2{font-family:"Song Myung",serif;font-weight:400;font-size:44px;color:#ffcf6b}#down p{font-size:17px}#downN{font-family:"Song Myung",serif;font-size:56px;line-height:1}
+#coin{width:148px;height:148px;min-height:0;padding:0;border-radius:50%;font-size:34px;color:#4a2c08;background:radial-gradient(circle at 36% 30%,#fff0b0,#f0bd45 42%,#b97a1c 78%,#7d4c0e);box-shadow:inset 0 0 0 7px #ffdf86,inset 0 0 0 11px #a66a17,0 10px 34px #000;animation:cn 1s ease-in-out infinite alternate}#coin b{font-family:"Song Myung",serif;font-weight:400}@keyframes cn{to{transform:scale(1.07)}}
+#giveUp{background:#2a1e18;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a5280;border-radius:3px}
 .shake{animation:sk .32s}@keyframes sk{20%{transform:translate(-9px,5px)}45%{transform:translate(8px,-5px)}70%{transform:translate(-4px,3px)}}
-@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+@media(prefers-reduced-motion:reduce){.shake,#coin{animation:none}}
 </style>
 </head>
 <body>
@@ -172,6 +176,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
       <div id="mark"></div><div id="sgPts"></div>
       <canvas id="radar" width="440" height="248" aria-label="적이 오는 쪽을 보여주는 미니맵"></canvas>
       <button id="ammo" aria-label="장전"></button>
+      <div id="down" hidden><h2>쓰러졌습니다</h2><button id="coin"><b>코인</b></button><p>코인을 누르면 이어서 합니다</p><div id="downN"></div><button id="giveUp">여기서 끝내기</button></div>
     </div>
     <div id="clock" hidden></div>
     <div id="pop"></div>
@@ -189,6 +194,6 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 <script>
 setTimeout(()=>{if(!window.game)document.getElementById('note').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'},12000);
 </script>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

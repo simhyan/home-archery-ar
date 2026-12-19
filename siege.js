@@ -1,4 +1,4 @@
-// 적 막기: 앞쪽 180도에서 다가오는 적을 막는다.
+// 적 막기: 앞쪽 160도에서 다가오는 적을 막는다.
 // 방장 폰(혼자면 이 폰)이 적을 움직이고, 다른 폰은 0.1초마다 받은 자리를 부드럽게 따라 그린다.
 // 적의 자리는 (각도 a, 거리 r)로 적는다. a=0이 시작할 때 본 앞쪽, 오른쪽이 +.
 import * as THREE from 'three';
@@ -9,40 +9,46 @@ import {makeArrow,COLORS} from './models.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), num=v=>Number.isFinite(v)?v:0;
 
 // ---------- 조절할 값들 ----------
-export const WAVES=10, LIFE=10, MAG=15;
-const EDGE=1.5, FIRST=.55, FAR=13;               // 나오는 각도 한쪽(라디안), 첫 무리의 각도, 나오는 거리(m)
+export const WAVES=10, LIFE=5, MAG=15;
+const EDGE=80*Math.PI/180, FIRST=.5, FAR=13;      // 나오는 각도 한쪽(라디안), 첫 무리의 각도, 나오는 거리(m)
+const PACE=1.35, WAIT=10;                         // 다가오는 빠르기 배율, 쓰러진 뒤 코인을 기다리는 시간(초)
 const GAP=.2, RELOAD=1.1;                        // 발사 간격, 장전 시간(초)
 // 무리마다 나오는 적. 숫자는 foes.js의 순서(0 칼잡이, 1 날쌘돌이, 2 활잡이, 3 방패병, 4 산적, 5 두목, 6 멧돼지, 7 두꺼비)
-const WAVE=['0000','007007','0602061','0037130','06500','0171206101','3027302','46101046','3402736124','51406273101'];
+const WAVE=['0000','00707','06025','0371030','064106','0170265','302732','4610165','34027361','5140627315'];
+const BOSS={3:8,6:12,8:15};                      // 두목 체력(나머지는 foes.js 값)
 
 // ---------- 전투 계산(화면과 무관) ----------
-export const newWar=n=>({n,wave:0,gap:2.6,life:LIFE,list:[],queue:[],late:[],next:0,id:1,ev:[],ps:[...Array(4)].map(()=>({s:0,k:0,h:0})),over:null,lastA:0});
+export const newWar=n=>({n,wave:0,gap:2.6,life:LIFE,list:[],queue:[],late:[],next:0,id:1,ev:[],ps:[...Array(4)].map(()=>({s:0,k:0,h:0})),over:null,lastA:0,down:0,coins:0});
 const windOf=k=>FOES[k].bow?1.5:FOES[k].big?1.2:.9;     // 무기를 치켜들고 있는 시간
 function spawn(W){const k=W.queue.shift(),T=FOES[k],m=W.n>1&&T.big?1.6:1,side=W.wave<=1?FIRST:EDGE;
   let a=0;for(let i=0;i<8;i++){a=k===5?(Math.random()-.5)*.8:(Math.random()*2-1)*side;if(Math.abs(a-W.lastA)>.45)break}W.lastA=a;
-  const hp=Math.round(T.hp*m),e={id:W.id++,k,a,r:FAR+Math.random()*2,hp,max:hp,sh:T.sh,s:0,t:0,z:Math.random()*6};W.list.push(e);W.ev.push({t:'spawn',id:e.id,k,a})}
+  const hp=Math.round((k===5&&BOSS[W.wave]||T.hp)*m),e={id:W.id++,k,a,r:FAR+Math.random()*2,hp,max:hp,sh:T.sh,s:0,t:0,z:Math.random()*6};W.list.push(e);W.ev.push({t:'spawn',id:e.id,k,a})}
 export function stepWar(W,dt){if(W.over)return;
+  if(W.down>0){W.down-=dt;if(W.down<=0){W.down=0;W.over={win:false}}return}   // 쓰러져 있는 동안은 모두 멈춘다
   if(W.gap>0){W.gap-=dt;if(W.gap<=0){W.wave++;W.queue=[...WAVE[W.wave-1]].map(Number);if(W.n>1)W.queue=W.queue.flatMap((k,i)=>k!==5&&i%3!==2?[k,k]:[k]);W.next=0;W.ev.push({t:'wave',n:W.wave})}return}
-  W.next-=dt;if(W.queue.length&&W.next<=0&&W.list.length<12){spawn(W);W.next=Math.max(1.1,3.4-W.wave*.18)/(W.n>1?1.7:1)*(.8+Math.random()*.4)}
+  W.next-=dt;if(W.queue.length&&W.next<=0&&W.list.length<12){spawn(W);W.next=Math.max(1.3,3.3-W.wave*.17)/(W.n>1?1.5:1)*(.8+Math.random()*.4)}
   for(const e of W.list){const T=FOES[e.k];e.t+=dt;
-    if(e.s===0){if(e.r>T.stop){e.r=Math.max(T.stop,e.r-T.v*(1+W.wave*.02)*(T.jump?e.t%1<.5?2:0:1)*dt);if(e.k===1)e.a=clamp(e.a+Math.cos(e.t*2.6+e.z)*1.7/Math.max(3,e.r)*dt,-EDGE,EDGE)}else{e.s=1;e.t=0}}
+    if(e.s===0){if(e.r>T.stop){e.r=Math.max(T.stop,e.r-T.v*PACE*(1+W.wave*.02)*(T.jump?e.t%1<.5?2:0:1)*dt);if(e.k===1)e.a=clamp(e.a+Math.cos(e.t*2.6+e.z)*1.7/Math.max(3,e.r)*dt,-EDGE,EDGE)}else{e.s=1;e.t=0}}
     else if(e.s===1){if(e.t>=windOf(e.k)){e.s=2;e.t=0;if(T.bow)W.ev.push({t:'arrow',id:e.id});W.late.push({at:T.bow?1.2:.12,d:T.dmg,a:e.a,id:T.bow?0:e.id})}}
-    else if(e.t>=(T.bow?2.2:1)){e.s=1;e.t=0}}
+    else if(e.t>=(T.bow?2.8:1.8)){e.s=1;e.t=0}}
   // 가까이에서 서로 겹치지 않게
   for(const p of W.list)for(const q of W.list)if(p.id<q.id&&Math.abs(p.r-q.r)<1.2){const w=.8/Math.max(1.5,Math.min(p.r,q.r)),d=q.a-p.a;if(Math.abs(d)<w){const g=(d<0?-1:1)*(w-Math.abs(d))*dt*1.5;p.a=clamp(p.a-g,-EDGE,EDGE);q.a=clamp(q.a+g,-EDGE,EDGE)}}
-  for(const x of W.late){x.at-=dt;if(x.at<=0&&!W.over&&(!x.id||W.list.some(e=>e.id===x.id))){W.life=Math.max(0,W.life-x.d);W.ev.push({t:'hurt',a:x.a});if(!W.life)W.over={win:false}}}
+  for(const x of W.late){x.at-=dt;if(x.at<=0&&!W.over&&(!x.id||W.list.some(e=>e.id===x.id))){W.life=Math.max(0,W.life-1);W.ev.push({t:'hurt',a:x.a});if(!W.life){W.down=WAIT;W.ev.push({t:'down'});break}}}
+  if(W.down){W.late=[];return}
   W.late=W.late.filter(x=>x.at>0);
-  if(!W.over&&!W.queue.length&&!W.list.length&&!W.late.length){if(W.wave>=WAVES)W.over={win:true};else{W.gap=3;W.life=Math.min(LIFE,W.life+3);W.ev.push({t:'clear',n:W.wave})}}}
-export function hitWar(W,i,id,head){const e=W.list.find(x=>x.id===id),p=W.ps[i];if(!e||!p||W.over)return;
+  if(!W.over&&!W.queue.length&&!W.list.length&&!W.late.length){if(W.wave>=WAVES)W.over={win:true};else{W.gap=3;W.life=Math.min(LIFE,W.life+1);W.ev.push({t:'clear',n:W.wave})}}}
+// 코인: 생명을 다 채우고, 가까이 온 적은 뒤로 물러난다
+export function coinWar(W){if(W.over||!W.down)return;W.down=0;W.coins++;W.life=LIFE;W.late=[];for(const e of W.list){e.s=0;e.t=0;e.r=Math.min(FAR,Math.max(e.r,FOES[e.k].stop)+7)}W.ev.push({t:'coin'})}
+export function hitWar(W,i,id,head){const e=W.list.find(x=>x.id===id),p=W.ps[i];if(!e||!p||W.over||W.down)return;
   if(e.sh>0&&!head){e.sh--;W.ev.push({t:'block',id,i,b:e.sh<=0});return}
   e.hp-=head?2:1;if(head)p.h++;
   if(e.hp<=0){const n=Math.round(FOES[e.k].pts*(head?1.5:1));p.s+=n;p.k++;W.list=W.list.filter(x=>x!==e);W.ev.push({t:'die',id,i,n,head})}
   else{if(e.s===1&&!FOES[e.k].big)e.t=Math.max(0,e.t-.5);W.ev.push({t:'hit',id,i,head})}}
-const snap=W=>({w:W.wave,l:W.life,e:W.list.map(e=>[e.id,e.k,+e.a.toFixed(3),+e.r.toFixed(2),e.hp,e.sh,e.s,+e.t.toFixed(2),e.max]),p:W.ps.map(p=>[p.s,p.k,p.h]),v:W.ev.splice(0)});
+const snap=W=>({w:W.wave,l:W.life,c:+W.down.toFixed(1),e:W.list.map(e=>[e.id,e.k,+e.a.toFixed(3),+e.r.toFixed(2),e.hp,e.sh,e.s,+e.t.toFixed(2),e.max]),p:W.ps.map(p=>[p.s,p.k,p.h]),v:W.ev.splice(0)});
 
 // ---------- 보이는 부분 ----------
-// 앞쪽 180도를 보여주는 바닥 표시
-function makeGuide(){const guide=new THREE.Group(),flat=(geo,c,o,y=0)=>{const m=new THREE.Mesh(geo.rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:2,depthWrite:false}));m.position.y=y;guide.add(m)},ring=(a,b)=>new THREE.RingGeometry(a,b,60,1,0,Math.PI);
+// 앞쪽 160도를 보여주는 바닥 표시
+function makeGuide(){const guide=new THREE.Group(),flat=(geo,c,o,y=0)=>{const m=new THREE.Mesh(geo.rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:2,depthWrite:false}));m.position.y=y;guide.add(m)},ring=(a,b)=>new THREE.RingGeometry(a,b,60,1,Math.PI/2-EDGE,EDGE*2);
   flat(ring(1.2,6),'#ffd92e',.16);flat(ring(1.2,1.28),'#ffd92e',.95);flat(ring(5.9,6),'#ffd92e',.95);
   const s=new THREE.Shape();s.moveTo(0,4.6);s.lineTo(.6,3.7);s.lineTo(.22,3.7);s.lineTo(.22,2.4);s.lineTo(-.22,2.4);s.lineTo(-.22,3.7);s.lineTo(-.6,3.7);flat(new THREE.ShapeGeometry(s),'#e8382f',1,.01);
   guide.visible=false;return guide}
@@ -56,16 +62,18 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
   const headY=f=>f.m.head.y, drop=(a,x)=>a.splice(a.indexOf(x),1), from=(f,o)=>({pan:clamp(Math.sin(turn(f.a))*1.1,-1,1),r:f.r,...o});
   const world=(f,y,out=0)=>root.localToWorld(f.m.o.position.clone().multiplyScalar(1-out/Math.max(1,f.r)).setY(y));   // out: 나를 향해 조금 앞
   const gone=f=>{root.remove(f.m.o);f.m.dispose()};
-  const clear=()=>{prime.forEach(m=>{root.remove(m.o);m.dispose()});prime=[];foes.forEach(gone);foes.clear();dying.forEach(gone);arrows.forEach(a=>root.remove(a.o));shots.forEach(s=>scene.remove(s.o));fx.clear();dying.length=shots.length=arrows.length=0;pings=[];hurtT=0;el.pts.textContent=''};
+  const clear=()=>{prime.forEach(m=>{root.remove(m.o);m.dispose()});prime=[];foes.forEach(gone);foes.clear();dying.forEach(gone);arrows.forEach(a=>root.remove(a.o));shots.forEach(s=>scene.remove(s.o));fx.clear();dying.length=shots.length=arrows.length=0;pings=[];hurtT=0;el.pts.textContent='';el.down.hidden=true};
   function begin(rd,host,n,mi){clear();round=rd;hostMe=host;meI=mi;on=true;sent=false;W=host?newWar(n):null;st={w:0,l:LIFE,e:[],p:[...Array(4)].map(()=>[0,0,0])};ammo=MAG;re=cool=0;if(!stage&&artReady()){stage=makeStage();root.add(stage.g)}snd.start();snd.play('stinger');prime=artReady()?FOES.map((_,k)=>{const m=makeFoe(k);m.o.scale.setScalar(.0005);m.o.position.set(0,1.2,-2);root.add(m.o);return m}):[];primeT=1.5}
   const spark=(p,i,head)=>{const t=i===meI?'#ffffff':COLORS[i%4];fx.add(p,0,head?.75:.55,.16,{tint:t,grow:1.5});fx.add(p,1,head?1:.7,.32,{tint:t,o:.9,delay:.03});if(head)fx.add(p,2,1.15,.42,{grow:1.6})};
   function popPts(n,head){const d=document.createElement('i');d.textContent=(head?'머리! ':'')+'+'+n;if(head)d.className='hd';el.pts.append(d);setTimeout(()=>d.remove(),800);while(el.pts.children.length>3)el.pts.firstChild.remove()}
   const CRY={4:'brute',5:'roar',6:'boar',7:'toad'},DIE={4:'brutedie',5:'roar',6:'boardie',7:'toaddie'};
   function event(v){const f=foes.get(v.id);
     if(v.t==='wave'){popText(v.n===WAVES?'마지막 무리':`${v.n}번째 무리`);snd.play(v.n===WAVES?'boss':'wave',{gain:.9});snd.dip(.45,v.n===WAVES?3:1.6)}
+    if(v.t==='down'){snd.play('defeat',{gain:.55});snd.dip(.25,3);buzz([200,80,200])}
+    if(v.t==='coin'){popText('부활!');snd.play('clear');snd.play('stinger');buzz([40,30,40])}
     if(v.t==='clear'){popText('막았습니다');snd.play('clear');snd.dip(.5,1.4)}
     if(v.t==='hurt'){hurtT=1;hurtA=v.a;snd.play('hurt');buzz([120,40,120]);el.shake.classList.remove('shake');void el.shake.offsetWidth;el.shake.classList.add('shake')}
-    if(v.t==='spawn'){const d=turn(v.a),off=Math.abs(d)>half*.9;pings.push({a:v.a,t:0,off});if(off){snd.play('warn',{pan:clamp(d,-1,1)});buzz([25,40,25])}if(f){const T=FOES[f.k];for(let i=0;i<2;i++)fx.add(world(f,.5+i*.7),4+i,2.1,1.1,{o:.5,grow:1.5,tint:'#8f8492'});if(CRY[f.k])snd.play(f.k===5?'laugh':CRY[f.k],from(f,{r:f.r*.5}))}}
+    if(v.t==='spawn'){if(v.k===5){popText('두목 등장');snd.play('boss',{gain:.8});snd.dip(.45,2)}const d=turn(v.a),off=Math.abs(d)>half*.9;pings.push({a:v.a,t:0,off});if(off){snd.play('warn',{pan:clamp(d,-1,1)});buzz([25,40,25])}if(f){const T=FOES[f.k];for(let i=0;i<2;i++)fx.add(world(f,.5+i*.7),4+i,2.1,1.1,{o:.5,grow:1.5,tint:'#8f8492'});if(CRY[f.k])snd.play(f.k===5?'laugh':CRY[f.k],from(f,{r:f.r*.5}))}}
     if(!f)return;const T=FOES[f.k],c=world(f,v.head?headY(f):headY(f)*.62,.25);
     if(v.t==='arrow'){const o=makeArrow(0);o.scale.setScalar(1.6);root.add(o);arrows.push({o,from:f.m.o.position.clone().setY(headY(f)),t:0});snd.play('loose',from(f));snd.play('fly',from(f,{r:1.5,at:.6}))}
     if(v.t==='hit'){f.hurt=1;f.crit=v.head;if(v.i!==meI)spark(c,v.i,v.head);if(CRY[f.k]&&Math.random()<.3)snd.play(CRY[f.k],from(f,{gain:.5,rate:1.15,gap:1.2}))}
@@ -90,7 +98,7 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
       if(t2>0&&t2<bt&&Math.hypot(q.x-p.x,q.z-p.z)<T.h*T.wide+ease&&q.y>-.05&&q.y<(T.beast?Math.max(hd.y,T.h*.9+f.m.rig.position.y):hd.y)){bt=t2;best={f,head:false,t:t2}}});return best}
   // 빛 화살: 쇠뇌 끝에서 맞은 곳까지 아주 빠르게 날아간다
   function tracer(a,b){const o=new THREE.Mesh(trGeo,trMat);o.renderOrder=19;scene.add(o);shots.push({o,a,b,t:0,n:a.distanceTo(b)})}
-  function fire(head,quat){if(!on||sent||cool>0||re>0||!ammo)return false;cool=GAP;ammo--;if(!ammo)reload();
+  function fire(head,quat){if(!on||st?.c||sent||cool>0||re>0||!ammo)return false;cool=GAP;ammo--;if(!ammo)reload();
     const d=V(0,0,-1).applyQuaternion(quat),h=aimAt(head,d),end=head.clone().addScaledVector(d,h?h.t-.25:26);
     tracer(gun.tip.clone().applyQuaternion(quat).add(head),end);gun.shot();snd.play('shot',{gain:.62});buzz(12);
     if(h){const blocked=!h.head&&FOES[h.f.k].img2&&(st.e.find(e=>e[0]===h.f.id)?.[5]>0);if(!blocked){spark(end,meI,h.head);snd.play('hit',{gain:.9,at:.03});if(h.head)snd.play('crit',{gain:.75,at:.03})}el.mark.className='';void el.mark.offsetWidth;el.mark.className=h.head?'on head':'on';if(hostMe)hitWar(W,meI,h.f.id,h.head);else send({t:'sh',id:h.f.id,h:h.head})}return true}
@@ -104,9 +112,9 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
     if(prime.length&&(primeT-=dt)<=0){prime.forEach(m=>{root.remove(m.o);m.dispose()});prime=[]}
     root.visible=on;cool-=dt;if(re>0&&(re-=dt)<=0){ammo=MAG;re=0}
     if(on&&W&&!sent&&artReady()){stepWar(W,dt);tSend-=dt;if(tSend<=0||W.ev.length||W.over){tSend=.1;const s=snap(W);apply(s);send({t:'sg',r:round,s})}
-      if(W.over){sent=true;send({t:'over',win:W.over.win,wave:W.wave,life:W.life,p:st.p})}}
-    const eyeY=root.worldToLocal(head.clone()).y;
-    const k=1-Math.exp(-dt*12);foes.forEach(f=>{const r0=f.r,T=FOES[f.k];f.a+=(f.ta-f.a)*k;f.r+=(f.tr-f.r)*k;f.t+=dt;f.walk+=Math.abs(f.r-r0);f.hurt=Math.max(0,f.hurt-dt*4.5);
+      if(W.over){sent=true;send({t:'over',win:W.over.win,wave:W.wave,life:W.life,coins:W.coins,p:st.p})}}
+    const frozen=st?.c>0,eyeY=root.worldToLocal(head.clone()).y;
+    const k=1-Math.exp(-dt*12);foes.forEach(f=>{const r0=f.r,T=FOES[f.k];f.a+=(f.ta-f.a)*k;f.r+=(f.tr-f.r)*k;f.t+=frozen?0:dt;f.walk+=Math.abs(f.r-r0);f.hurt=Math.max(0,f.hurt-dt*4.5);
       const o=f.m.o;o.position.copy(pos(f.a,f.r));o.rotation.y=-f.a;f.m.tick(dt,f.r);f.m.pose(f.walk,f.s,f.t,windOf(f.k),f.hurt,f.crit);f.m.tag.scale.setScalar((f.r<3.5?f.r/3.5:Math.max(1,f.r/5.5))*(T.big?1.4:1));
       // 이름표가 위쪽 점수 상자에 가리지 않게 내려 잡는다
       f.m.tag.position.y=Math.max(T.h*.45,Math.min(T.h*(T.jump?1.5:1.1),eyeY+f.r*Math.tan(clamp(pitch+Math.atan(halfH*.6),-1.2,1.2))-.2*f.m.tag.scale.x));
@@ -117,12 +125,14 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
     const eye=root.worldToLocal(head.clone()).add(V(0,-.15,0));
     for(const a of[...arrows]){a.t+=dt/1.2;const p=a.from.clone().lerp(eye,a.t);p.y+=Math.sin(a.t*Math.PI)*.5;a.o.quaternion.setFromUnitVectors(V(0,0,-1),eye.clone().sub(a.from).add(V(0,Math.cos(a.t*Math.PI)*1.5,0)).normalize());a.o.position.copy(p);if(a.t>=.97){root.remove(a.o);drop(arrows,a)}}
     fx.update(dt,quat);gun.layout(halfW,halfH);gun.update(dt,{kick,re:re>0?1-re/RELOAD:0,ammo:ammo/MAG,dx:clamp(heading-lastH,-.2,.2)/Math.max(dt,.008)*.02,dy:-clamp(pitch-lastP,-.2,.2)/Math.max(dt,.008)*.02,time});lastH=heading;lastP=pitch;
-    const low=st&&st.l<=3&&st.l>0;if(on&&!sent){let boss=false;foes.forEach(f=>boss||=f.k===5);snd.mix(1,foes.size?1:0,boss?1:low?.75:0);if(low&&(beat-=dt)<=0){beat=1.05;snd.play('heart',{gain:.8})}}
+    const low=st&&st.l<=2&&st.l>0;if(on&&!sent){let boss=false;foes.forEach(f=>boss||=f.k===5);snd.mix(1,foes.size?1:0,boss?1:low?.75:0);if(low&&(beat-=dt)<=0){beat=1.05;snd.play('heart',{gain:.8})}}
     hurtT=Math.max(0,hurtT-dt*1.6);pings=pings.filter(p=>(p.t+=dt)<2.4);if(playing&&on)hud()}
 
   // ---------- 화면 글자와 미니맵 ----------
   const put=(e,t)=>{if(e.textContent!==t)e.textContent=t};
-  function hud(){put(el.wave,st.w?`${st.w}/${WAVES}번째 무리`:'곧 시작합니다');el.life.style.width=st.l/LIFE*100+'%';el.life.parentNode.classList.toggle('low',st.l<=3);put(el.lifeN,String(st.l));
+  let tock=0;
+  function hud(){const c=st.c>0&&!sent?Math.ceil(st.c):0;el.down.hidden=!c;if(c){put(el.downN,String(c));el.giveUp.hidden=!hostMe;if(c!==tock)snd.play('tick')}tock=c;
+    put(el.wave,st.w?`${st.w}/${WAVES}번째 무리`:'곧 시작합니다');el.life.style.width=st.l/LIFE*100+'%';el.life.parentNode.classList.toggle('low',st.l<=2);put(el.lifeN,String(st.l));
     put(el.ammo,re>0?'장전':String(ammo));el.ammo.style.setProperty('--a',re>0?1-re/RELOAD:ammo/MAG);
     const ns=el.names();put(el.score,ns.map((n,i)=>(ns.length>1?n+' ':'')+(st.p[i]?.[0]||0)+'점').join('\n'));
     let L=0,R=0,nl=99,nr=99;foes.forEach(f=>{const d=turn(f.a);if(d<-half){L++;nl=Math.min(nl,f.r)}if(d>half){R++;nr=Math.min(nr,f.r)}});
@@ -130,14 +140,15 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
     const d=turn(hurtA);el.hurt.style.opacity=hurtT*.8;el.hurt.style.background=`radial-gradient(circle at ${Math.abs(d)<half?50:d<0?85:15}% 50%,#b3121200 30%,#a30d0dcc 78%,#5a0505)`;
     radar()}
   function radar(){const w=440,h=248,cx=w/2,cy=h-22,R=204,g=ctx,now=performance.now()/1000,p=(a,r)=>[cx+Math.sin(a)*R*r,cy-Math.cos(a)*R*r];g.clearRect(0,0,w,h);
-    const disc=r=>{g.beginPath();g.arc(cx,cy,r,Math.PI,0);g.closePath()};
-    disc(R);g.fillStyle='#120d0bcc';g.fill();g.lineWidth=9;g.strokeStyle='#2a1a10';g.stroke();g.lineWidth=4;g.strokeStyle='#c99a52';g.stroke();g.lineWidth=2;g.strokeStyle='#c99a5240';for(const q of[.33,.66]){g.beginPath();g.arc(cx,cy,R*q,Math.PI,0);g.stroke()}
+    const disc=r=>{g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,r,-Math.PI/2-EDGE,-Math.PI/2+EDGE);g.closePath()};
+    disc(R);g.fillStyle='#120d0bcc';g.fill();g.lineWidth=9;g.strokeStyle='#2a1a10';g.stroke();g.lineWidth=4;g.strokeStyle='#c99a52';g.stroke();g.lineWidth=2;g.strokeStyle='#c99a5240';for(const q of[.33,.66]){g.beginPath();g.arc(cx,cy,R*q,-Math.PI/2-EDGE,-Math.PI/2+EDGE);g.stroke()}
     g.save();disc(R-2);g.clip();g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,R,heading-half-Math.PI/2,heading+half-Math.PI/2);g.closePath();g.fillStyle='#e9b94952';g.fill();g.restore(); // 지금 보이는 쪽
     for(const q of pings){const[x,y]=p(q.a,.94),t=q.t%.8/.8;g.beginPath();g.arc(x,y,8+t*34,0,7);g.lineWidth=6*(1-t)+1;g.strokeStyle=q.off?`rgba(255,80,70,${1-t})`:`rgba(255,255,255,${.7*(1-t)})`;g.stroke()}
     foes.forEach(f=>{const[x,y]=p(f.a,clamp(f.r/(FAR+2),.08,.97)),off=Math.abs(turn(f.a))>half,blink=off&&now*4%1<.4,r=(FOES[f.k].big?15:f.k===1?8:10)*(off?1.25:1);g.beginPath();if(FOES[f.k].bow){g.moveTo(x,y-r*1.2);g.lineTo(x+r*1.1,y+r*.8);g.lineTo(x-r*1.1,y+r*.8);g.closePath()}else g.arc(x,y,r,0,7);g.fillStyle=blink?'#ffffff':f.r<4?'#ffcf4a':'#e8402f';g.fill();g.lineWidth=3;g.strokeStyle='#120d0b';g.stroke()});
     g.beginPath();g.arc(cx,cy,11,0,7);g.fillStyle='#4fe3ff';g.fill();g.lineWidth=4;g.strokeStyle='#f6ead6';g.stroke()}
   return{gun:gun.g,guide,root,foes,begin,fire,reload,update,setBase,warm:()=>warm(el.renderer),snd,load:t=>{snd.load();return loadArt(t)},ready:artReady,over(win){snd.stop(2.5);snd.play(win?'victory':'defeat',{at:.3})},
     stop(){on=false;W=null;clear();root.visible=false;if(pano)pano.visible=false;snd.stop()},
+    coin(){if(W)coinWar(W);else if(on)send({t:'coin',r:round})},giveUp(){if(W?.down)W.down=.01},onCoin(m){if(W&&m.r===round)coinWar(W)},
     onShot(i,m){if(W)hitWar(W,i,num(m.id),!!m.h)},
     onSnap(m){if(!hostMe&&on&&m.r===round&&Array.isArray(m.s?.e)&&Array.isArray(m.s.p))apply(m.s)},
     get round(){return round},get on(){return on},get war(){return W},get st(){return st},get ammo(){return ammo},get heading(){return heading},get half(){return half}}}

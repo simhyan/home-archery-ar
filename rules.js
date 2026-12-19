@@ -77,7 +77,7 @@ export function reduce(G,from,m,{multi=false,host='me'}={}){
     case'timeup':if(!myTurn||!timed(G))return null;cur.done=true;advance(G);return{};
     case'next':if(G.phase!=='break')return null;if(G.pend){G.so={who:G.pend,n:1};G.pend=null}G.note='';refill(G);G.phase='play';G.round++;advance(G);return{};
     case'over':{if(from!==host||G.rule!=='siege'||G.phase!=='play')return null; // 적 막기가 끝남(방장만 알린다)
-      const a=Array.isArray(m.p)?m.p:[];G.sg={win:!!m.win,quit:!!m.quit,wave:clamp(num(m.wave),0,99),life:clamp(num(m.life),0,99),p:G.players.map((_,i)=>[0,1,2].map(k=>num(a[i]?.[k])))};finish(G,[]);return{}}
+      const a=Array.isArray(m.p)?m.p:[];G.sg={win:!!m.win,quit:!!m.quit,wave:clamp(num(m.wave),0,99),life:clamp(num(m.life),0,99),coins:clamp(num(m.coins),0,999),p:G.players.map((_,i)=>[0,1,2].map(k=>num(a[i]?.[k])))};finish(G,[]);return{}}
     case'again':if(G.phase!=='result')return null;start(G);return{};
     case'leave':me.off=true;me.ready=false;if(G.phase==='lobby'){G.players=liveOf(G);tryStart()}else if(G.phase==='play')advance(G);
       else if(G.phase==='break'){if(G.pend)G.pend=G.pend.filter(i=>!G.players[i].off);if(G.setMode||G.pend&&G.pend.length<2)finish(G,G.pend?.length?G.pend:tops(G))}return{};
