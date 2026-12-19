@@ -398,7 +398,7 @@ function enter(mode){S.mode=null;omok.reset();S.omEnd='';unplace();S.mode=mode;S
 async function startAR(){
   const s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local','hit-test','dom-overlay'],domOverlay:{root:ui},
     ...(S.lite?{optionalFeatures:['anchors']}:{optionalFeatures:['anchors','depth-sensing','camera-access'],depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}})});
-  session=s;s.addEventListener('end',()=>{session=null;hitSrc=null;home()});
+  session=s;s.addEventListener('end',()=>{session=null;hitSrc=null;home();setTimeout(()=>{if(!S.mode)narrow()},500)});
   await renderer.xr.setSession(s);const space=await s.requestReferenceSpace('viewer');
   try{hitSrc=await s.requestHitTestSource({space,entityTypes:['plane','point']})}catch{hitSrc=await s.requestHitTestSource({space})}
   enter('ar')}
@@ -411,9 +411,9 @@ async function startCam(){
 function onOrient(e){if(e.alpha==null||e.beta==null)return;const r=Math.PI/180,q=new THREE.Quaternion().setFromEuler(new THREE.Euler(e.beta*r,e.alpha*r,-e.gamma*r,'YXZ'));
   orient=q.multiply(new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0,0,1),-(screen.orientation?.angle??window.orientation??0)*r))}
 $('goCam').onclick=async()=>{wakeAudio();$('goCam').disabled=true;const note=$('note');
-  try{const ar=canAR()&&!flatOn();if(!ar)await wide();else if(!S.arAsIs&&!turned()){await wide();if(turned()&&navigator.userActivation?.isActive===false){note.textContent='화면을 돌렸습니다. 한 번 더 누르면 시작합니다.';return lobby()}}if(ar)await startAR();else await startCam()}
+  try{const ar=canAR()&&!flatOn();if(!ar)await wide();else if(!S.arAsIs&&!turned()){await wide();for(let i=0;i<12&&!turned();i++)await new Promise(r=>setTimeout(r,80));if(turned()){note.textContent='화면을 돌렸습니다. 한 번 더 누르면 시작합니다.';return lobby()}}if(ar)await startAR();else await startCam()}
   catch(e){console.warn(e);const full=document.fullscreenElement&&canAR()&&!S.arAsIs;if(session)try{await session.end()}catch{}stopCam();
-    if(e?.name==='NotAllowedError'||e?.name==='Motion')note.textContent='카메라와 움직임 센서 사용을 허용해야 합니다. 다시 눌러 허용해 주세요.';
+    if(e?.name==='NotAllowedError'||e?.name==='Motion'){narrow();note.textContent='카메라와 움직임 센서 사용을 허용해야 합니다. 다시 눌러 허용해 주세요.'}
     else if(full){S.arAsIs=true;narrow();note.textContent='카메라를 켜다가 멈췄습니다. 폰을 원하는 방향으로 들고 한 번 더 눌러 주세요.'}
     else if(arOK&&!S.lite){S.lite=true;note.textContent='카메라를 켜다가 멈췄습니다. 한 번 더 눌러 주세요.'}
     else if(arOK&&!S.noAR){S.noAR=true;note.textContent='이 폰에서 AR이 켜지지 않아 간단한 카메라 방식으로 바꿨습니다. 한 번 더 눌러 주세요.'}
@@ -530,7 +530,7 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
   omok.aim(S.head,V((x+P[8])/P[0],(y+P[9])/P[5],-1).applyQuaternion(S.quat))}
 let brain=null,asked='';
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=24',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=25',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   const prac=S.mode==='practice',g=omok.g;
   { // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다
