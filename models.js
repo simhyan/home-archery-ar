@@ -25,7 +25,8 @@ export function makeTarget(){
   const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.16,1.16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sh.position.set(.02,-.05,.003);
   const w=mat('#8a5a34'),y=-1.2;
   stand.add(bar(V(-.42,y,0),V(-.1,.55,-.06),.022,w),bar(V(.42,y,0),V(.1,.55,-.06),.022,w),bar(V(0,y,-.62),V(0,.5,-.08),.022,w));
-  target.add(butt,face,sh,stand);return{target,stand,shade:sh}}
+  // mover: 움직이는 과녁에서 좌우로 오가는 부분
+  const mover=new THREE.Group(),disc=new THREE.Group();disc.add(butt,face);mover.add(disc,sh,stand);target.add(mover);return{target,mover,disc,stand,shade:sh}}
 
 // 화살: 촉이 원점, 몸통은 +z 쪽
 const aShaft=new THREE.CylinderGeometry(.0034,.0034,.68,8).rotateX(Math.PI/2).translate(0,0,.36);
@@ -36,22 +37,22 @@ export function makeArrow(i=0){const g=new THREE.Group();g.add(new THREE.Mesh(aS
   for(let k=0;k<3;k++){const f=new THREE.Mesh(aFin,k?mFin[i%4]:mWhite);f.rotation.z=k*Math.PI*2/3;g.add(f)}return g}
 
 export function makeBow(){
-  const bow=new THREE.Group(),tilt=new THREE.Group();tilt.position.set(.068,-.07,-.7);tilt.rotation.z=-.16;bow.add(tilt);
+  const bow=new THREE.Group(),tilt=new THREE.Group();tilt.position.set(.068,-.07,-.7);tilt.rotation.z=-.16;const arch=new THREE.Group();bow.add(arch);arch.add(tilt);
   const up=[V(0,.1,0),V(0,.24,-.015),V(0,.4,.05),V(0,.52,.13),V(0,.57,.12)];
   const curve=(p,n,r,m)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p),n,r,10),m);
   tilt.add(curve([V(0,-.12,0),V(0,-.05,.015),V(0,.03,0),V(0,.12,0)],20,.0085,mat('#b5342b')));
   for(const s of[1,-1])tilt.add(curve(up.map(p=>V(0,p.y*s,p.z)),30,.005,mat('#f1ece0')));
-  const string=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(),V(),V()]),new THREE.LineBasicMaterial({color:0xffffff}));string.frustumCulled=false;bow.add(string);
+  const string=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(),V(),V()]),new THREE.LineBasicMaterial({color:0xffffff}));string.frustumCulled=false;arch.add(string);
   tilt.updateMatrix();const tips=[V(0,.57,.12).applyMatrix4(tilt.matrix),V(0,-.57,.12).applyMatrix4(tilt.matrix)];
-  const ring=(a,b,c)=>{const m=new THREE.Mesh(new THREE.RingGeometry(a,b,40),new THREE.MeshBasicMaterial({color:c,depthTest:false,transparent:true}));m.renderOrder=9;m.position.z=-1;bow.add(m)};
+  const ring=(a,b,c)=>{const m=new THREE.Mesh(new THREE.RingGeometry(a,b,40),new THREE.MeshBasicMaterial({color:c,depthTest:false,transparent:true}));m.renderOrder=9;m.position.z=-1;sight.add(m)},sight=new THREE.Group();bow.add(sight);
   ring(.0175,.0215,'#101a20');ring(.0185,.0205,'#ffffff');ring(0,.0028,'#101a20');ring(0,.0018,'#ffffff');
   let nocked=null,nockCol=-1;
   function poseBow(d,col,show){
-    if(col!==nockCol){if(nocked)bow.remove(nocked);nocked=makeArrow(col);bow.add(nocked);nockCol=col}
+    if(col!==nockCol){if(nocked)arch.remove(nocked);nocked=makeArrow(col);arch.add(nocked);nockCol=col}
     const n=V(.045-.02*d,-.075-.025*d,-.5+.17*d),p=string.geometry.attributes.position;
     [tips[0],n,tips[1]].forEach((q,i)=>p.setXYZ(i,q.x,q.y,q.z));p.needsUpdate=true;
     const dir=V(.045,-.062,-.66).sub(n).normalize();nocked.quaternion.setFromUnitVectors(V(0,0,-1),dir);nocked.position.copy(n).addScaledVector(dir,.7);nocked.visible=show}
-  return{bow,poseBow}}
+  return{bow,arch,poseBow,sight}}
 
 export function makeField(){
   const field=new THREE.Group(),b=c=>new THREE.MeshBasicMaterial({color:c});

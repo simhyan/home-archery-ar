@@ -1,0 +1,77 @@
+// 점수와 차례 규칙. 방장 폰(또는 혼자 하는 폰)에서만 돌린다. 화면과는 무관하다.
+export const SHOTS=3, ENDS=3, SET_ENDS=5, SET_WIN=6, TIME=30, MAXP=4, CORKS=10;
+export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'인형 사격'};
+// 상품: 점수, 버티는 힘, 크기(m)
+export const PRIZES=[{name:'음료수',pts:1,hp:1,w:.15,h:.22},{name:'선물 상자',pts:2,hp:1,w:.22,h:.24},{name:'오리',pts:3,hp:1,w:.23,h:.27},{name:'로봇',pts:4,hp:2,w:.24,h:.37},{name:'토끼 인형',pts:5,hp:2,w:.19,h:.42},{name:'펭귄 인형',pts:5,hp:2,w:.24,h:.35},{name:'고양이 인형',pts:6,hp:2,w:.2,h:.35},{name:'왕곰 인형',pts:10,hp:3,w:.33,h:.5}];
+const KINDS={classic:1,move:1,balloon:1,time:1,prize:1}, per=G=>G.rule==='prize'?CORKS:SHOTS;
+const num=v=>Number.isFinite(v)?v:0, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+export const sum=a=>a.reduce((t,s)=>t+s.n,0);
+export const liveOf=G=>G.players.filter(p=>!p.off);
+export const newGame=o=>({phase:'lobby',round:0,turn:0,ends:0,wind:0,useWind:false,sets:true,setMode:false,size:'big',rule:'classic',
+  seed:1,popped:[],hp:[],so:null,pend:null,win:[],note:'',last:null,players:[],...o});
+const cleanName=s=>String(s||'').replace(/\s+/g,' ').trim().slice(0,6);
+export function addPlayer(G,owner,name){const n=cleanName(name);G.players.push({owner,name:n||`${G.players.length+1}번`,named:!!n,shots:[],so:[],loot:[],sp:0,done:false,ready:false,off:false})}
+
+// 같은 seed면 모든 폰에서 같은 순서가 나오는 난수
+function dice(seed){let a=(seed*2654435761)>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+// 선반 3줄에 상품 3개씩. 위로 갈수록 좋은 상품
+export function shelf(seed){const rnd=dice(seed),pick=a=>a[Math.floor(rnd()*a.length)],mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const rows=[mix([0,1,2]),mix([3,pick([4,5]),pick([1,2,3])]),mix([7,6,pick([4,5,6])])];return rows.flatMap((r,row)=>r.map((k,i)=>({k,row,x:(i-1)*.58})))}
+// 풍선 6개
+export function balloons(seed){const rnd=dice(seed);
+  const kinds=[[.22,5],[.22,5],[.16,7],[.16,7],[.11,10],[.11,10]];for(let i=5;i>0;i--){const j=Math.floor(rnd()*(i+1));[kinds[i],kinds[j]]=[kinds[j],kinds[i]]}
+  return kinds.map(([r,n],i)=>({x:(i%3-1)*.56+(rnd()-.5)*.1,y:(i<3?.34:-.34)+(rnd()-.5)*.1,r,n}))}
+
+const idx=(G,p)=>G.players.indexOf(p);
+function setTurn(G,i){G.turn=i;G.wind=G.useWind?+((Math.random()<.5?-1:1)*(.5+Math.random()*2.5)).toFixed(1):0}
+function tops(G){const a=liveOf(G),m=Math.max(...a.map(p=>sum(p.shots)));return a.filter(p=>sum(p.shots)===m).map(p=>idx(G,p))}
+function finish(G,win){G.phase='result';G.win=win;G.so=null;G.pend=null}
+function refill(G){G.seed=1+Math.floor(Math.random()*1e6);G.popped=[];G.hp=G.rule==='prize'?shelf(G.seed).map(p=>PRIZES[p.k].hp):[]}
+function start(G){G.players=liveOf(G);G.players.forEach(p=>Object.assign(p,{shots:[],so:[],loot:[],sp:0,done:false}));
+  G.setMode=!!G.sets&&G.players.length===2&&G.rule!=='time'&&G.rule!=='prize';G.ends=0;G.so=G.pend=G.last=null;G.win=[];G.note='';refill(G);G.phase='play';G.round++;G.turn=0;advance(G)}
+function endOf(G){G.ends++;if(G.rule==='prize')return finish(G,tops(G));G.phase='break';G.note='';const a=liveOf(G);
+  if(G.setMode){const s=a.map(p=>sum(p.shots.slice(-SHOTS)));
+    if(s[0]===s[1]){a.forEach(p=>p.sp++);G.note=`${G.ends}세트는 비겼습니다.`}else{const w=a[s[0]>s[1]?0:1];w.sp+=2;G.note=`${G.ends}세트는 ${w.name} 승.`}
+    const w=a.find(p=>p.sp>=SET_WIN);if(w)return finish(G,[idx(G,w)]);
+    if(G.ends>=SET_ENDS){G.pend=a.map(p=>idx(G,p));G.note='동점입니다. 한 발로 승부합니다.'}return}
+  if(G.ends>=ENDS){const t=tops(G);if(t.length>1){G.pend=t;G.note='동점입니다. 한 발로 승부합니다.'}else finish(G,t)}}
+function advance(G){const a=liveOf(G),P=G.players;if(!a.length)return;
+  if(G.setMode&&a.length<2)return finish(G,[idx(G,a[0])]);
+  if(G.rule==='time'){const c=P[G.turn];if(c&&!c.off&&!c.done)return setTurn(G,G.turn);const n=a.find(p=>!p.done);return n?setTurn(G,idx(G,n)):finish(G,tops(G))}
+  if(G.so){const w=G.so.who.filter(i=>!P[i].off);if(w.length<2)return finish(G,w.length?w:tops(G));
+    const l=w.find(i=>P[i].so.length<G.so.n);if(l!=null)return setTurn(G,l);
+    // 점수가 높은 쪽, 점수가 같으면 가운데에 더 가까운 쪽
+    const key=i=>{const s=P[i].so[G.so.n-1];return s.n*100-s.d},m=Math.max(...w.map(key)),t=w.filter(i=>m-key(i)<1e-6);
+    if(t.length===1)return finish(G,t);G.so={who:t,n:G.so.n+1};return setTurn(G,t[0])}
+  const n=a.map(p=>p.shots.length),m=Math.min(...n);
+  if(m===Math.max(...n)&&m===(G.ends+1)*per(G))return endOf(G);
+  setTurn(G,idx(G,a.find(p=>p.shots.length===m)))}
+
+// 돌려주는 값: {reply}=그 사람에게만 답, {relay:true}=다른 폰에 그대로 전달, {}=판이 바뀜, null=무시
+export function reduce(G,from,m,{multi=false,host='me'}={}){
+  const me=G.players.find(p=>p.owner===from),cur=G.players[G.turn],myTurn=G.phase==='play'&&cur&&cur.owner===from;
+  const tryStart=()=>{const a=liveOf(G);if(G.phase==='lobby'&&a.length&&a.every(p=>p.ready)&&(!multi||a.length>1))start(G)};
+  if(m.t==='join'){
+    if(me){me.off=false;return{}}
+    if(G.phase!=='lobby'&&G.phase!=='result')return{reply:{t:'no',why:'이미 시작한 방입니다. 이번 판이 끝나면 들어오세요.'}};
+    if(liveOf(G).length>=MAXP)return{reply:{t:'no',why:`한 방에 ${MAXP}명까지 할 수 있습니다.`}};
+    G.phase='lobby';G.players=liveOf(G);addPlayer(G,from,m.name);G.players.forEach((p,i)=>{if(!p.named)p.name=`${i+1}번`});return{}}
+  if(!me)return null;
+  switch(m.t){
+    case'ready':G.players.filter(p=>p.owner===from).forEach(p=>p.ready=!!m.v);if(!m.v&&G.phase==='result')G.phase='lobby';tryStart();return{};
+    case'opt':if(from!==host||G.phase!=='lobby'&&G.phase!=='result')return null;
+      if(m.size==='big'||m.size==='small')G.size=m.size;if(KINDS[m.rule]&&G.phase==='lobby')G.rule=m.rule;if('wind'in m)G.useWind=!!m.wind;if('sets'in m)G.sets=!!m.sets;return{};
+    case'shot':case'aim':return myTurn?{relay:true}:null;
+    case'land':{if(!myTurn||G.rule==='time'&&cur.done)return null;
+      let n=clamp(Math.round(num(m.n)),0,10),p=m.p?{x:num(m.p.x),y:num(m.p.y)}:null,b=null,got=null,hit=false;
+      if(G.rule==='balloon'){const list=balloons(G.seed);b=Number.isInteger(m.b)&&list[m.b]&&!G.popped.includes(m.b)?m.b:null;n=b==null?0:list[b].n;p=null;
+        if(b!=null){G.popped.push(b);if(G.popped.length===list.length)refill(G)}}
+      if(G.rule==='prize'){n=0;p=null;const i=m.b;if(Number.isInteger(i)&&G.hp[i]>0){hit=true;G.hp[i]-=m.f===2?2:1;if(G.hp[i]<=0){got=shelf(G.seed)[i].k;n=PRIZES[got].pts;cur.loot.push(got);if(G.hp.every(h=>h<=0))refill(G)}}}
+      const s={n,x:!!m.x&&n===10,p,d:p?Math.hypot(p.x,p.y):9};G.last={i:G.turn,id:(G.last?.id||0)+1,got,hit,...s};
+      (G.so?cur.so:cur.shots).push(s);advance(G);return{}}
+    case'timeup':if(!myTurn||G.rule!=='time')return null;cur.done=true;advance(G);return{};
+    case'next':if(G.phase!=='break')return null;if(G.pend){G.so={who:G.pend,n:1};G.pend=null}G.note='';refill(G);G.phase='play';G.round++;advance(G);return{};
+    case'again':if(G.phase!=='result')return null;start(G);return{};
+    case'leave':me.off=true;me.ready=false;if(G.phase==='lobby'){G.players=liveOf(G);tryStart()}else if(G.phase==='play')advance(G);
+      else if(G.phase==='break'){if(G.pend)G.pend=G.pend.filter(i=>!G.players[i].off);if(G.setMode||G.pend&&G.pend.length<2)finish(G,G.pend?.length?G.pend:tops(G))}return{};
+  }return null}

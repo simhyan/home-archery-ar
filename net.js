@@ -1,6 +1,6 @@
 // 여러 폰 연결. 방장 폰이 점수와 차례를 관리하고, 다른 폰은 방장 폰에 바로 연결된다.
-const PRE='homearchery-v1-';
-export function createNet({onOpen,onMsg,onLeave,onFail}){
+const PRE='homearchery-v3-';
+export function createNet({onOpen,onMsg,onLeave,onFail,hello=()=>({})}){
   let peer=null,host=false,conns=new Map(),up=null,code='',beat=0,closed=false,seen=0;
   const pid=Math.random().toString(36).slice(2,10);
   const lib=()=>import('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm').then(m=>m.Peer||m.default.Peer||m.default);
@@ -31,7 +31,7 @@ export function createNet({onOpen,onMsg,onLeave,onFail}){
     await new Promise((ok,no)=>{const tm=setTimeout(()=>no({type:'timeout'}),15000);peer=new Peer();
       peer.on('error',e=>{clearTimeout(tm);no(e)});
       peer.on('open',()=>{if(up)return;up=peer.connect(PRE+c,{reliable:true});seen=Date.now();
-        up.on('open',()=>{clearTimeout(tm);onOpen(code);tx(up,{t:'join',pid});ok()});
+        up.on('open',()=>{clearTimeout(tm);onOpen(code);tx(up,{...hello(),t:'join',pid});ok()});
         up.on('data',m=>{seen=Date.now();if(m&&typeof m==='object'&&m.t!=='hi')onMsg('host',m)});
         up.on('close',lost)})});
     start()}
