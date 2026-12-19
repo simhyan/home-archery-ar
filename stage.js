@@ -1,5 +1,6 @@
-// 적 막기의 무대: 손에 든 쇠뇌, 타격 빛과 연기, 둘레에 세우는 등불과 울타리, 떠다니는 불티, 연습용 마을 풍경
+// 수성전의 무대: 손에 든 쇠뇌, 타격 빛과 연기, 둘레에 세우는 등불과 울타리, 떠다니는 불티, 연습용 마을 풍경
 import * as THREE from 'three';
+import {HIGH} from './rampart.js';
 import {art,blobMat,flatGeo,GLOW as ADD} from './foes.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const quad=new THREE.PlaneGeometry(1,1);
@@ -36,11 +37,13 @@ export function makeBow(){
 // ---------- 둘레 ----------
 // 그림 칸, 각도, 거리, 높이(m), 그림 속 위아래, 빛 자리(칸 비율)
 const PROPS=[[0,-.62,7.6,2.5],[0,.98,7.8,2.5],[7,-.25,6.6,1.25],[7,.4,6.8,1.25],[7,-1.35,6.4,1.25],[7,1.42,6.6,1.25],[2,-1.02,7.4,1.6],[2,.66,8.4,1.6],[3,.16,9,2.7],[3,-1.55,8,2.7],[3,1.2,8.6,2.7],[1,-.44,8.2,1.15],[1,.82,8.3,1.15],[1,-1.18,8.3,1.15],[1,1.6,7.6,1.15],[5,-.82,7,.9],[5,1.1,6.8,.8],[5,.02,8.6,.7],[6,-1.48,7,1.1],[6,.56,7.6,1.1],[4,-.14,6.2,.6],[4,.28,6.4,.7],[4,-.72,6.1,.65],[4,.86,6.2,.6],[4,-1.12,6.3,.7],[4,1.3,6.2,.65]];
+// 성벽 맵: 성문 기둥 위 화톳불, 바깥 담의 깃발과 등, 들판의 바위와 풀. 여섯째 값은 바닥에서 높이
+const PROPS2=[[7,-.322,7.6,1.05,2.5],[7,.322,7.6,1.05,2.5],[3,-.74,7.25,2.3,1.3],[3,.74,7.25,2.3,1.3],[0,-1.1,7.1,2,1.3],[0,1.1,7.1,2,1.3],[6,-.62,6.5,1],[6,.66,6.4,1.1],[7,-.95,6,1.1],[7,.95,6,1.1],[5,-.5,12.5,1],[5,.62,14,1.3],[5,-.95,16,1.4],[5,.2,18.5,.9],[1,.42,16,1.2],[1,-.28,17.5,1.2],[1,.9,12,1.2],[1,-.8,11.5,1.2],[4,-.36,11,.7],[4,.3,12,.7],[4,.75,10.5,.7],[4,-.7,14,.8],[4,.05,15.5,.7],[3,-.55,19,2.8],[3,.5,20,2.8],[7,-.16,20.5,1.5],[7,.8,19,1.5]].map(p=>[...p.slice(0,4),(p[4]||0)-HIGH]);
 const BOX=[[29,502],[203,502],[48,502],[13,502],[116,478],[205,478],[167,479],[70,479]],GLOW={0:[.315,.36,'#ff8a3a',1.5],2:[.5,.42,'#ffb14d',1],7:[.5,.2,'#ff7a22',2.1]};
-export function makeStage(){
-  const g=new THREE.Group(),lamps=[],geos={};const mat=new THREE.MeshBasicMaterial({map:art('props'),transparent:true,alphaTest:.06,depthWrite:false});
+export function makeStage(M=0){
+  const g=new THREE.Group(),lamps=[],geos={};const mat=new THREE.MeshBasicMaterial({color:M?'#c6cbe4':'#ffffff',map:art('props'),transparent:true,alphaTest:.06,depthWrite:false});
   const geo=c=>geos[c]??=(()=>{const q=quad.clone(),u=q.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,(u.getX(i)*.985+.0075+c%4)/4,(u.getY(i)*.985+.0075+(c<4?1:0))/2);return q})();
-  PROPS.forEach(([c,a,r,h],i)=>{const[y0,y1]=BOX[c],s=h/(y1-y0),o=new THREE.Group(),m=new THREE.Mesh(geo(c),mat),b=new THREE.Mesh(flatGeo,blobMat),flip=i%2&&c!==0?-1:1;m.scale.set(384*s*flip,512*s,1);if(flip<0)m.scale.x=384*s;m.position.y=(y1-256)*s;b.scale.set(h*(c===1||c===5||c===6?1.5:.7),1,h*.4);b.position.y=.006;b.renderOrder=-4;o.add(m,b);o.position.set(Math.sin(a)*r,0,-Math.cos(a)*r);o.rotation.y=-a;g.add(o);
+  (M?PROPS2:PROPS).forEach(([c,a,r,h,y=0],i)=>{const[y0,y1]=BOX[c],s=h/(y1-y0),o=new THREE.Group(),m=new THREE.Mesh(geo(c),mat),b=new THREE.Mesh(flatGeo,blobMat),flip=i%2&&c!==0?-1:1;m.scale.set(384*s*flip,512*s,1);if(flip<0)m.scale.x=384*s;m.position.y=(y1-256)*s;b.scale.set(h*(c===1||c===5||c===6?1.5:.7),1,h*.4);b.position.y=.006;b.renderOrder=-4;o.add(m,b);o.position.set(Math.sin(a)*r,y,-Math.cos(a)*r);o.rotation.y=-a;g.add(o);
     const L=GLOW[c];if(L){const q=new THREE.Mesh(quad,new THREE.MeshBasicMaterial({map:halo,color:L[2],...ADD})),p=new THREE.Mesh(flatGeo,new THREE.MeshBasicMaterial({map:halo,color:L[2],...ADD}));q.position.set((L[0]*384-192)*s*(c===0?1.2:1),(y1-L[1]*512)*s,.03);p.position.set(q.position.x,.01,.3);p.renderOrder=-4;o.add(q,p);lamps.push({q,p,k:L[3],z:i*1.7,fire:c===7})}});
   // 떠다니는 불티
   const n=90,pos=new Float32Array(n*3),sd=new Float32Array(n);for(let i=0;i<n;i++){const a=(Math.random()-.5)*3.6,r=1.4+Math.random()*7;pos.set([Math.sin(a)*r,Math.random()*3,-Math.cos(a)*r],i*3);sd[i]=Math.random()}
@@ -52,7 +55,7 @@ export function makeStage(){
 export function makePano(){
   const t=new THREE.TextureLoader().load('art/village.webp');t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;
   // 풍경 한 바퀴 224도, 위아래 82.7도. 앞쪽(0)이 마을 한가운데, 담장 밑이 눈높이에서 3도 아래
-  const m=new THREE.Mesh(new THREE.SphereGeometry(120,40,24),new THREE.ShaderMaterial({uniforms:{map:{value:t}},side:THREE.BackSide,depthWrite:false,vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform sampler2D map;varying vec3 vP;void main(){vec3 d=normalize(vP);float az=degrees(atan(d.x,-d.z)),el=degrees(asin(d.y)),v=.497+(el+3.)/82.7,u=.277+az/224.;vec3 c=texture2D(map,vec2(u,clamp(v,.004,.996))).rgb;vec3 sky=vec3(.20,.14,.20),gr=vec3(.10,.058,.038);c=mix(c,sky,smoothstep(.86,1.02,v));c=mix(c,gr,1.-smoothstep(-.02,.14,v));gl_FragColor=vec4(c,1.);
+  const m=new THREE.Mesh(new THREE.SphereGeometry(120,40,24),new THREE.ShaderMaterial({uniforms:{map:{value:t},uN:{value:0}},side:THREE.BackSide,depthWrite:false,vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D map;uniform float uN;varying vec3 vP;void main(){vec3 d=normalize(vP);float az=degrees(atan(d.x,-d.z))*(1.+uN*.7),el=degrees(asin(d.y))*(1.+uN*.55)-uN*1.,v=.497+(el+3.)/82.7,u=.277+az/224.;vec3 c=texture2D(map,vec2(u,clamp(v,.004,.996))).rgb;vec3 sky=mix(vec3(.20,.14,.20),vec3(.42,.36,.50),uN),gr=mix(vec3(.10,.058,.038),vec3(.22,.15,.12),uN);c=mix(c,sky,smoothstep(.86,1.02,v));c=mix(c,gr,1.-smoothstep(-.02,.14,v));if(uN>0.){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.12,.5,c.r-c.b)*smoothstep(.55,.9,c.r)*(1.-smoothstep(.5,.56,v));vec3 n=mix(vec3(l),c,.38)*vec3(.36,.47,.78)*(.75+.9*l);c=mix(n,c*1.05,w);}gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`}));m.renderOrder=-10;m.frustumCulled=false;return m}
