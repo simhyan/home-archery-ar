@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex">
-<title>우리집 양궁</title>
+<title>우리집 게임</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Song+Myung&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><circle cx='5' cy='5' r='5' fill='%2341b7e6'/><circle cx='5' cy='5' r='3.4' fill='%23e8382f'/><circle cx='5' cy='5' r='1.7' fill='%23ffd92e'/></svg>">
 <style>
@@ -25,9 +25,14 @@ button:focus-visible,label:focus-within{outline:3px solid var(--gold);outline-of
 h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacing:-.05em}
 #home .sub{margin-top:14px;font-size:17px;font-weight:600;line-height:1.5}
 #home .acts{margin:auto auto 0;padding-top:20px;width:100%;max-width:420px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-#games{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#games button{box-shadow:inset 0 0 0 2px var(--ink);font-size:18px;padding:0 4px}
-#games button[aria-pressed=true]{background:var(--ink);color:#fff}
+#games{display:grid;gap:12px}
+#games button{display:grid;grid-template-columns:42% 1fr;align-items:stretch;text-align:left;padding:0;min-height:112px;overflow:hidden;background:#24323a;color:#fff;border-radius:8px}
+#games button{position:relative}#games img{position:absolute;left:0;top:0;width:42%;height:100%;object-fit:cover}#games span{grid-column:2}#games span{padding:12px 14px;align-self:center;font-size:15px;font-weight:500;line-height:1.4;color:#d5dfe4}#games b{display:block;font-size:24px;line-height:1.2;margin-bottom:4px;color:#fff;font-weight:900}
+#games button:active{background:#33454f}
+#home.list{background:var(--ink);color:#fff}#home.list::before{display:none}#home.list h1{font-family:inherit;font-weight:900;font-size:40px;color:#fff;letter-spacing:-.05em;text-shadow:none}#home.list{align-items:center}#home.list h1{width:100%;max-width:520px}#home.list .acts{margin:0 auto;padding-top:22px;max-width:520px}#home.list .acts>:not(#games){display:none!important}
+#menu:not([hidden]){position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 14px);z-index:2;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 11px;font-size:16px;box-shadow:inset 0 0 0 2px var(--ink)}#menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#home[data-g=siege]{--cover:url(art/cover.webp)}#home[data-g=omok]{--cover:url(art/menu-omok.webp)}
+#levels{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#levels button{min-height:48px;padding:0;font-size:17px}
 #bagBtn{box-shadow:inset 0 0 0 2px var(--ink)}
 #bag{position:absolute;inset:0;background:var(--blue);display:grid;place-items:center;padding:16px;overflow:auto;touch-action:pan-y}
 #bag>div{background:#fff;border-radius:8px;padding:20px;width:100%;max-width:400px;display:grid;gap:14px}#bag h2{font-size:22px}
@@ -105,17 +110,18 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 #sgPts{position:absolute;left:0;right:0;top:calc(50% - 84px);text-align:center}#sgPts i{display:block;font-style:normal;font-size:26px;font-weight:900;color:var(--gold);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;animation:pt .8s ease-out forwards}@keyframes pt{70%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
 .war #board{display:none}.war #msg{bottom:calc(env(safe-area-inset-bottom) + 170px)}.war .side{margin-left:auto}.war #moveBtn{display:none}.war #pop{top:21%}
 /* 적 막기: 먹빛 바탕에 놋쇠 테두리 */
-.siege{--brass:#c99a52;--paperk:#f6ead6;--inkk:#150e0b}
-.siege #home{background:#0d0908 url(art/cover.webp) center top/auto 72% no-repeat;color:var(--paperk)}
-@media(max-aspect-ratio:2/3){.siege #home{background-size:max(100%,48vh) auto}}
-.siege #home::before{width:auto;aspect-ratio:auto;inset:0;left:0;top:0;transform:none;border-radius:0;background:linear-gradient(#0d090800 30%,#0d0908c0 52%,#0d0908 70%)}
-.siege h1{font-family:"Song Myung",serif;font-weight:400;letter-spacing:-.02em;text-shadow:0 2px 18px #000,0 0 3px #000;color:#ffe9c4}
-.siege #home button,.siege #home .card,.siege #home label{border-radius:3px}
-.siege #home button{background:#1d1411e6;color:var(--paperk);box-shadow:inset 0 0 0 1px #c99a5280}
-.siege #games button[aria-pressed=true],.siege #kinds button[aria-pressed=true]{background:linear-gradient(#8e241b,#5f130e);color:#fff3dc;box-shadow:inset 0 0 0 2px var(--brass)}
-.siege #home button.main{background:linear-gradient(#a82c1f,#6d1610);color:#fff3dc;box-shadow:inset 0 0 0 2px var(--brass),0 6px 20px #0009;font-size:20px;min-height:60px}
-.siege #home button:disabled{background:#2a211d;color:#b5a590;box-shadow:inset 0 0 0 1px #c99a5240}
-.siege #home .card{background:#1d1411e6;color:#e9dcc6;box-shadow:inset 0 0 0 1px #c99a5240}.siege #names input,.siege .join input{background:#fbf3e4}
+.dark{--brass:#c99a52;--paperk:#f6ead6;--inkk:#150e0b}
+.dark #home{background:#0d0908 var(--cover,none) center top/auto 72% no-repeat;color:var(--paperk)}
+@media(max-aspect-ratio:2/3){.dark #home{background-size:max(100%,48vh) auto}}
+.dark #home::before{width:auto;aspect-ratio:auto;inset:0;left:0;top:0;transform:none;border-radius:0;background:linear-gradient(#0d090800 30%,#0d0908c0 52%,#0d0908 70%)}
+.dark #home[data-g=omok]{background-position:60% 0;background-size:auto 42vh}.dark #home[data-g=omok]::before{background:linear-gradient(#0d090866,#0d090826 18%,#0d0908 41%)}
+.dark h1{font-family:"Song Myung",serif;font-weight:400;letter-spacing:-.02em;text-shadow:0 2px 18px #000,0 0 3px #000;color:#ffe9c4}
+.dark #home button,.dark #home .card,.dark #home label{border-radius:3px}
+.dark #home button{background:#1d1411e6;color:var(--paperk);box-shadow:inset 0 0 0 1px #c99a5280}
+.dark #levels button[aria-pressed=true],.dark #kinds button[aria-pressed=true]{background:linear-gradient(#8e241b,#5f130e);color:#fff3dc;box-shadow:inset 0 0 0 2px var(--brass)}
+.dark #home button.main{background:linear-gradient(#a82c1f,#6d1610);color:#fff3dc;box-shadow:inset 0 0 0 2px var(--brass),0 6px 20px #0009;font-size:20px;min-height:60px}
+.dark #home button:disabled{background:#2a211d;color:#b5a590;box-shadow:inset 0 0 0 1px #c99a5240}
+.dark #home .card{background:#1d1411e6;color:#e9dcc6;box-shadow:inset 0 0 0 1px #c99a5240}.dark #names input,.dark .join input{background:#fbf3e4}
 #load{position:relative;height:40px;border-radius:3px;background:#1d1411;overflow:hidden;color:#f6ead6;font-weight:700;font-size:15px}#load i{position:absolute;inset:0;background:#8e241b;transform-origin:left;transform:scaleX(var(--p,0));transition:transform .2s}#load span{position:absolute;inset:0;display:grid;place-items:center}
 .war::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 75% at 50% 45%,#0000 55%,#0a050399 100%)}
 .war .side button{background:#150e0bd0;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a52a0;border-radius:3px}
@@ -135,6 +141,12 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 #down{position:absolute;inset:0;z-index:3;display:grid;justify-items:center;align-content:center;gap:14px;text-align:center;background:#0a0503c4;color:#f6ead6;pointer-events:auto}#down[hidden]{display:none}#down h2{font-family:"Song Myung",serif;font-weight:400;font-size:44px;color:#ffcf6b}#down p{font-size:17px}#downN{font-family:"Song Myung",serif;font-size:56px;line-height:1}
 #coin{width:148px;height:148px;min-height:0;padding:0;border-radius:50%;font-size:34px;color:#4a2c08;background:radial-gradient(circle at 36% 30%,#fff0b0,#f0bd45 42%,#b97a1c 78%,#7d4c0e);box-shadow:inset 0 0 0 7px #ffdf86,inset 0 0 0 11px #a66a17,0 10px 34px #000;animation:cn 1s ease-in-out infinite alternate}#coin b{font-family:"Song Myung",serif;font-weight:400}@keyframes cn{to{transform:scale(1.07)}}
 #giveUp{background:#2a1e18;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a5280;border-radius:3px}
+/* 오목 */
+.om::before{display:none}.war.om #moveBtn:not([hidden]){display:block}.om #result{align-items:end;background:none;padding-bottom:calc(env(safe-area-inset-bottom) + 18px)}.om #result>div{padding:18px 20px}.om #rt{font-size:42px}
+#omTop{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 12px);display:grid;gap:6px;width:176px}#omTop>div{display:flex;align-items:center;gap:9px;height:44px;padding:0 12px;background:#150e0bd0;color:#f6ead6;border-radius:3px;box-shadow:inset 0 0 0 1px #c99a5270}#omTop>div.on{background:#8e241b;box-shadow:inset 0 0 0 2px #ffcf6b}
+#omTop i{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#8b9099,#1b1c20 45%,#050506);box-shadow:0 1px 4px #000}#omTop .wh i{background:radial-gradient(circle at 35% 28%,#fff,#eceae2 55%,#a9a59a)}#omTop b{font-size:17px;white-space:nowrap}
+#omBar{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;gap:8px;justify-content:center}#omBar button{border-radius:3px;min-height:60px;background:#2a1e18;color:#f6ead6;box-shadow:inset 0 0 0 1px #c99a5280}#omBar .main{flex:1;max-width:300px;font-size:20px;background:linear-gradient(#a82c1f,#6d1610);box-shadow:inset 0 0 0 2px #c99a52}#omBar button:disabled{background:#2a211d;color:#c9b9a2;box-shadow:inset 0 0 0 1px #c99a5240}
+#omMsg{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 34px);width:max-content;background:#150e0bd8;color:#f6ead6;border-radius:3px;padding:11px 18px;font-size:17px;font-weight:700}
 .shake{animation:sk .32s}@keyframes sk{20%{transform:translate(-9px,5px)}45%{transform:translate(8px,-5px)}70%{transform:translate(-4px,3px)}}
 @media(prefers-reduced-motion:reduce){.shake,#coin{animation:none}}
 </style>
@@ -143,10 +155,10 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 <video id="cam" playsinline muted hidden></video>
 <div id="ui">
   <section id="home">
-    <h1 id="title">우리집 양궁</h1>
+    <button id="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>목록</button><h1 id="title">우리집 게임</h1>
     <div class="acts">
-      <div id="games" role="group" aria-label="게임 고르기"><button data-g="arch">양궁</button><button data-g="prize">인형 사격</button><button data-g="siege">적 막기</button></div>
-      <div id="kinds" role="group" aria-label="하는 방법"><button data-k="solo">혼자</button><button data-k="pass" id="kPass">폰 하나로<br>둘이</button><button data-k="net" id="kNet">각자 폰으로 같이</button></div>
+      <div id="games" role="group" aria-label="게임 고르기"></div>
+      <div id="kinds" role="group" aria-label="하는 방법"><button data-k="solo" id="kSolo">혼자</button><button data-k="pass" id="kPass">폰 하나로<br>둘이</button><button data-k="net" id="kNet">각자 폰으로 같이</button></div>
       <div id="names"><input id="n1" maxlength="6" placeholder="이름" aria-label="이름"><input id="n2" maxlength="6" placeholder="둘째 이름" aria-label="둘째 이름"></div>
       <div class="card" id="room" hidden>
         <div id="roomNew"><button class="main" id="mk">방 만들기</button><div class="join"><input id="code" inputmode="numeric" maxlength="5" placeholder="방 번호" aria-label="방 번호 5자리"><button id="jn">들어가기</button></div></div>
@@ -154,6 +166,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
         <p id="roomMsg" role="status"></p>
       </div>
       <div id="rules" role="group" aria-label="과녁 종류"><button data-r="classic">기본</button><button data-r="move">움직임</button><button data-r="balloon">풍선</button><button data-r="time">30초</button></div>
+      <div id="levels" role="group" aria-label="컴퓨터 실력" hidden><button data-l="0">쉬움</button><button data-l="1">보통</button><button data-l="2">어려움</button></div>
       <p class="card" id="ruleMsg"></p>
       <button id="bagBtn" hidden>내가 받은 상품 보기</button>
       <div id="opts"><label><input type="checkbox" id="wind"> 바람</label><label id="setRow"><input type="checkbox" id="sets" checked> 세트제</label></div>
@@ -167,7 +180,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
   <div id="hud" hidden>
     <div class="top">
       <div id="board"><div><div id="rows"></div><div id="info"></div></div><canvas id="mini" width="276" height="276" aria-label="이번 회전에 맞은 자리"></canvas></div>
-      <div class="side"><button id="quit">그만</button><button id="mus" hidden>음악 끄기</button><button id="moveBtn">옮기기</button></div>
+      <div class="side"><button id="quit">그만</button><button id="mus" hidden>음악 끄기</button><button id="moveBtn">옮기기</button><button id="omSize" hidden>판 크기</button></div>
     </div>
     <div id="sg" hidden>
       <div id="hurt"></div>
@@ -178,6 +191,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
       <button id="ammo" aria-label="장전"></button>
       <div id="down" hidden><h2>쓰러졌습니다</h2><button id="coin"><b>코인</b></button><p>코인을 누르면 이어서 합니다</p><div id="downN"></div><button id="giveUp">여기서 끝내기</button></div>
     </div>
+    <div id="om" hidden><div id="omTop"><div id="omP0"><i></i><b></b></div><div id="omP1"><i></i><b></b></div></div><div id="omMsg" role="status"></div><div id="omBar"><button id="omUndo">무르기</button><button class="main" id="omPut"></button></div></div>
     <div id="clock" hidden></div>
     <div id="pop"></div>
     <div id="pow"><i></i></div>
@@ -190,10 +204,10 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
     <div id="result"><div><h2 id="rh"></h2><div id="rt"></div><div id="rends"></div><div id="loot" class="pics" hidden></div><div class="g"><button class="main" id="again">한 번 더</button><button id="move">다시 걸기</button></div></div></div>
   </div>
 </div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./net.js":"./net.js?v=10","./models.js":"./models.js?v=10","./scope.js":"./scope.js?v=10","./fx.js":"./fx.js?v=10","./booth.js":"./booth.js?v=10","./dolls.js":"./dolls.js?v=10","./siege.js":"./siege.js?v=10","./foes.js":"./foes.js?v=10","./stage.js":"./stage.js?v=10","./sound.js":"./sound.js?v=10","./rules.js":"./rules.js?v=10","./omok.js":"./omok.js?v=10","./omok-rules.js":"./omok-rules.js?v=10"}}</script>
 <script>
 setTimeout(()=>{if(!window.game)document.getElementById('note').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'},12000);
 </script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

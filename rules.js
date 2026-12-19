@@ -1,11 +1,12 @@
+import {CELLS,boardOf,banned,lineAt} from './omok-rules.js';
 // 점수와 차례 규칙. 방장 폰(또는 혼자 하는 폰)에서만 돌린다. 화면과는 무관하다.
 export const SHOTS=3, ENDS=3, SET_ENDS=5, SET_WIN=6, TIME=30, MAXP=4;
 // 시간으로 하는 방식과 그 길이(초)
 export const timed=G=>G.rule==='time'||G.rule==='prize', cleared=G=>G.rule==='prize'&&G.hp.length>0&&G.hp.every(h=>h<=0);
-export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'인형 사격',siege:'적 막기'};
+export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'인형 사격',siege:'적 막기',omok:'오목'};
 // 상품: 점수, 버티는 힘, 크기(m)
 export const PRIZES=[{name:'음료수',pts:1,hp:1,w:.13,h:.27},{name:'선물 상자',pts:2,hp:1,w:.2,h:.24},{name:'오리',pts:3,hp:1,w:.19,h:.28},{name:'로봇',pts:4,hp:2,w:.23,h:.37},{name:'토끼 인형',pts:5,hp:2,w:.2,h:.42},{name:'펭귄 인형',pts:5,hp:2,w:.26,h:.36},{name:'고양이 인형',pts:6,hp:2,w:.24,h:.37},{name:'왕곰 인형',pts:10,hp:3,w:.32,h:.5}];
-const KINDS={classic:1,move:1,balloon:1,time:1,prize:1,siege:1};
+const KINDS={classic:1,move:1,balloon:1,time:1,prize:1,siege:1,omok:1};
 const num=v=>Number.isFinite(v)?v:0, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export const sum=a=>a.reduce((t,s)=>t+s.n,0);
 export const liveOf=G=>G.players.filter(p=>!p.off);
@@ -31,14 +32,17 @@ function finish(G,win){G.phase='result';G.win=win;G.so=null;G.pend=null}
 function refill(G){G.seed=1+Math.floor(Math.random()*1e6);G.popped=[];stock(G)}
 const stock=G=>{G.hp=G.rule==='prize'?shelf(G.seed).map(p=>PRIZES[p.k].hp):[]};
 function start(G){G.players=liveOf(G);G.players.forEach(p=>Object.assign(p,{shots:[],so:[],loot:[],bonus:0,sp:0,done:false}));
-  G.setMode=!!G.sets&&G.players.length===2&&!timed(G);G.ends=0;G.so=G.pend=G.last=null;G.win=[];G.note='';refill(G);G.phase='play';G.round++;G.turn=0;G.sg=null;advance(G)}
+  G.setMode=!!G.sets&&G.players.length===2&&!timed(G);G.ends=0;G.so=G.pend=G.last=null;G.win=[];G.note='';refill(G);G.phase='play';G.round++;G.turn=0;G.sg=null;
+  G.om=G.rule==='omok'?{m:[],line:null,first:(G.round+1)%2}:null;if(G.om)return omTurn(G);advance(G)}
+// 오목: 앞의 두 사람이 두고 나머지는 구경한다. 판마다 먼저 두는 사람이 바뀐다
+const omTurn=G=>{G.turn=(G.om.first+G.om.m.length)%2;G.wind=0};
 function endOf(G){G.ends++;G.phase='break';G.note='';const a=liveOf(G);
   if(G.setMode){const s=a.map(p=>sum(p.shots.slice(-SHOTS)));
     if(s[0]===s[1]){a.forEach(p=>p.sp++);G.note=`${G.ends}세트는 비겼습니다.`}else{const w=a[s[0]>s[1]?0:1];w.sp+=2;G.note=`${G.ends}세트는 ${w.name} 승.`}
     const w=a.find(p=>p.sp>=SET_WIN);if(w)return finish(G,[idx(G,w)]);
     if(G.ends>=SET_ENDS){G.pend=a.map(p=>idx(G,p));G.note='동점입니다. 한 발로 승부합니다.'}return}
   if(G.ends>=ENDS){const t=tops(G);if(t.length>1){G.pend=t;G.note='동점입니다. 한 발로 승부합니다.'}else finish(G,t)}}
-function advance(G){if(G.rule==='siege')return;const a=liveOf(G),P=G.players;if(!a.length)return;
+function advance(G){if(G.rule==='siege')return;if(G.rule==='omok'){const p=G.players;if(p.length<2||p[0].off||p[1].off)finish(G,p[0]&&!p[0].off?[0]:p[1]&&!p[1].off?[1]:[]);return}const a=liveOf(G),P=G.players;if(!a.length)return;
   if(G.setMode&&a.length<2)return finish(G,[idx(G,a[0])]);
   if(timed(G)){const c=P[G.turn];if(c&&!c.off&&!c.done)return setTurn(G,G.turn);const n=a.find(p=>!p.done);if(!n)return finish(G,tops(G));stock(G);return setTurn(G,idx(G,n))} // 다음 사람도 똑같은 선반에서 시작한다
   if(G.so){const w=G.so.who.filter(i=>!P[i].off);if(w.length<2)return finish(G,w.length?w:tops(G));
@@ -53,7 +57,7 @@ function advance(G){if(G.rule==='siege')return;const a=liveOf(G),P=G.players;if(
 // 돌려주는 값: {reply}=그 사람에게만 답, {relay:true}=다른 폰에 그대로 전달, {}=판이 바뀜, null=무시
 export function reduce(G,from,m,{multi=false,host='me'}={}){
   const me=G.players.find(p=>p.owner===from),cur=G.players[G.turn],myTurn=G.phase==='play'&&cur&&cur.owner===from;
-  const tryStart=()=>{const a=liveOf(G);if(G.phase==='lobby'&&a.length&&a.every(p=>p.ready)&&(!multi||a.length>1))start(G)};
+  const tryStart=()=>{const a=liveOf(G);if(G.phase==='lobby'&&a.length&&a.every(p=>p.ready)&&(!multi&&G.rule!=='omok'||a.length>1))start(G)};
   if(m.t==='join'){
     if(me){me.off=false;return{}}
     if(G.phase!=='lobby'&&G.phase!=='result')return{reply:{t:'no',why:'이미 시작한 방입니다. 이번 판이 끝나면 들어오세요.'}};
@@ -64,6 +68,9 @@ export function reduce(G,from,m,{multi=false,host='me'}={}){
     case'ready':G.players.filter(p=>p.owner===from).forEach(p=>p.ready=!!m.v);if(!m.v&&G.phase==='result')G.phase='lobby';tryStart();return{};
     case'opt':if(from!==host||G.phase!=='lobby'&&G.phase!=='result')return null;
       if(m.size==='big'||m.size==='small')G.size=m.size;if(KINDS[m.rule]&&G.phase==='lobby')G.rule=m.rule;if('wind'in m)G.useWind=!!m.wind;if('sets'in m)G.sets=!!m.sets;return{};
+    case'put':{if(!myTurn||G.rule!=='omok'||!Number.isInteger(m.i)||m.i<0||m.i>=CELLS)return null;const o=G.om,b=boardOf(o.m),c=o.m.length%2+1;if(b[m.i]||banned(b,m.i,c))return null;
+      o.m.push(m.i);b[m.i]=c;o.line=lineAt(b,m.i);if(o.line)finish(G,[G.turn]);else if(o.m.length>=CELLS)finish(G,[]);else omTurn(G);return{}}
+    case'undo':{if(multi||G.rule!=='omok'||G.phase!=='play')return null;const n=G.players.some(p=>p.owner==='cpu')?2:1;if(!myTurn||G.om.m.length<n)return null;G.om.m.splice(-n);omTurn(G);return{}}
     case'shot':case'aim':return myTurn?{relay:true}:null;
     case'land':{if(!myTurn||timed(G)&&cur.done||cleared(G))return null;
       let n=clamp(Math.round(num(m.n)),0,10),p=m.p?{x:num(m.p.x),y:num(m.p.y)}:null,b=null,got=null,hit=false;
