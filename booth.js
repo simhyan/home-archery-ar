@@ -25,7 +25,7 @@ export function makeBooth(onFall){
   const at=(i,t)=>V(list[i].x+shift(list[i].row,t),ROW_Y[list[i].row],ITEM_Z);
   return{group,get list(){return list},
     top:i=>items[i]?.o.getWorldPosition(V()),
-    sync(s,hp){if(s!==seed){items.forEach(it=>group.remove(it.o,it.tag));seed=s;list=shelf(s);items=list.map((p,i)=>{const o=makePrize(p.k);const tag=new THREE.Mesh(tagGeo,tagMat(PRIZES[p.k].pts));group.add(o,tag);return{o,tag,hp:hp[i]??1,fall:0,tilt:0,v:V(),spin:V()}});items.forEach(it=>{if(it.hp<=0)it.fall=9});return}
+    sync(s,hp){if(s!==seed||items.some((it,i)=>hp[i]>it.hp)){items.forEach(it=>group.remove(it.o,it.tag));seed=s;list=shelf(s);items=list.map((p,i)=>{const o=makePrize(p.k);const tag=new THREE.Mesh(tagGeo,tagMat(PRIZES[p.k].pts));group.add(o,tag);return{o,tag,hp:hp[i]??1,fall:0,tilt:0,v:V(),spin:V()}});items.forEach(it=>{if(it.hp<=0)it.fall=9});return}
       items.forEach((it,i)=>{if(hp[i]<it.hp){it.hp=hp[i];it.tilt=.42;if(it.hp<=0&&!it.fall){it.fall=.001;it.v.set((Math.random()-.5)*.7,1.5,.9);it.spin.set(5,Math.random()*3,Math.random()*4-2);onFall(it.o,list[i].k)}}})},
     update(dt,t,k){if(!group.visible)return;items.forEach((it,i)=>{const o=it.o;it.tag.visible=!it.fall;if(it.fall){it.fall+=dt;o.visible=it.fall<1.3;if(it.fall>1.3)return;it.v.y-=5.5*dt;o.position.addScaledVector(it.v,dt);o.rotation.x+=it.spin.x*dt;o.rotation.y+=it.spin.y*dt;o.rotation.z+=it.spin.z*dt;return}
       it.tilt*=Math.exp(-3.2*dt);o.position.copy(at(i,t));it.tag.position.set(o.position.x,o.position.y-.075,.336);it.tag.rotation.z=it.tilt*.5*Math.cos(it.tilt*38);o.rotation.set(-it.tilt*Math.cos(it.tilt*38),0,0)})},

@@ -4,7 +4,7 @@ import {V,FACE_R,BUTT_R,FACE_Z,COLORS,RING,drawFace,makeTarget,makeArrow,makeBow
 import {makeScope} from './scope.js';
 import {makeBalloons,makeConfetti} from './fx.js';
 import {makeBooth,makeGun,makeCork,prizePics} from './booth.js';
-import {SHOTS,ENDS,TIME,PRIZES,timed,limitOf,RULE_NAMES,sum,liveOf,newGame,addPlayer,reduce} from './rules.js';
+import {SHOTS,ENDS,TIME,PRIZES,timed,cleared,RULE_NAMES,sum,liveOf,newGame,addPlayer,reduce} from './rules.js';
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), num=v=>Number.isFinite(v)?v:0;
 
@@ -76,7 +76,7 @@ const net=createNet({
 function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};clearArrows();if(S.mode)quit();lobby();$('roomMsg').textContent=why}
 
 // ---------- 첫 화면 ----------
-const RULE_MSG={classic:'3발씩 3회전. 가운데가 10점입니다.',move:'과녁이 좌우로 움직입니다. 조금 앞을 겨누세요.',balloon:'작은 풍선일수록 점수가 높습니다.',time:'30초 동안 마음껏 쏩니다. 처음 당길 때 시간이 갑니다.',prize:'선반의 상품을 떨어뜨리면 가집니다. 1분 동안 마음껏 쏘고, 머리를 맞히면 잘 넘어갑니다.'};
+const RULE_MSG={classic:'3발씩 3회전. 가운데가 10점입니다.',move:'과녁이 좌우로 움직입니다. 조금 앞을 겨누세요.',balloon:'작은 풍선일수록 점수가 높습니다.',time:'30초 동안 마음껏 쏩니다. 처음 당길 때 시간이 갑니다.',prize:'선반의 상품을 떨어뜨리면 가집니다. 30초 안에 다 떨어뜨리면 남은 1초마다 1점을 더 받습니다.'};
 // 받은 상품은 이 폰에 모아 둔다
 const bag=()=>{try{const a=JSON.parse(localStorage.getItem('archery-prizes')||'[]');return PRIZES.map((_,i)=>Math.max(0,+a[i]||0))}catch{return PRIZES.map(()=>0)}};
 function keep(k){const a=bag();a[k]++;try{localStorage.setItem('archery-prizes',JSON.stringify(a))}catch{}}
@@ -131,18 +131,18 @@ function board(){const rows=$('rows');rows.textContent='';const many=G.players.l
     else if(so)r.append(chip(p.so[so.n-1]));
     else for(let k=0;k<SHOTS;k++)r.append(chip(p.shots[e*SHOTS+k]));
     const t=document.createElement('span');t.className='tot';t.textContent=G.setMode?p.sp:sum(p.shots);r.append(t);rows.append(r)});
-  const where=G.so?'한 발 승부':prize()?'인형 사격 1분':time?'30초':G.setMode?`${e+1}세트, 먼저 6점`:`${e+1}/${ENDS}회전`;
+  const where=G.so?'한 발 승부':prize()?'인형 사격 30초':time?'30초':G.setMode?`${e+1}세트, 먼저 6점`:`${e+1}/${ENDS}회전`;
   $('info').textContent=`${where}, ${S.dist.toFixed(1)}m`+(G.useWind?`, 바람 ${G.wind<0?'←':'→'} ${Math.abs(G.wind).toFixed(1)}`:'');
   const g=$('mini').getContext('2d');g.clearRect(0,0,276,276);$('mini').hidden=G.rule==='balloon'||prize();drawFace(g,138,118);
   G.players.forEach((p,i)=>now(p).forEach(s=>{if(!s?.p)return;g.beginPath();g.arc(138+s.p.x/FACE_R*118,138-s.p.y/FACE_R*118,10,0,7);g.fillStyle=COLORS[i%4];g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke()}))}
 function finish(){sound('win');const ps=live();$('loot').hidden=!prize();if(prize()){const w=S.kind==='net'?ps.filter(mine):G.win.length===1?[G.players[G.win[0]]]:ps,c=PRIZES.map(()=>0);w.forEach(p=>p.loot.forEach(k=>c[k]++));pics($('loot'),c,false)}
-  if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best4-${G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
+  if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best5-${G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
     try{best=+localStorage.getItem(key)||0;if(top>best)localStorage.setItem(key,top)}catch{}
     $('rh').textContent=`${RULE_NAMES[G.rule]} ${S.dist.toFixed(1)}m 기록`;$('rt').textContent=`${top}점`;
-    $('rends').textContent=(prize()?`상품 ${ps[0].loot.length}개를 받았습니다. `:G.rule==='time'?`${ps[0].shots.length}발 쐈습니다. `:'90점 만점. ')+(top>best&&best?`최고 기록을 ${top-best}점 넘었습니다.`:top>best?'이 거리 첫 기록입니다.':`이 거리 최고 기록은 ${best}점입니다.`);return}
+    $('rends').textContent=(prize()?`상품 ${ps[0].loot.length}개를 받았습니다. `+(ps[0].bonus?`남은 시간 ${ps[0].bonus}점이 들어 있습니다. `:''):G.rule==='time'?`${ps[0].shots.length}발 쐈습니다. `:'90점 만점. ')+(top>best&&best?`최고 기록을 ${top-best}점 넘었습니다.`:top>best?'이 거리 첫 기록입니다.':`이 거리 최고 기록은 ${best}점입니다.`);return}
   const w=G.win.map(i=>G.players[i]).filter(Boolean),iWin=S.kind==='net'&&w.length===1&&mine(w[0]);
   $('rh').textContent=G.setMode?'세트 점수':'결과';$('rt').textContent=w.length!==1?'비겼습니다':iWin?'이겼습니다':`${nm(w[0])} 승리`;
-  $('rends').textContent=[...ps].sort((a,b)=>(G.setMode?b.sp-a.sp:sum(b.shots)-sum(a.shots))).map(p=>`${nm(p)} ${G.setMode?p.sp:sum(p.shots)}점`).join(', ')+(ps.some(p=>p.so.length)?'. 한 발 승부로 갈렸습니다.':'');
+  $('rends').textContent=[...ps].sort((a,b)=>(G.setMode?b.sp-a.sp:sum(b.shots)-sum(a.shots))).map(p=>`${nm(p)} ${G.setMode?p.sp:sum(p.shots)}점`+(p.bonus?`(남은 시간 ${p.bonus}점)`:'')).join(', ')+(ps.some(p=>p.so.length)?'. 한 발 승부로 갈렸습니다.':'');
   if(iWin||S.kind==='pass'&&w.length===1)confetti.burst(faceCenter(),COLORS.concat('#ffd92e'),90,Math.max(1,S.dist*.12)*S.k)}
 
 // ---------- 화살 ----------
@@ -163,7 +163,7 @@ function remoteShot(m){const a=vec(m.a,90),v=vec(m.v,70);S.spy=null;if(!a||!v||!
 // 상대가 겨누는 모습을 조준경으로 같이 본다
 function remoteAim(m){const a=vec(m.a,90);if(!a||!S.placed||!Array.isArray(m.q)||m.q.length<4)return;const q=new THREE.Quaternion(...m.q.slice(0,4).map(num));if(q.length()<.5)return;
   a.multiplyScalar(S.k).applyQuaternion(target.quaternion).add(target.position);q.normalize().premultiply(target.quaternion);const d=clamp(num(m.d),0,1);
-  S.spy=S.spy||{p:a.clone(),q:q.clone()};Object.assign(S.spy,{tp:a,tq:q,d,t:clock});S.m=num(m.m);if(Number.isFinite(m.tl))S.tl=clamp(m.tl,0,limitOf(G))}
+  S.spy=S.spy||{p:a.clone(),q:q.clone()};Object.assign(S.spy,{tp:a,tq:q,d,t:clock});S.m=num(m.m);if(Number.isFinite(m.tl))S.tl=clamp(m.tl,0,TIME)}
 function streamAim(dt){if(S.kind!=='net'||S.screen!=='aim')return;S.spyT-=dt;const on=S.draw>.02;if(S.spyT>0||!on&&!S.spyOn)return;S.spyT=.08;S.spyOn=on;
   const iq=rel(),r3=v=>+v.toFixed(4);send({t:'aim',a:S.head.clone().sub(target.position).applyQuaternion(iq).divideScalar(S.k).toArray().map(r3),q:iq.multiply(S.quat).toArray().map(v=>+v.toFixed(5)),d:r3(S.draw),m:r3(S.m),tl:r3(S.tl)})}
 function lookQuat(from,to){return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(from,to,V(0,1,0)))}
@@ -194,7 +194,7 @@ function popText(n,x,again=true){const e=$('pop'),t=n?(x?'X':String(n)):'빗나�
 function land(a,n,p,x,b,f2){flights=flights.filter(f=>f!==a);const hit=p||b!=null;sound(hit?(prize()?'tok':'hit'):'miss');S.hold=holdTime();
   if(n>=9)sound('gold');if(n===10){sound('cheer');const c=p?mover.localToWorld(V(p.x,p.y,FACE_Z)):faceCenter();if(p)confetti.burst(c,['#ffd92e','#e8382f','#ffffff'],x?70:40,target.scale.x)}
   if(a.own)buzz(n===10?[60,50,60,50,120]:hit?70:15);popText(prize()&&hit?'흔들!':n,x);
-  if(a.own)send({t:'land',n,p:p||null,x:!!x,b:b??null,f:f2||1});else applyFix()}
+  if(a.own)send({t:'land',n,p:p||null,x:!!x,b:b??null,f:f2||1,tl:S.tl});else applyFix()}
 function clearArrows(){stuck.forEach(m=>m.parent?.remove(m));flights.forEach(f=>scene.remove(f.mesh));stuck=[];flights=[];wobble=null;S.spy=S.fol=S.fix=S.remoteStick=null}
 
 // ---------- 소리·진동 ----------
@@ -220,7 +220,7 @@ function sound(k,v=0){if(!ac)return;const t=ac.currentTime;
 // ---------- 손가락 ----------
 const ui=$('ui');
 ui.addEventListener('pointerdown',e=>{if(e.target.closest('button,label,input,#home,#result')||press)return;
-  if(S.screen!=='aim'||S.blocked||timed(G)&&S.tl<=0)return;press={id:e.pointerId,y:e.clientY,x:e.clientX,py:e.clientY,full:false,step:0};if(prize())S.draw=1;try{ui.setPointerCapture(e.pointerId)}catch{}});
+  if(S.screen!=='aim'||S.blocked||timed(G)&&S.tl<=0||cleared(G))return;press={id:e.pointerId,y:e.clientY,x:e.clientX,py:e.clientY,full:false,step:0};if(prize())S.draw=1;try{ui.setPointerCapture(e.pointerId)}catch{}});
 ui.addEventListener('pointermove',e=>{
   if(S.mode==='practice'){
     if(e.pointerType==='mouse'){S.yaw=-(e.clientX/innerWidth-.5)*.5;S.pitch=-(e.clientY/innerHeight-.5)*.4}
@@ -367,17 +367,20 @@ function update(dt){
   S.blocked=false;
   if(s==='aim'){const back=S.mode==='ar'?(S.dist*.75-vd())*S.k:0;S.blocked=back>0||!S.tracked;if(S.blocked){press=null;S.draw=0}
     const who=S.kind==='pass'?`${c.name} 차례. `:S.kind==='net'?'내 차례입니다. ':G.so?'':'';
-    say(!S.tracked?'위치를 놓쳤습니다. 폰을 천천히 움직여 주세요':back>0?`쏘던 자리로 ${(back+S.dist*.2*S.k).toFixed(1)}m 물러나 주세요`:S.draw>=1?(prize()?'손을 떼면 나갑니다':'조준점을 맞추고 손을 떼세요'):S.draw>0?'덜 당기면 화살이 아래로 떨어집니다':who||!c.shots.length?who+(prize()?'누르고 겨누다가 떼면 나갑니다':S.mode==='practice'?'누르고 있으면 활이 당겨집니다':'화면을 누른 채 아래로 당기세요'):'')}
+    say(cleared(G)?'다 떨어뜨렸습니다!':!S.tracked?'위치를 놓쳤습니다. 폰을 천천히 움직여 주세요':back>0?`쏘던 자리로 ${(back+S.dist*.2*S.k).toFixed(1)}m 물러나 주세요`:S.draw>=1?(prize()?'손을 떼면 나갑니다':'조준점을 맞추고 손을 떼세요'):S.draw>0?'덜 당기면 화살이 아래로 떨어집니다':who||!c.shots.length?who+(prize()?'누르고 겨누다가 떼면 나갑니다':S.mode==='practice'?'누르고 있으면 활이 당겨집니다':'화면을 누른 채 아래로 당기세요'):'')}
   if(wobble){wobble.t+=dt;wobble.m.quaternion.copy(wobble.q).multiply(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),.05*Math.exp(-7*wobble.t)*Math.sin(70*wobble.t)));if(wobble.t>1)wobble=null}
   bow.visible=S.tracked&&(s==='aim'||s==='watch');bow.position.copy(S.head);bow.quaternion.copy(S.quat);
   S.kick*=Math.exp(-9*dt);poseGun(S.kick,s==='aim');poseBow(S.draw,(mine(c)?G.turn:Math.max(0,G.players.findIndex(mine)))%4,s==='aim');
   $('pow').firstElementChild.style.transform=`scaleY(${S.draw})`;$('pow').classList.toggle('full',S.draw>=1)}
 
 // 30초 방식: 쏘는 폰이 시간을 잰다
-function timer(dt,s){if(!timed(G)||G.phase!=='play')return;const k=`${G.round}:${G.turn}`;if(S.tKey!==k){S.tKey=k;S.tl=limitOf(G);S.tOn=S.up=false}
-  if(mine(cur())){if(press&&s==='aim')S.tOn=true;if(S.tOn&&S.confirmed){const b=Math.ceil(S.tl);S.tl=Math.max(0,S.tl-dt);const n=Math.ceil(S.tl);if(n<b&&n<=5&&n>0)sound('beep')}
+function timer(dt,s){if(!timed(G)||G.phase!=='play')return;const k=`${G.round}:${G.turn}`;if(S.tKey!==k){S.tKey=k;S.tl=TIME;S.tOn=S.up=false;S.clr=0}
+  if(cleared(G)){const c=cur(),o=S.clr;S.clr+=dt;S.tl=c.bonus; // 다 떨어뜨림: 잠깐 축하하고 차례를 넘긴다
+    if(o<.9&&S.clr>=.9){popText(`남은 시간 +${c.bonus}`);sound('win');confetti.burst(faceCenter(),['#ffd92e','#e8382f','#41b7e6','#ffffff'],90,target.scale.x)}
+    if(S.clr>2.3&&mine(c)&&!S.up){S.up=true;press=null;S.draw=0;send({t:'timeup'})}}
+  else if(mine(cur())){if(press&&s==='aim')S.tOn=true;if(S.tOn&&S.confirmed){const b=Math.ceil(S.tl);S.tl=Math.max(0,S.tl-dt);const n=Math.ceil(S.tl);if(n<b&&n<=5&&n>0)sound('beep')}
     if(S.tl<=0&&!flights.length&&!S.up){S.up=true;press=null;S.draw=0;sound('win');send({t:'timeup'})}}
-  const t=String(Math.ceil(S.tl)),e=$('clock');if(e.textContent!==t)e.textContent=t;e.classList.toggle('low',S.tl<=5)}
+  const t=String(Math.ceil(S.tl)),e=$('clock');if(e.textContent!==t)e.textContent=t;e.classList.toggle('low',S.tl<=5&&!cleared(G))}
 
 addEventListener('resize',resize);field.visible=false;resize();renderer.setAnimationLoop(tick);
 window.game={S,mover,bal,booth,get G(){return G},get flights(){return flights},get stuck(){return stuck},target,faceCenter,net,shoot,THREE};
