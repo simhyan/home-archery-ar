@@ -1,4 +1,4 @@
-// 말 경주: 네 마리가 굽이진 트랙을 두 바퀴 돈다. 자동차처럼 달리기·브레이크·방향으로 몬다.
+// 말 경주: 네 마리가 굽이진 트랙을 두 바퀴 돈다. 박차·고삐·방향으로 몬다.
 // 폰마다 자기 말을 움직여 0.1초마다 알리고, 방장 폰이 컴퓨터 말과 시계, 순위를 맡는다.
 import * as THREE from 'three';
 import {LEN,LAPS,HALF,RADIUS,PARTS,at,bend,curve} from './race-path.js';
@@ -9,7 +9,7 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.min(b,Math.
 
 // ---------- 조절할 값들 ----------
 export const N=4, GOAL=LEN*LAPS, LANE=[-4.5,-1.5,1.5,4.5];
-const TOP=20.5, FAST=27, BOOST=2.8, BRAKE=15, COAST=7; // 달리기를 누를 때 최고 빠르기(m/s), 부스터 빠르기와 시간(초), 브레이크 세기(m/s²), 다 놓았을 때 빠르기
+const TOP=20.5, FAST=27, BOOST=2.8, BRAKE=15, COAST=7; // 박차를 누를 때 최고 빠르기(m/s), 부스터 빠르기와 시간(초), 고삐 세기(m/s²), 다 놓았을 때 빠르기
 const GRIP=11.5, TURN=1.15, HELP=.5, COUNT=4;         // 옆으로 버티는 힘(빠를수록 크게 돈다), 가장 빨리 도는 정도(rad/s), 손을 놓았을 때 길을 따라 도는 정도, 출발 전 초
 const EYE=[-.36,2.52,-.35];                           // 기수 눈: 말 가운데에서 앞으로(m), 높이, 12m 앞에서 바라보는 높이
 const SKILL=[[.84,.6,.72],[.93,.8,.86],[.995,1,.97]];  // 컴퓨터 실력: 최고 빠르기, 부스터와 편자를 챙기는 정도, 굽은 길에서 버티는 정도
