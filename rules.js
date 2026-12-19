@@ -3,10 +3,11 @@ import {CELLS,boardOf,banned,lineAt} from './omok-rules.js';
 export const SHOTS=3, ENDS=3, SET_ENDS=5, SET_WIN=6, TIME=30, ARROWS=10, CORKS=30, MAXP=4; // ARROWS: 풍선에서 한 사람이 쏘는 화살, CORKS: 인형 사격에서 쏘는 총알
 // 시간으로 하는 방식과 그 길이(초)
 export const timed=G=>G.rule==='time'||G.rule==='prize'||G.rule==='balloon'&&!G.ffa, cleared=G=>G.rule==='prize'&&G.hp.length>0&&G.hp.every(h=>h<=0);
-export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'인형 사격',siege:'적 막기',omok:'오목',horse:'말 경주',cannon:'대포 싸움'};
+export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'인형 사격',siege:'적 막기',omok:'오목',horse:'말 경주',cannon:'대포 싸움',baseball:'야구',soccer:'축구',basket:'농구'};
 // 상품: 점수, 버티는 힘, 크기(m)
 export const PRIZES=[{name:'음료수',pts:1,hp:1,w:.13,h:.27},{name:'선물 상자',pts:2,hp:1,w:.2,h:.24},{name:'오리',pts:3,hp:1,w:.19,h:.28},{name:'로봇',pts:4,hp:2,w:.23,h:.37},{name:'토끼 인형',pts:5,hp:2,w:.2,h:.42},{name:'펭귄 인형',pts:5,hp:2,w:.26,h:.36},{name:'고양이 인형',pts:6,hp:2,w:.24,h:.37},{name:'왕곰 인형',pts:10,hp:3,w:.32,h:.5}];
-const KINDS={classic:1,move:1,balloon:1,time:1,prize:1,siege:1,omok:1,horse:1,cannon:1};
+const KINDS={classic:1,move:1,balloon:1,time:1,prize:1,siege:1,omok:1,horse:1,cannon:1,baseball:1,soccer:1,basket:1};
+const RC={horse:1,cannon:1,baseball:1,soccer:1,basket:1};
 const num=v=>Number.isFinite(v)?v:0, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export const sum=a=>a.reduce((t,s)=>t+s.n,0);
 export const liveOf=G=>G.players.filter(p=>!p.off);
@@ -46,7 +47,7 @@ function endOf(G){G.ends++;G.phase='break';G.note='';const a=liveOf(G);
     const w=a.find(p=>p.sp>=SET_WIN);if(w)return finish(G,[idx(G,w)]);
     if(G.ends>=SET_ENDS){G.pend=a.map(p=>idx(G,p));G.note='동점입니다. 한 발로 승부합니다.'}return}
   if(G.ends>=ENDS){const t=tops(G);if(t.length>1){G.pend=t;G.note='동점입니다. 한 발로 승부합니다.'}else finish(G,t)}}
-function advance(G){if(G.rule==='siege'||G.rule==='horse'||G.rule==='cannon')return;if(G.rule==='omok'){const p=G.players;if(p.length<2||p[0].off||p[1].off)finish(G,p[0]&&!p[0].off?[0]:p[1]&&!p[1].off?[1]:[]);return}const a=liveOf(G),P=G.players;if(!a.length)return;
+function advance(G){if(G.rule==='siege'||RC[G.rule])return;if(G.rule==='omok'){const p=G.players;if(p.length<2||p[0].off||p[1].off)finish(G,p[0]&&!p[0].off?[0]:p[1]&&!p[1].off?[1]:[]);return}const a=liveOf(G),P=G.players;if(!a.length)return;
   if(rush(G)&&G.ffa){if(a.every(p=>p.done)||G.popped.length>=balloons(G.seed).length)finish(G,tops(G));else if(a.length<2)finish(G,[idx(G,a[0])]);return} // 바람은 한 판 내내 같다
   if(G.setMode&&a.length<2)return finish(G,[idx(G,a[0])]);
   if(timed(G)){const c=P[G.turn];if(c&&!c.off&&!c.done)return setTurn(G,G.turn);const n=a.find(p=>!p.done);if(!n)return finish(G,tops(G));stock(G);G.popped=[];return setTurn(G,idx(G,n))} // 다음 사람도 똑같은 선반에서 시작한다
@@ -91,7 +92,7 @@ export function reduce(G,from,m,{multi=false,host='me'}={}){
     case'next':if(G.phase!=='break')return null;if(G.pend){G.so={who:G.pend,n:1};G.pend=null}G.note='';refill(G);G.phase='play';G.round++;advance(G);return{};
     case'over':{if(from!==host||G.rule!=='siege'||G.phase!=='play')return null; // 적 막기가 끝남(방장만 알린다)
       const a=Array.isArray(m.p)?m.p:[];G.sg={win:!!m.win,quit:!!m.quit,wave:clamp(num(m.wave),0,99),life:clamp(num(m.life),0,99),coins:clamp(num(m.coins),0,999),p:G.players.map((_,i)=>[0,1,2].map(k=>num(a[i]?.[k])))};finish(G,[]);return{}}
-    case'fin':{if(from!==host||G.rule!=='horse'&&G.rule!=='cannon'||G.phase!=='play'||!Array.isArray(m.r))return null; // 말 경주나 대포 싸움이 끝남(방장만 알린다): [번호, 시간이나 점수, 쓰러뜨린 수] 순위대로
+    case'fin':{if(from!==host||!RC[G.rule]||G.phase!=='play'||!Array.isArray(m.r))return null; // 말 경주나 대포 싸움이 끝남(방장만 알린다): [번호, 시간이나 점수, 쓰러뜨린 수] 순위대로
       G.rc=m.r.slice(0,4).map(a=>[clamp(num(a?.[0]),0,3),num(a?.[1]),num(a?.[2])]);finish(G,G.rc.length?[G.rc[0][0]]:[]);return{}}
     case'again':if(G.phase!=='result')return null;start(G);return{};
     case'leave':me.off=true;me.ready=false;if(G.phase==='lobby'){G.players=liveOf(G);tryStart()}else if(G.phase==='play')advance(G);
