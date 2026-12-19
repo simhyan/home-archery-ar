@@ -20,10 +20,14 @@ function dice(seed){let a=(seed*2654435761)>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;
 // 선반 3줄에 상품 3개씩. 위로 갈수록 좋은 상품
 export function shelf(seed){const rnd=dice(seed),pick=a=>a[Math.floor(rnd()*a.length)],mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
   const rows=[mix([0,1,2]),mix([3,pick([4,5]),pick([1,2,3])]),mix([7,6,pick([4,5,6])])];return rows.flatMap((r,row)=>r.map((k,i)=>({k,row,x:(i-1)*.58})))}
-// 풍선 6개
-export function balloons(seed){const rnd=dice(seed);
-  const kinds=[[.22,5],[.22,5],[.16,7],[.16,7],[.11,10],[.11,10]];for(let i=5;i>0;i--){const j=Math.floor(rnd()*(i+1));[kinds[i],kinds[j]]=[kinds[j],kinds[i]]}
-  return kinds.map(([r,n],i)=>({x:(i%3-1)*.56+(rnd()-.5)*.1,y:(i<3?.34:-.34)+(rnd()-.5)*.1,r,n}))}
+// 풍선: 다 같이 동시에 쏘고, 스무 개가 다 터지면 끝난다. 작은 풍선일수록 점수가 높고 빠르다
+export const rush=G=>G.rule==='balloon';
+export function balloons(seed){const rnd=dice(seed),kinds=[...Array(8).fill([.2,5]),...Array(7).fill([.155,7]),...Array(5).fill([.11,10])];
+  for(let i=kinds.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[kinds[i],kinds[j]]=[kinds[j],kinds[i]]}
+  return kinds.map(([r,n],i)=>({r,n,x:(i%5-2)*.5+(rnd()-.5)*.2,y:((i/5|0)-1.5)*.55+.25+(rnd()-.5)*.15,z:.1+(i*7%4)*.3,
+    ax:.34+rnd()*.16,ay:.14+rnd()*.12,w:(rnd()<.5?-1:1)*(1.7+rnd()*.7+(n-5)*.12),v:1.3+rnd()*1.1,p:rnd()*6.28}))}
+// 어느 순간(t초) 풍선이 있는 자리
+export const floatAt=(b,t)=>[b.x+b.ax*Math.sin(b.w*t+b.p),b.y+b.ay*Math.sin(b.v*t+b.p*2),b.z];
 
 const idx=(G,p)=>G.players.indexOf(p);
 function setTurn(G,i){G.turn=i;G.wind=G.useWind?+((Math.random()<.5?-1:1)*(.5+Math.random()*2.5)).toFixed(1):0}
@@ -32,8 +36,8 @@ function finish(G,win){G.phase='result';G.win=win;G.so=null;G.pend=null}
 function refill(G){G.seed=1+Math.floor(Math.random()*1e6);G.popped=[];stock(G)}
 const stock=G=>{G.hp=G.rule==='prize'?shelf(G.seed).map(p=>PRIZES[p.k].hp):[]};
 function start(G){G.players=liveOf(G);G.players.forEach(p=>Object.assign(p,{shots:[],so:[],loot:[],bonus:0,sp:0,done:false}));
-  G.setMode=!!G.sets&&G.players.length===2&&!timed(G);G.ends=0;G.so=G.pend=G.last=null;G.win=[];G.note='';refill(G);G.phase='play';G.round++;G.turn=0;G.sg=null;
-  G.om=G.rule==='omok'?{m:[],line:null,first:(G.round+1)%2}:null;if(G.om)return omTurn(G);advance(G)}
+  G.setMode=!!G.sets&&G.players.length===2&&!timed(G)&&!rush(G);G.ends=0;G.so=G.pend=G.last=null;G.win=[];G.note='';refill(G);G.phase='play';G.round++;G.turn=0;G.sg=null;
+  G.om=G.rule==='omok'?{m:[],line:null,first:(G.round+1)%2}:null;if(G.om)return omTurn(G);if(rush(G))return setTurn(G,0);advance(G)}
 // 오목: 앞의 두 사람이 두고 나머지는 구경한다. 판마다 먼저 두는 사람이 바뀐다
 const omTurn=G=>{G.turn=(G.om.first+G.om.m.length)%2;G.wind=0};
 function endOf(G){G.ends++;G.phase='break';G.note='';const a=liveOf(G);
@@ -43,6 +47,7 @@ function endOf(G){G.ends++;G.phase='break';G.note='';const a=liveOf(G);
     if(G.ends>=SET_ENDS){G.pend=a.map(p=>idx(G,p));G.note='동점입니다. 한 발로 승부합니다.'}return}
   if(G.ends>=ENDS){const t=tops(G);if(t.length>1){G.pend=t;G.note='동점입니다. 한 발로 승부합니다.'}else finish(G,t)}}
 function advance(G){if(G.rule==='siege')return;if(G.rule==='omok'){const p=G.players;if(p.length<2||p[0].off||p[1].off)finish(G,p[0]&&!p[0].off?[0]:p[1]&&!p[1].off?[1]:[]);return}const a=liveOf(G),P=G.players;if(!a.length)return;
+  if(rush(G)){if(G.popped.length>=balloons(G.seed).length)return finish(G,tops(G));if(P.length>1&&a.length<2)return finish(G,[idx(G,a[0])]);do G.turn=(G.turn+1)%P.length;while(P[G.turn].off);return} // 바람은 한 판 내내 같다
   if(G.setMode&&a.length<2)return finish(G,[idx(G,a[0])]);
   if(timed(G)){const c=P[G.turn];if(c&&!c.off&&!c.done)return setTurn(G,G.turn);const n=a.find(p=>!p.done);if(!n)return finish(G,tops(G));stock(G);return setTurn(G,idx(G,n))} // 다음 사람도 똑같은 선반에서 시작한다
   if(G.so){const w=G.so.who.filter(i=>!P[i].off);if(w.length<2)return finish(G,w.length?w:tops(G));
@@ -56,7 +61,7 @@ function advance(G){if(G.rule==='siege')return;if(G.rule==='omok'){const p=G.pla
 
 // 돌려주는 값: {reply}=그 사람에게만 답, {relay:true}=다른 폰에 그대로 전달, {}=판이 바뀜, null=무시
 export function reduce(G,from,m,{multi=false,host='me'}={}){
-  const me=G.players.find(p=>p.owner===from),cur=G.players[G.turn],myTurn=G.phase==='play'&&cur&&cur.owner===from;
+  const me=G.players.find(p=>p.owner===from),cur=multi&&rush(G)&&me&&!me.off?me:G.players[G.turn],myTurn=G.phase==='play'&&cur&&cur.owner===from;
   const tryStart=()=>{const a=liveOf(G);if(G.phase==='lobby'&&a.length&&a.every(p=>p.ready)&&(!multi&&G.rule!=='omok'||a.length>1))start(G)};
   if(m.t==='join'){
     if(me){me.off=false;return{}}
@@ -75,9 +80,9 @@ export function reduce(G,from,m,{multi=false,host='me'}={}){
     case'land':{if(!myTurn||timed(G)&&cur.done||cleared(G))return null;
       let n=clamp(Math.round(num(m.n)),0,10),p=m.p?{x:num(m.p.x),y:num(m.p.y)}:null,b=null,got=null,hit=false;
       if(G.rule==='balloon'){const list=balloons(G.seed);b=Number.isInteger(m.b)&&list[m.b]&&!G.popped.includes(m.b)?m.b:null;n=b==null?0:list[b].n;p=null;
-        if(b!=null){G.popped.push(b);if(G.popped.length===list.length)refill(G)}}
+        if(b!=null)G.popped.push(b)}
       if(G.rule==='prize'){n=0;p=null;const i=m.b;if(Number.isInteger(i)&&G.hp[i]>0){hit=true;G.hp[i]-=m.f===2?2:1;if(G.hp[i]<=0){got=shelf(G.seed)[i].k;n=PRIZES[got].pts;cur.loot.push(got)}}}
-      const s={n,x:!!m.x&&n===10,p,d:p?Math.hypot(p.x,p.y):9};G.last={i:G.turn,id:(G.last?.id||0)+1,got,hit,...s};
+      const s={n,x:!!m.x&&n===10,p,d:p?Math.hypot(p.x,p.y):9};G.last={i:idx(G,cur),id:(G.last?.id||0)+1,got,hit,...s};
       (G.so?cur.so:cur.shots).push(s);
       // 다 떨어뜨리면 남은 시간 1초에 1점. 차례는 그 폰이 timeup을 보내면 넘어간다
       if(cleared(G)){cur.bonus=clamp(Math.ceil(num(m.tl)),0,TIME);cur.shots.push({n:cur.bonus,x:false,p:null,d:9})}advance(G);return{}}
