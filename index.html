@@ -24,8 +24,8 @@ button:focus-visible,label:focus-within{outline:3px solid var(--gold);outline-of
 h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacing:-.05em}
 #home .sub{margin-top:14px;font-size:17px;font-weight:600;line-height:1.5}
 #home .acts{margin:auto auto 0;padding-top:20px;width:100%;max-width:420px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-#games{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#games button{box-shadow:inset 0 0 0 2px var(--ink);font-size:20px}
+#games{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#games button{box-shadow:inset 0 0 0 2px var(--ink);font-size:18px;padding:0 4px}
 #games button[aria-pressed=true]{background:var(--ink);color:#fff}
 #bagBtn{box-shadow:inset 0 0 0 2px var(--ink)}
 #bag{position:absolute;inset:0;background:var(--blue);display:grid;place-items:center;padding:16px;overflow:auto;touch-action:pan-y}
@@ -44,7 +44,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 #clock{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 124px);font-size:60px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill}
 #clock.low{color:var(--gold)}
 .cnt{font-size:15px;font-weight:700;min-width:48px}
-#kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#kinds{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 #kinds button{box-shadow:inset 0 0 0 2px var(--ink);padding:6px 4px;font-size:16px;line-height:1.25;min-height:58px}
 #rules button{box-shadow:inset 0 0 0 2px var(--ink)}
 #kinds button[aria-pressed=true],#rules button[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 3px var(--ink)}
@@ -90,6 +90,19 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 #rends{margin:12px 0 18px;line-height:1.7;font-size:16px}
 #result .g{display:grid;gap:8px}
 #result button:not(.main){background:#e6edf0}
+#sgTop{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 12px);background:#fff;border-radius:6px;padding:9px 11px;width:190px}
+.lf{position:relative;height:28px;border-radius:4px;background:var(--ink);overflow:hidden}.lf i{position:absolute;inset:0 auto 0 0;background:var(--red);transition:width .2s}.lf span{position:absolute;inset:0;display:flex;justify-content:center;gap:5px;align-items:center;color:#fff;font-size:15px;font-weight:800}
+.lf.low{animation:lo .6s infinite alternate}@keyframes lo{to{box-shadow:0 0 0 4px var(--gold)}}
+#sgWave{margin-top:7px;font-size:15px;font-weight:700}#sgScore{font-size:20px;font-weight:900;line-height:1.3;white-space:pre-line;font-variant-numeric:tabular-nums}
+#radar{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);width:232px;margin-left:-116px}
+#ammo{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom) + 96px);width:64px;height:64px;min-height:0;padding:0;border-radius:50%;font-size:22px;font-weight:900;background:radial-gradient(circle closest-side,#fff 78%,#0000 80%),conic-gradient(var(--blue) calc(var(--a,1)*360deg),var(--ink) 0)}
+.edge{position:absolute;top:40%;color:#fff;font-size:26px;font-weight:900;display:grid;justify-items:center;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;animation:bl .7s infinite alternate}.edge svg{width:38px;height:62px;fill:none;stroke:var(--red);stroke-width:7;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff)}.edge.near svg{stroke:var(--gold);filter:drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 2px var(--ink))}
+#eL{left:8px}#eR{right:8px}@keyframes bl{from{opacity:1}to{opacity:.35}}
+#hurt{position:absolute;inset:0;opacity:0}
+#mark{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;opacity:0;background:linear-gradient(45deg,#0000 47%,currentColor 47% 53%,#0000 53%),linear-gradient(-45deg,#0000 47%,currentColor 47% 53%,#0000 53%);color:#fff;-webkit-mask:radial-gradient(circle,#0000 34%,#000 35%);mask:radial-gradient(circle,#0000 34%,#000 35%)}
+#mark.head{color:var(--gold)}#mark.on{animation:mk .22s ease-out}@keyframes mk{from{opacity:1;transform:scale(1.25)}to{opacity:0}}
+#sgPts{position:absolute;left:0;right:0;top:calc(50% - 84px);text-align:center}#sgPts i{display:block;font-style:normal;font-size:26px;font-weight:900;color:var(--gold);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;animation:pt .8s ease-out forwards}@keyframes pt{70%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
+.war #board{display:none}.war #msg{bottom:calc(env(safe-area-inset-bottom) + 170px)}.war .side{margin-left:auto}.war #moveBtn{display:none}.war #pop{top:21%}
 </style>
 </head>
 <body>
@@ -98,8 +111,8 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
   <section id="home">
     <h1 id="title">우리집 양궁</h1>
     <div class="acts">
-      <div id="games" role="group" aria-label="게임 고르기"><button data-g="arch">양궁</button><button data-g="prize">인형 사격</button></div>
-      <div id="kinds" role="group" aria-label="하는 방법"><button data-k="solo">혼자</button><button data-k="pass">폰 하나로<br>둘이</button><button data-k="net">각자 폰으로<br>같이</button></div>
+      <div id="games" role="group" aria-label="게임 고르기"><button data-g="arch">양궁</button><button data-g="prize">인형 사격</button><button data-g="siege">적 막기</button></div>
+      <div id="kinds" role="group" aria-label="하는 방법"><button data-k="solo">혼자</button><button data-k="pass" id="kPass">폰 하나로<br>둘이</button><button data-k="net" id="kNet">각자 폰으로 같이</button></div>
       <div id="names"><input id="n1" maxlength="6" placeholder="이름" aria-label="이름"><input id="n2" maxlength="6" placeholder="둘째 이름" aria-label="둘째 이름"></div>
       <div class="card" id="room" hidden>
         <div id="roomNew"><button class="main" id="mk">방 만들기</button><div class="join"><input id="code" inputmode="numeric" maxlength="5" placeholder="방 번호" aria-label="방 번호 5자리"><button id="jn">들어가기</button></div></div>
@@ -121,6 +134,14 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
       <div id="board"><div><div id="rows"></div><div id="info"></div></div><canvas id="mini" width="276" height="276" aria-label="이번 회전에 맞은 자리"></canvas></div>
       <div class="side"><button id="quit">그만</button><button id="moveBtn">옮기기</button></div>
     </div>
+    <div id="sg" hidden>
+      <div id="hurt"></div>
+      <div id="sgTop"><div class="lf"><i id="sgLife"></i><span>생명 <b id="sgLifeN"></b></span></div><div id="sgWave"></div><div id="sgScore"></div></div>
+      <div id="eL" class="edge"><svg viewBox="0 0 24 40" aria-hidden="true"><path d="M21 3 5 20l16 17"/></svg><b></b></div><div id="eR" class="edge"><svg viewBox="0 0 24 40" aria-hidden="true"><path d="M3 3l16 17L3 37"/></svg><b></b></div>
+      <div id="mark"></div><div id="sgPts"></div>
+      <canvas id="radar" width="440" height="248" aria-label="적이 오는 쪽을 보여주는 미니맵"></canvas>
+      <button id="ammo" aria-label="장전"></button>
+    </div>
     <div id="clock" hidden></div>
     <div id="pop"></div>
     <div id="pow"><i></i></div>
@@ -137,6 +158,6 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 <script>
 setTimeout(()=>{if(!window.game)document.getElementById('note').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'},12000);
 </script>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

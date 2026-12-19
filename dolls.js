@@ -13,7 +13,7 @@ const MATS={
   glow:new THREE.MeshBasicMaterial({vertexColors:true})};
 
 // 밑그림 도형
-const big=new THREE.SphereGeometry(1,30,22), small=new THREE.SphereGeometry(1,14,10);
+const big=new THREE.SphereGeometry(1,30,22), small=new THREE.SphereGeometry(1,14,10), mid=new THREE.SphereGeometry(1,20,14);
 const bend=(g,f)=>{const o=g.clone(),p=o.attributes.position,v=V();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);f(v);p.setXYZ(i,v.x,v.y,v.z)}o.computeVertexNormals();return o};
 const pear=bend(big,v=>{const k=1-.24*v.y;v.x*=k;v.z*=k});
 const lobe=bend(new THREE.SphereGeometry(1,20,16),v=>{const t=(v.x+1)/2,k=.3+.85*Math.sin(Math.min(1,t*1.15)*Math.PI/2);v.y*=k;v.z*=.5+.5*t;v.x=v.x*.5+.5});
@@ -24,7 +24,8 @@ const box3=boxy(.3), box2=boxy(.16);
 const heart=(()=>{const s=new THREE.Shape();s.moveTo(0,-.9);s.bezierCurveTo(-.5,-.45,-1.05,-.05,-1.05,.42);s.bezierCurveTo(-1.05,1.05,-.25,1.1,0,.5);s.bezierCurveTo(.25,1.1,1.05,1.05,1.05,.42);s.bezierCurveTo(1.05,-.05,.5,-.45,0,-.9);
   return new THREE.ExtrudeGeometry(s,{depth:.2,bevelThickness:.3,bevelSize:.22,bevelSegments:6,curveSegments:14}).translate(0,0,-.1)})();
 
-function kit(){
+export const SHAPES={big,mid,small,pear,box2,box3,earTip,heart};
+export function kit(B=big){
   const out={};for(const k in MATS)out[k]={p:[],n:[],u:[],c:[],i:[]};
   const M=new THREE.Matrix4(),Nm=new THREE.Matrix3(),v=V();
   const raw=(g,c,k,m)=>{const o=out[k],base=o.p.length/3,a=g.attributes,col=new THREE.Color(c);Nm.getNormalMatrix(m);
@@ -33,7 +34,7 @@ function kit(){
   const E=new THREE.Euler();
   const K={
     put:(g,c,p,s,r=[0,0,0],k='plush')=>raw(g,c,k,M.compose(V(...p),new THREE.Quaternion().setFromEuler(E.set(...r)),Array.isArray(s)?V(...s):V(s,s,s))),
-    ball:(c,p,s,r,k)=>K.put((Array.isArray(s)?Math.max(...s):s)>.3?big:small,c,p,s,r,k),
+    ball:(c,p,s,r,k)=>K.put((Array.isArray(s)?Math.max(...s):s)>.3?B:small,c,p,s,r,k),
     two:f=>{f(1);f(-1)},
     // 머리 h=[x,y,z, 가로, 세로, 깊이] 겉면 위의 한 점. cyl이면 원기둥
     at:(h,x,y,lift=0)=>{const a=h[3],b=h[4],d=h[5],q=Math.sqrt(Math.max(.02,1-(x/a)**2-(h.cyl?0:(y/b)**2))),n=V(x/a/a,h.cyl?0:y/b/b,q/d).normalize();return{p:V(h[0]+x,h[1]+y,h[2]+d*q).addScaledVector(n,lift),q:new THREE.Quaternion().setFromUnitVectors(Z,n)}},
@@ -41,7 +42,7 @@ function kit(){
     stick:(h,x,y,g,c,s,k='plush',o=[0,0,0],rz=0)=>{const a=K.at(h,x,y),q=a.q;raw(g,c,k,M.compose(V(...o).applyQuaternion(q).add(a.p),q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z,rz)),V(...s)))},
     line:(h,pts,r,c,k='gloss')=>K.tube(pts.map(([x,y])=>K.at(h,x,y,r*.3).p),r,c,k),
     tube:(pts,r,c,k='plush')=>{raw(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,r,8),c,k,M.identity());for(const e of[pts[0],pts.at(-1)])K.put(small,c,[e.x,e.y,e.z],r,[0,0,0],k)},
-    eyes:(h,dx,y,r,iris,lash)=>K.two(s=>{const x=dx*s,e=(c,a,b,d,o,k='gloss')=>K.stick(h,x,y,r>.12?big:small,c,[a*r,b*r,d*r],k,o.map(q=>q*r));
+    eyes:(h,dx,y,r,iris,lash)=>K.two(s=>{const x=dx*s,e=(c,a,b,d,o,k='gloss')=>K.stick(h,x,y,r>.12&&B===big?big:small,c,[a*r,b*r,d*r],k,o.map(q=>q*r));
       e('#24171a',1,1.14,.36,[0,0,0]);e(iris,.74,.7,.28,[0,-.26,.12]);e('#1a0f12',.42,.5,.22,[0,-.05,.22]);
       e('#ffffff',.31,.35,.12,[-.32,.42,.3],'glow');e('#ffffff',.15,.16,.08,[.34,-.42,.31],'glow');
       if(lash)for(const i of[0,1,2]){const a=.35+i*.38;K.line(h,[[x+s*Math.cos(a)*r*.92,y+Math.sin(a)*r*1.05],[x+s*Math.cos(a)*r*1.2,y+Math.sin(a)*r*1.42],[x+s*Math.cos(a-.12)*r*1.45,y+Math.sin(a+.1)*r*1.68]],r*.07,'#24171a')}}),
@@ -52,9 +53,10 @@ function kit(){
       for(const i of[0,1]){sub(lobe,c,[0,0,0],[1.05,.58,.3],[0,i*Math.PI,.16]);sub(lobe,dark,[i?-.3:.3,i?.05:.05,.1],[.5,.2,.22],[0,i*Math.PI,.16]);if(tails)sub(lobe,c,[0,-.05,-.04],[1.05,.3,.12],[0,0,i?-2.2:-.95])}
       sub(big,c,[0,0,.12],[.23,.26,.24],[0,0,0])},
     flower:(p,s,c,r=[0,0,0])=>{const q=new THREE.Quaternion().setFromEuler(E.set(...r));for(let i=0;i<5;i++){const a=i*1.2566,o=V(Math.sin(a)*s*.62,Math.cos(a)*s*.62,0).applyQuaternion(q);raw(small,c,'plush',new THREE.Matrix4().compose(V(...p).add(o),q,V(s*.46,s*.46,s*.2)))}const o=V(0,0,s*.12).applyQuaternion(q);raw(small,'#ffcf3f','plush',new THREE.Matrix4().compose(V(...p).add(o),q,V(s*.34,s*.34,s*.24)))},
-    done:height=>{let a=1e9,b=-1e9,w=0;for(const k in out)for(let i=0;i<out[k].p.length;i+=3){a=Math.min(a,out[k].p[i+1]);b=Math.max(b,out[k].p[i+1]);w=Math.max(w,Math.abs(out[k].p[i]))}const f=height/(b-a),list=[];
-      for(const k in out){const o=out[k];if(!o.i.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.p.map((x,i)=>(i%3===1?x-a:x)*f),3));g.setAttribute('normal',new THREE.Float32BufferAttribute(o.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(o.u,2));g.setAttribute('color',new THREE.Float32BufferAttribute(o.c,3));g.setIndex(o.i);list.push([g,MATS[k]])}
-      list.width=w*f*2;return list}};
+    // 크기를 f배로 줄여 그릴 수 있는 모양으로 만든다. a는 바닥 높이
+    bake:(f,a=0)=>{const list=[];
+      for(const k in out){const o=out[k];if(!o.i.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.p.map((x,i)=>(i%3===1?x-a:x)*f),3));g.setAttribute('normal',new THREE.Float32BufferAttribute(o.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(o.u,2));g.setAttribute('color',new THREE.Float32BufferAttribute(o.c,3));g.setIndex(o.i);list.push([g,MATS[k]])}return list},
+    done:height=>{let a=1e9,b=-1e9,w=0;for(const k in out)for(let i=0;i<out[k].p.length;i+=3){a=Math.min(a,out[k].p[i+1]);b=Math.max(b,out[k].p[i+1]);w=Math.max(w,Math.abs(out[k].p[i]))}const f=height/(b-a),list=K.bake(f,a);list.width=w*f*2;return list}};
   return K}
 
 const MAKE=[
