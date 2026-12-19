@@ -31,7 +31,7 @@
 #home.list #games button{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-height:0;padding:5px 0 0;background:none;border-radius:0;overflow:visible;color:var(--dm);--k:polygon(50% 0,100% 16%,100% 84%,50% 100%,0 84%,0 16%)}
 #home.list #games button::before{content:"";grid-area:1/1;height:74px;clip-path:var(--k);background:linear-gradient(var(--au),#4a3511);opacity:.8;transition:transform .2s}
 #home.list #games img{position:static;grid-area:1/1;width:calc(100% - 3px);height:71px;margin:1.5px;clip-path:var(--k);filter:brightness(.6) saturate(.7);transition:transform .2s}
-#home.list #games span{grid-area:2/1;padding:0;font-size:0;text-align:center}#home.list #games b{font-size:12.5px;letter-spacing:-.03em;font-weight:700;margin:0;color:inherit;white-space:nowrap}
+#home.list #games span{grid-area:2/1;padding:0;font-size:0;text-align:center}#home.list #games b{font-size:13px;line-height:1.25;letter-spacing:-.03em;font-weight:700;margin:0;color:inherit;white-space:pre}
 #home.list #games [data-g=cannon] img{object-position:24% 0}#home.list #games [aria-pressed=true]{color:var(--auhi)}#home.list #games [aria-pressed=true]::before{opacity:1;transform:translateY(-5px);background:linear-gradient(#fff3cf,var(--auhi) 30%,var(--au))}#home.list #games [aria-pressed=true] img{width:calc(100% - 6px);height:68px;margin:3px;filter:none;transform:translateY(-5px)}
 @media(max-height:700px){#pkName{font-size:46px}#pk .rule{margin:5px 24px 6px}#home.list .acts{padding-top:12px}#home.list #pk{padding-top:110px}}
 @media(min-aspect-ratio:4/5){#scene img{left:50%;width:min(100%,680px);margin-left:calc(min(100%,680px)/-2);-webkit-mask:linear-gradient(90deg,#0000,#000 18% 82%,#0000);mask:linear-gradient(90deg,#0000,#000 18% 82%,#0000)}}
@@ -150,4 +150,10 @@
 /* 받은 상품 */
 .sk #loot{width:100%;flex:none;margin-bottom:16px;max-height:none;overflow:visible;grid-template-columns:repeat(auto-fit,minmax(84px,auto));justify-content:center;color:var(--tx)}.sk:has(#loot:not([hidden])) #em{width:104px}
 
+/* 수성전 맵 고르기와 성문 힘 막대 */
+#maps{display:grid;grid-template-columns:1fr 1fr;gap:8px}#maps[hidden]{display:none}#maps button{min-height:48px;padding:0}
+.gate .lf{height:20px}.gate .lf::after{display:none}.gate .lf i{background:linear-gradient(#ffd89a,#c98a3a 40%,#6a3d12)}.gate .lf.low i{background:linear-gradient(#ff9a7d,#d23a26 35%,#7c150c)}.gate .lf span::before{content:"성문";font-size:13px;font-weight:800;color:#fff;text-shadow:0 0 3px #000,0 1px 3px #000}
+
 @media(prefers-reduced-motion:reduce){#scene img,.sk #result.play>div>*,#sgBoss>div,.sk #ammo.rdy,.sk .lf.low i,.sk .en.full::after,.sk #rcBoost.on{animation:none!important;transition:none}}
+/* 작은 폰: 긴 게임 이름이 목록 단추에 닿지 않게 */
+@media(max-width:400px){.dark #home h1{font-size:34px}}

@@ -3,14 +3,14 @@ import {CELLS,boardOf,banned,lineAt} from './omok-rules.js';
 export const SHOTS=3, ENDS=3, SET_ENDS=5, SET_WIN=6, TIME=30, ARROWS=10, CORKS=30, MAXP=4; // ARROWS: 풍선에서 한 사람이 쏘는 화살, CORKS: 인형 사격에서 쏘는 총알
 // 시간으로 하는 방식과 그 길이(초)
 export const timed=G=>G.rule==='time'||G.rule==='prize'||G.rule==='balloon'&&!G.ffa, cleared=G=>G.rule==='prize'&&G.hp.length>0&&G.hp.every(h=>h<=0);
-export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'인형 사격',siege:'적 막기',omok:'오목',horse:'말 경주',cannon:'대포 싸움'};
+export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'달빛 인형쏘기',siege:'수성전',omok:'솔숲 오목',horse:'바람 말 경주',cannon:'천둥 대포'};
 // 상품: 점수, 버티는 힘, 크기(m)
 export const PRIZES=[{name:'음료수',pts:1,hp:1,w:.13,h:.27},{name:'선물 상자',pts:2,hp:1,w:.2,h:.24},{name:'오리',pts:3,hp:1,w:.19,h:.28},{name:'로봇',pts:4,hp:2,w:.23,h:.37},{name:'토끼 인형',pts:5,hp:2,w:.2,h:.42},{name:'펭귄 인형',pts:5,hp:2,w:.26,h:.36},{name:'고양이 인형',pts:6,hp:2,w:.24,h:.37},{name:'왕곰 인형',pts:10,hp:3,w:.32,h:.5}];
 const KINDS={classic:1,move:1,balloon:1,time:1,prize:1,siege:1,omok:1,horse:1,cannon:1};
 const num=v=>Number.isFinite(v)?v:0, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export const sum=a=>a.reduce((t,s)=>t+s.n,0);
 export const liveOf=G=>G.players.filter(p=>!p.off);
-export const newGame=o=>({phase:'lobby',round:0,turn:0,ends:0,wind:0,useWind:false,sets:true,setMode:false,size:'big',rule:'classic',
+export const newGame=o=>({phase:'lobby',round:0,turn:0,ends:0,wind:0,useWind:false,sets:true,map:0,setMode:false,size:'big',rule:'classic',
   seed:1,popped:[],hp:[],so:null,pend:null,win:[],note:'',last:null,players:[],...o});
 const cleanName=s=>String(s||'').replace(/\s+/g,' ').trim().slice(0,6);
 export function addPlayer(G,owner,name){const n=cleanName(name);G.players.push({owner,name:n||`${G.players.length+1}번`,named:!!n,shots:[],so:[],loot:[],bonus:0,sp:0,done:false,ready:false,off:false})}
@@ -73,7 +73,7 @@ export function reduce(G,from,m,{multi=false,host='me'}={}){
   switch(m.t){
     case'ready':G.players.filter(p=>p.owner===from).forEach(p=>p.ready=!!m.v);if(!m.v&&G.phase==='result')G.phase='lobby';tryStart();return{};
     case'opt':if(from!==host||G.phase!=='lobby'&&G.phase!=='result')return null;
-      if(m.size==='big'||m.size==='small')G.size=m.size;if(KINDS[m.rule]&&G.phase==='lobby'){G.rule=m.rule;G.ffa=multi&&rush(G)}if('wind'in m)G.useWind=!!m.wind;if('sets'in m)G.sets=!!m.sets;return{};
+      if(m.size==='big'||m.size==='small')G.size=m.size;if(KINDS[m.rule]&&G.phase==='lobby'){G.rule=m.rule;G.ffa=multi&&rush(G)}if('map'in m&&G.phase==='lobby')G.map=m.map===1?1:0;if('wind'in m)G.useWind=!!m.wind;if('sets'in m)G.sets=!!m.sets;return{};
     case'put':{if(!myTurn||G.rule!=='omok'||!Number.isInteger(m.i)||m.i<0||m.i>=CELLS)return null;const o=G.om,b=boardOf(o.m),c=o.m.length%2+1;if(b[m.i]||banned(b,m.i,c))return null;
       o.m.push(m.i);b[m.i]=c;o.line=lineAt(b,m.i);if(o.line)finish(G,[G.turn]);else if(o.m.length>=CELLS)finish(G,[]);else omTurn(G);return{}}
     case'undo':{if(multi||G.rule!=='omok'||G.phase!=='play')return null;const n=G.players.some(p=>p.owner==='cpu')?2:1;if(!myTurn||G.om.m.length<n)return null;G.om.m.splice(-n);omTurn(G);return{}}
