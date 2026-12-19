@@ -11,6 +11,7 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.min(b,Math.
 export const N=4, GOAL=LEN*LAPS, LANE=[-4.5,-1.5,1.5,4.5];
 const BASE=14, PUSH=4.5, FAST=24.5, BOOST=3.2;       // 그냥 달릴 때, 박차로 더해지는 빠르기(m/s), 부스터 빠르기와 시간(초)
 const BEAT=.55, COUNT=4;                             // 박차 박자(초), 출발 전 초
+const EYE=[-.36,2.52,-.35];                           // 기수 눈: 말 가운데에서 앞으로(m), 높이, 12m 앞에서 바라보는 높이
 const SKILL=[[.3,.75],[.48,.7],[.92,1.06]];         // 컴퓨터 실력: 박차를 쓰는 정도, 부스터와 편자를 챙기는 정도
 const JUMP=.8, OVER=.15, MISS=[.34,.16,.05], FENCES=[118,240,335,440,560]; // 점프 시간(초), 넘는 데 필요한 높이를 앞뒤로 뺀 비율, 컴퓨터가 실수하는 정도, 울타리 자리(m)
 export const AI_NAMES=['번개','바람','별빛','천둥'], SILK=['#b3202a','#1f4fa8','#d9a521','#2c7a4b'];
@@ -53,12 +54,14 @@ export function drive(h,dt,items,level,lead){const[sk,wit]=SKILL[level]||SKILL[1
 // ---------- 보이는 부분 ----------
 export function createRace({scene,camera,lights,getAc,buzz,send,popText,el}){
   const root=new THREE.Group(),snd=createRaceSound(getAc);root.visible=false;scene.add(root);
-  let track=null,gate=null,horses=[],view=[],items=[],marks=[],things=null,round=-1,on=false,hostMe=true,meI=0,nH=1,level=1,T=-COUNT,tick=0,sent=false,goalT=[0,0,0,0],firstGoal=0,lastN=9,lastPl=0,mini=false,time=0,camP=V(),camL=V(),camOK=false,snort=3,cheer=0,fov=62,full=false,blink=0,fresh=false;
+  let track=null,own=null,fp=0,gate=null,horses=[],view=[],items=[],marks=[],things=null,round=-1,on=false,hostMe=true,meI=0,nH=1,level=1,T=-COUNT,tick=0,sent=false,goalT=[0,0,0,0],firstGoal=0,lastN=9,lastPl=0,mini=false,time=0,camP=V(),camL=V(),camOK=false,snort=3,cheer=0,fov=62,full=false,blink=0,fresh=false,beat=0,was=false;
   const auto=new Set(); // 경주 도중 화면을 나간 사람의 말. 컴퓨터가 이어 달린다
   const ctx=el.map.getContext('2d'),ready=()=>horsesReady()&&trackReady(),me=()=>horses[meI];
   const place=(o,s,x,y=0)=>{const p=at(s,x);o.position.set(p.x,y,p.z);o.rotation.y=p.yaw;return p};
   function build(){if(track||!ready())return;track=makeTrack();root.add(track.group);if(track.light)root.add(track.light);things=makeItems();gate=things.gate();root.add(gate);place(gate,0,0);view=[...Array(N)].map((_,i)=>{const h=makeHorse({coat:i,silk:SILK[i],rider:true});root.add(h.group);return h})}
-  function begin(rd,host,n,mi,lv){build();round=rd;hostMe=host;nH=n;meI=mi;level=lv;on=true;sent=false;fresh=true;auto.clear();T=-COUNT;tick=0;goalT=[0,0,0,0];firstGoal=0;lastN=9;lastPl=0;camOK=false;full=false;cheer=0;horses=[...Array(N)].map((_,i)=>newHorse(i));
+  // 1인칭에서 보이는 내 말: 기수 없이 목과 귀, 갈기만
+  function mount(){if(own)root.remove(own.group),own.dispose();own=makeHorse({coat:meI,silk:SILK[meI],rider:false});own.group.visible=false;root.add(own.group)}
+  function begin(rd,host,n,mi,lv){build();round=rd;hostMe=host;nH=n;meI=mi;level=lv;on=true;sent=false;fresh=true;auto.clear();T=-COUNT;tick=0;goalT=[0,0,0,0];firstGoal=0;lastN=9;lastPl=0;camOK=false;full=false;cheer=0;horses=[...Array(N)].map((_,i)=>newHorse(i));mount();fp=0;
     marks.forEach(m=>root.remove(m.o));items=course(rd+7);marks=items.map(it=>{const o=it.k===2?things.fence():it.k?things.mud():things.shoe();place(o,it.s,it.x);root.add(o);return{o,it}});gate.visible=true;gate.userData.open?.(0);snd.start();snd.play('neigh',{at:.5,gain:.7})}
   const human=i=>i<nH&&!el.off(i)&&!auto.has(i),order=()=>[...horses].sort((a,b)=>a.fin&&b.fin?goalT[a.i]-goalT[b.i]:a.fin?-1:b.fin?1:b.s-a.s);
   const near=h=>{const d=h.s-me().s;return{gain:1/(1+Math.abs(d)*.22+Math.abs(h.x-me().x)*.12),pan:clamp((h.x-me().x)*.16,-.9,.9)}};
@@ -86,30 +89,40 @@ export function createRace({scene,camera,lights,getAc,buzz,send,popText,el}){
     const big=mini?4:1;
     view.forEach((w,i)=>{const h=horses[i];if(!h){place(w.group,-.6,LANE[i]);w.group.rotation.x=0;w.group.scale.setScalar(big);w.update(dt,{speed:0,boost:0,lean:0,spur:0});return}
       place(w.group,h.s,h.x,h.y*(mini?big*.8:1));w.group.rotation.order='YXZ';w.group.rotation.x=h.air>=0?.3*Math.cos(Math.PI*h.air)*Math.sin(Math.PI*h.air)*2:0;w.group.scale.setScalar(big);const L=clamp((h.side||0)/6+(bend(h.s)?-.35:0),-1,1);h.lean=mix(h.lean||0,L,Math.min(1,dt*5));w.group.rotation.y-=clamp((h.side||0)/Math.max(8,h.v),-.35,.35)*.6;
-      w.update(dt,{speed:h.v,boost:h.boost>0?1:0,lean:h.lean,spur:Math.max(0,1-h.tap/.28),air:h.air,onStep:()=>{const n=near(h);snd.play('hoof',{gain:(i===meI?.75:.5)*n.gain*Math.min(1,.35+h.v/22),pan:n.pan,rate:.95+i*.04});if(h.v>9&&h.air<0&&(i===meI||n.gain>.2)){const p=at(h.s-.4,h.x);track.dust?.(V(p.x,.1,p.z),clamp(h.v/24,0,1))}}});
-      if(h.boost>0){const p=at(h.s-.8,h.x);track.boostTrail?.(V(p.x,1,p.z),p.yaw)}});
+      const eye=i===meI&&fp>.5;w.group.visible=!eye;if(i===meI){own.group.visible=eye;if(eye){own.group.position.copy(w.group.position);own.group.rotation.copy(w.group.rotation);own.update(dt,{speed:h.v,boost:h.boost>0?1:0,lean:h.lean,spur:Math.max(0,1-h.tap/.28),air:h.air})}}
+      w.update(dt,{speed:h.v,boost:h.boost>0?1:0,lean:h.lean,spur:Math.max(0,1-h.tap/.28),air:h.air,onStep:()=>{const n=near(h);snd.play('hoof',{gain:(i===meI?.75:.5)*n.gain*Math.min(1,.35+h.v/22),pan:n.pan,rate:.95+i*.04});if(h.v>9&&h.air<0&&!eye&&(i===meI||n.gain>.2)){const p=at(h.s-.4,h.x);track.dust?.(V(p.x,.1,p.z),clamp(h.v/24,0,1))}}});
+      if(h.boost>0){const p=at(h.s+(eye?9:-.8),h.x+(eye?(Math.random()<.5?-1:1)*(1.6+Math.random()*2.5):0));track.boostTrail?.(V(p.x,eye?1.8:1,p.z),p.yaw)}});
     marks.forEach((mk,i)=>{const{o:q,it}=mk;if(it.k===2){mk.tip=Math.max(0,(mk.tip||0)-dt*.7);q.rotation.order='YXZ';q.rotation.x=-.5*Math.sin(Math.PI*Math.min(1,mk.tip*1.2))*(mk.tip>0?1:0);q.scale.set(1,mini?1.6:1,mini?1.6:1);return}const m=me(),lap=Math.max(0,Math.floor((m.s+LEN*.25)/LEN)),shown=it.k||!m.got.has(lap*1000+i)&&!m.got.has(Math.floor(Math.max(0,m.s)/LEN)*1000+i);q.visible=shown&&lap*LEN+it.s<GOAL;q.scale.setScalar(mini?2.4:1)});
     gate.userData.open?.(clamp(T*4,0,1));gate.visible=T<7||mini&&T<5;
     if(!mini)chase(dt);track.update(dt,time,camera);if(on)hud(dt);snd.blow(on&&T>0?clamp((me().v-8)/17,0,1)*(me().boost>0?1:.55):0)}
-  // 뒤에서 따라가는 카메라. 출발 전에는 뒤쪽 위에서 내려오고, 들어온 뒤에는 옆으로 돌아 나온다
+  // 기수의 눈으로 보는 카메라. 출발 전에는 뒤쪽 위에서 내려와 말에 오르고, 들어온 뒤에는 밖으로 나와 말을 보여 준다
   function chase(dt){const h=me();let p,l,k=1-Math.exp(-dt*9),f=62;
     if(!h){p=V(-13,2.2,RADIUS+10);l=V(0,1.5,RADIUS)}
     else if(T<-1.6){const u=clamp((T+COUNT)/(COUNT-1.6),0,1),e=u*u*(3-2*u),a=at(-11+e*5,h.x*.9-3*(1-e)),b=at(9-e*3,h.x*.85);p=V(a.x,7.5-e*4.4,a.z);l=V(b.x,1.6-e*1.2,b.z);f=62}
     else if(h.fin){const u=clamp((h.s-GOAL)/22,0,1),a=at(h.s-5.5+u*13,h.x+Math.sqrt(u)*4.8),b=at(h.s+3*(1-u),h.x);p=V(a.x,3-u*1.2,a.z);l=V(b.x,1.4,b.z);k=1-Math.exp(-dt*4)}
-    else{const fast=h.boost>0?1:0,a=at(h.s-5.4-fast*.9,h.x*.9),b=at(h.s+7,h.x*.82);p=V(a.x,3.05-fast*.35+h.y*.35,a.z);l=V(b.x,.35+fast*.2,b.z);f=62+fast*13+h.push*3;if(T<-.2)k=1-Math.exp(-dt*5)}
+    else{const fast=h.boost>0?1:0,pace=clamp(h.v/20,0,1),a=at(h.s+EYE[0],h.x),b=at(h.s+12,h.x+clamp((h.side||0)*.25,-1.2,1.2));beat+=dt*(7+h.v*.62);
+      const bob=h.air<0?Math.sin(beat)*.045*pace:0,dip=h.air>=0?Math.cos(Math.PI*h.air)*Math.sin(Math.PI*h.air)*2.4:0;
+      p=V(a.x,EYE[1]+h.y+bob,a.z);l=V(b.x,EYE[2]+h.y*.75+dip+Math.sin(beat+.9)*.1*pace,b.z);f=74+fast*14+h.push*3;k=T<0?1-Math.exp(-dt*7):1}
+    const inside=!!h&&T>=-1&&!h.fin;fp=inside?Math.min(1,fp+dt*2.2):0;if(h&&h.fin&&was){camP.copy(p);camL.copy(l)}was=inside;
     if(!camOK){camP.copy(p);camL.copy(l);camOK=true}
-    if(T>1&&h){const j=h.v*dt;camP.add(V(-Math.sin(at(h.s).yaw)*j,0,-Math.cos(at(h.s).yaw)*j));camL.add(V(-Math.sin(at(h.s).yaw)*j,0,-Math.cos(at(h.s).yaw)*j))}   // 말과 함께 움직인 만큼 먼저 옮겨 뒤처지지 않게
-    camP.lerp(p,k);camL.lerp(l,k);fov=mix(fov,f,1-Math.exp(-dt*3.5));const q=h&&h.boost>0?.035:h&&T>0?.012:0;
-    camera.position.copy(camP).add(V(0,Math.sin(time*15)*q,0));camera.lookAt(camL);camera.fov=fov+(camera.aspect>1?-18:0);camera.updateProjectionMatrix()}
+    if(T>1&&h&&h.fin){const j=h.v*dt;camP.add(V(-Math.sin(at(h.s).yaw)*j,0,-Math.cos(at(h.s).yaw)*j));camL.add(V(-Math.sin(at(h.s).yaw)*j,0,-Math.cos(at(h.s).yaw)*j))}   // 말과 함께 움직인 만큼 먼저 옮겨 뒤처지지 않게
+    camP.lerp(p,k);camL.lerp(l,k);fov=mix(fov,f,1-Math.exp(-dt*3.5));const q=h&&h.boost>0?.018:0;
+    camera.position.copy(camP).add(V(0,Math.sin(time*15)*q,0));camera.lookAt(camL);if(h&&T>0&&!h.fin)camera.rotateZ(-(h.lean||0)*.07);camera.fov=fov+(camera.aspect>1?-18:0);camera.updateProjectionMatrix()}
 
   // ---------- 화면 글자 ----------
   const put=(e,t)=>{if(e.textContent!==t)e.textContent=t}, clock=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
   function hud(dt){const h=me(),l=order(),pl=l.indexOf(h)+1;put(el.place,String(pl));put(el.lap,h.fin?'도착':`${clamp(Math.floor(Math.max(0,h.s)/LEN)+1,1,LAPS)}/${LAPS}바퀴`);put(el.time,clock(h.fin?goalT[meI]:Math.max(0,T)));put(el.speed,String(Math.round(h.v*3.6)));
     el.en.style.width=(h.boost>0?h.boost/BOOST*100:h.en)+'%';el.en.parentNode.classList.toggle('full',h.en>=100);el.en.parentNode.classList.toggle('run',h.boost>0);el.boost.disabled=h.en<100||!!h.fin;el.boost.classList.toggle('on',h.en>=100);el.spur.disabled=el.jump.disabled=T<0||!!h.fin;{const u=ahead(h,items)/Math.max(1,h.v*JUMP);el.jump.classList.toggle('on',T>0&&!h.fin&&h.air<0&&u>OVER&&u<1-OVER)}
     blink=(blink+dt/BEAT)%1;el.spur.style.setProperty('--b',h.tap<BEAT*2?clamp(h.tap/BEAT,0,1).toFixed(3):blink.toFixed(3));el.root.classList.toggle('fast',h.boost>0);
-    put(el.list,l.map((o,i)=>`${i+1} ${el.name(o.i)}`).join('\n'));map()}
-  function map(){const w=el.map.width,hh=el.map.height,k=w/(150+2*RADIUS+34),g=ctx,pt=(s,x=0)=>{const p=at(s,x);return[w/2+p.x*k,hh/2+p.z*k]};g.clearRect(0,0,w,hh);g.lineJoin='round';for(const[c,lw]of[['#0a0705c0',20],['#e9d6ae',13],['#3c5a35',10]]){g.beginPath();for(let i=0;i<=72;i++){const[x,y]=pt(i/72*LEN);i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.strokeStyle=c;g.lineWidth=lw;g.stroke()}
-    const[a,b]=pt(0);g.fillStyle='#fff';g.fillRect(a-2,b-9,4,18);for(const h of[...horses].sort((p,q)=>(p.i===meI)-(q.i===meI))){const[x,y]=pt(h.s,h.x);g.beginPath();g.arc(x,y,h.i===meI?10:7,0,7);g.fillStyle=SILK[h.i];g.fill();g.lineWidth=h.i===meI?4:2;g.strokeStyle=h.i===meI?'#fff':'#120d0b';g.stroke()}}
+    map(l)}
+  // 경주장 전체 지도: 울타리(흰 줄), 편자(금빛 점), 진흙(갈색), 말 네 마리와 순위
+  const INK=['#ff8d84','#8fbcff','#ffd35c','#8fe0a4'];
+  function map(l){const w=el.map.width,hh=el.map.height,k=w/(150+2*RADIUS+44),g=ctx,m=me(),pt=(s,x=0)=>{const p=at(s,x);return[w/2+p.x*k,hh/2+p.z*k]},dot=(x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+    g.clearRect(0,0,w,hh);g.lineJoin='round';for(const[c,lw]of[['#0a0705d0',42],['#f4e6c4',33],['#3f6b3a',27]]){g.beginPath();for(let i=0;i<=96;i++){const[x,y]=pt(i/96*LEN);i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.strokeStyle=c;g.lineWidth=lw;g.stroke();if(lw===42){g.fillStyle='#0a0705a0';g.fill()}}
+    const bar=(s,c,lw)=>{const a=pt(s,-8),b=pt(s,8);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=c;g.lineWidth=lw;g.stroke()};
+    marks.forEach(({o,it})=>{if(it.k===2)bar(it.s,'#ffffff',5);else if(o.visible)dot(...pt(it.s,it.x*.9),it.k?6:4,it.k?'#5a3519':'#ffd34d')});bar(0,'#111',11);bar(0,'#fff',4);
+    for(const h of[...horses].sort((p,q)=>(p.i===meI)-(q.i===meI))){const[x,y]=pt(h.s,h.x);if(h.i===meI){const[u,v]=pt(h.s+9,h.x),a=Math.atan2(v-y,u-x);g.save();g.translate(x,y);g.rotate(a);g.beginPath();g.moveTo(21,0);g.lineTo(-12,-14);g.lineTo(-6,0);g.lineTo(-12,14);g.closePath();g.fillStyle=SILK[h.i];g.lineWidth=6;g.strokeStyle='#fff';g.stroke();g.fill();g.restore()}else{dot(x,y,12,'#120d0b');dot(x,y,10,SILK[h.i])}}
+    g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#0a0705';l.forEach((h,i)=>{const x=w/2+(i%2?10:-128),y=hh/2+(i>1?20:-20),t=`${i+1} ${el.name(h.i)}`;g.font=`${h===m?900:700} 27px sans-serif`;g.strokeText(t,x,y,122);g.fillStyle=h===m?'#fff':INK[h.i];g.fillText(t,x,y,122)})}
   return{root,snd,begin,update,load:p=>Promise.all([snd.load(),(()=>{let a=0,b=0;return Promise.all([loadHorses(v=>p((a=v)*.5+b*.5)),loadTrack(v=>p(a*.5+(b=v)*.5))])})()]).then(()=>{build();p(1)}),ready,clock,
     stop(){on=false;horses=[];marks.forEach(m=>root.remove(m.o));marks=[];root.visible=false;lights.forEach(l=>l.visible=true);snd.stop();round=-1;camOK=false},
     over(win){snd.stop(2);snd.play(win?'win':'lose',{at:.2})},hush(){on=false;snd.blow(0)},

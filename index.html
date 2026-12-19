@@ -150,14 +150,14 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 /* 말 경주 */
 #rc{position:absolute;inset:0;pointer-events:none;color:#fff6e2;text-shadow:0 1px 4px #000a}#rc[hidden]{display:none}#rc button{pointer-events:auto;touch-action:none}
 #rcTop{position:absolute;left:14px;top:calc(env(safe-area-inset-top) + 10px);display:flex;align-items:center;gap:12px;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}#rcPos{font-size:22px;font-weight:800}#rcPl{font-family:"Song Myung",serif;font-weight:400;font-size:74px;line-height:.9;color:#ffd98a;text-shadow:0 2px 0 #5a2f08,0 4px 14px #000}#rcTime{font-size:22px;font-weight:800}
-#rcMap{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 88px);width:132px}#rcList{position:absolute;left:16px;top:calc(env(safe-area-inset-top) + 164px);white-space:pre-line;font-size:14px;font-weight:700;line-height:1.55}
+#rcMap{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 86px);width:min(260px,66vw)}
 #rcBar{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 16px)}#rcSpeed{font-size:15px;font-weight:700;text-align:right}#rcSpeed b{font-size:34px;font-variant-numeric:tabular-nums;margin-right:4px}
 .en{position:relative;height:24px;margin:6px 0 12px;background:#120a06c0;box-shadow:inset 0 0 0 1px #d9b26a,0 2px 10px #0006;border-radius:3px;overflow:hidden}.en i{position:absolute;inset:2px auto 2px 2px;max-width:calc(100% - 4px);width:0;background:linear-gradient(#ffe7a3,#e0a32e 55%,#a8660f)}.en span{position:absolute;left:10px;top:2px;font-size:14px;font-weight:800}.en.full{animation:ef .45s infinite alternate}@keyframes ef{to{box-shadow:inset 0 0 0 2px #fff3c4,0 0 22px #ffc94d}}.en.run i{background:linear-gradient(#fff,#8fe6ff 50%,#2a8fd6)}
 #rcBtn{display:flex;justify-content:space-between;align-items:center}#rcBtn{gap:12px}#rcBoost,#rcJump{flex:1;min-width:0;max-width:130px;height:84px;padding:0;border-radius:4px;font-size:21px;font-weight:900;background:#1c120cd0;color:#cdb892;box-shadow:inset 0 0 0 1px #c99a5280}#rcJump{color:#e8f2ff;background:#14233fd8;box-shadow:inset 0 0 0 1px #8fb4e8a0}#rcJump.on{color:#06203f;background:linear-gradient(#f2fbff,#8fd0ff 55%,#3f8fe0);box-shadow:inset 0 0 0 2px #fff,0 0 28px #7cc4ff}#rcJump:active{transform:scale(.95)}#rcBoost.on{color:#4a2500;background:linear-gradient(#fff0b8,#f2b93c 55%,#c07a14);box-shadow:inset 0 0 0 2px #fff3c4,0 0 26px #ffb52e;animation:cn .4s ease-in-out infinite alternate}
 #rcSpur{--b:0;position:relative;width:124px;height:124px;padding:0;border-radius:50%;font-family:"Song Myung",serif;font-weight:400;font-size:36px;color:#ffe9c4;background:radial-gradient(circle at 38% 30%,#d4452f,#8d1d14 62%,#5c0f0a);box-shadow:inset 0 0 0 3px #e2b663,0 8px 24px #0009}#rcSpur::after{content:"";position:absolute;inset:-18px;border-radius:50%;border:4px solid #ffe2a0;transform:scale(calc(1.18 - .34*var(--b)));opacity:calc(.15 + .85*var(--b))}#rcSpur:active{transform:scale(.95)}#rcSpur:disabled{filter:grayscale(.7)}
 #rcWind{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 50% 46%,#fff0 46%,#cfeeff40 82%,#ffffff70)}.fast #rcWind{opacity:1}
 .rac #pop{top:26%}.rac #rends{white-space:pre-line}.rac #msg{top:30%;bottom:auto}.rac #result{align-items:end;background:linear-gradient(#0a050300 20%,#0a0503b0)}
-@media(max-height:560px){#rcList{display:none}#rcBar{left:auto;width:330px}.rac #msg{top:auto;bottom:20px;left:16px;right:370px;margin:0;width:auto;transform:none}}
+@media(max-height:560px){#rcMap{width:200px;top:calc(env(safe-area-inset-top) + 78px)}#rcBar{left:auto;width:330px}.rac #msg{top:auto;bottom:20px;left:16px;right:370px;margin:0;width:auto;transform:none}}
 .shake{animation:sk .32s}@keyframes sk{20%{transform:translate(-9px,5px)}45%{transform:translate(8px,-5px)}70%{transform:translate(-4px,3px)}}
 @media(prefers-reduced-motion:reduce){.shake,#coin{animation:none}}
 </style>
@@ -203,7 +203,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
       <div id="down" hidden><h2>쓰러졌습니다</h2><button id="coin"><b>코인</b></button><p>코인을 누르면 이어서 합니다</p><div id="downN"></div><button id="giveUp">여기서 끝내기</button></div>
     </div>
     <div id="om" hidden><div id="omTop"><div id="omP0"><i></i><b></b></div><div id="omP1"><i></i><b></b></div></div><div id="omMsg" role="status"></div><div id="omBar"><button id="omUndo">무르기</button><button class="main" id="omPut"></button></div></div>
-    <div id="rc" hidden><div id="rcWind"></div><div id="rcTop"><div id="rcPos"><b id="rcPl">1</b>등</div><div><div id="rcLap"></div><div id="rcTime"></div></div></div><canvas id="rcMap" width="300" height="160" aria-label="경주장 지도"></canvas><div id="rcList"></div>
+    <div id="rc" hidden><div id="rcWind"></div><div id="rcTop"><div id="rcPos"><b id="rcPl">1</b>등</div><div><div id="rcLap"></div><div id="rcTime"></div></div></div><canvas id="rcMap" width="520" height="280" aria-label="경주장 전체 지도"></canvas>
       <div id="rcBar"><div id="rcSpeed"><b id="rcSp">0</b>km/h</div><div class="en"><i id="rcEn"></i><span>힘</span></div><div id="rcBtn"><button id="rcBoost" disabled>부스터</button><button id="rcJump" disabled>점프</button><button id="rcSpur"><span>박차</span></button></div></div></div>
     <div id="clock" hidden></div>
     <div id="pop"></div>
@@ -217,10 +217,10 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
     <div id="result"><div><h2 id="rh"></h2><div id="rt"></div><div id="rends"></div><div id="loot" class="pics" hidden></div><div class="g"><button class="main" id="again">한 번 더</button><button id="move">다시 걸기</button></div></div></div>
   </div>
 </div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./net.js":"./net.js?v=17","./models.js":"./models.js?v=17","./scope.js":"./scope.js?v=17","./fx.js":"./fx.js?v=17","./booth.js":"./booth.js?v=17","./dolls.js":"./dolls.js?v=17","./siege.js":"./siege.js?v=17","./foes.js":"./foes.js?v=17","./stage.js":"./stage.js?v=17","./sound.js":"./sound.js?v=17","./rules.js":"./rules.js?v=17","./omok.js":"./omok.js?v=17","./omok-rules.js":"./omok-rules.js?v=17","./race.js":"./race.js?v=17","./race-path.js":"./race-path.js?v=17","./race-sound.js":"./race-sound.js?v=17","./horse.js":"./horse.js?v=17","./track.js":"./track.js?v=17"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./net.js":"./net.js?v=18","./models.js":"./models.js?v=18","./scope.js":"./scope.js?v=18","./fx.js":"./fx.js?v=18","./booth.js":"./booth.js?v=18","./dolls.js":"./dolls.js?v=18","./siege.js":"./siege.js?v=18","./foes.js":"./foes.js?v=18","./stage.js":"./stage.js?v=18","./sound.js":"./sound.js?v=18","./rules.js":"./rules.js?v=18","./omok.js":"./omok.js?v=18","./omok-rules.js":"./omok-rules.js?v=18","./race.js":"./race.js?v=18","./race-path.js":"./race-path.js?v=18","./race-sound.js":"./race-sound.js?v=18","./horse.js":"./horse.js?v=18","./track.js":"./track.js?v=18"}}</script>
 <script>
 setTimeout(()=>{if(!window.game)document.getElementById('note').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'},12000);
 </script>
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>
