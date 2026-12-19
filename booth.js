@@ -9,8 +9,8 @@ const ROW_Y=[-.62,-.04,.54], ITEM_Z=.15;
 // 선반에 매다는 점수표
 const tagMats={};
 function tagMat(n){if(tagMats[n])return tagMats[n];const c=document.createElement('canvas');c.width=256;c.height=160;const g=c.getContext('2d');
-  g.beginPath();g.roundRect(8,8,240,144,40);g.fillStyle=n>=10?'#ffd92e':n>=5?'#e8382f':'#ffffff';g.fill();g.lineWidth=12;g.strokeStyle='#17191c';g.stroke();
-  g.fillStyle=n>=5&&n<10?'#ffffff':'#17191c';g.font='900 100px "Noto Sans KR",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n+'점',128,88,216);
+  g.beginPath();g.roundRect(8,8,240,144,40);g.fillStyle=n>=10?'#f2b93c':n>=5?'#a31d1d':'#15181c';g.fill();g.lineWidth=16;g.strokeStyle='#08090b';g.stroke();g.lineWidth=7;g.strokeStyle='#d9ab4c';g.stroke();
+  g.fillStyle=n<10?'#fff3d9':'#17191c';g.font='900 100px "Noto Sans KR",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n+'점',128,88,216);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return tagMats[n]=new THREE.MeshBasicMaterial({map:t,transparent:true})}
 const tagGeo=new THREE.PlaneGeometry(.232,.145);
 
