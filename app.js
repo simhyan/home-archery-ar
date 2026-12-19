@@ -4,7 +4,7 @@ import {V,FACE_R,BUTT_R,FACE_Z,COLORS,RING,drawFace,makeTarget,makeArrow,makeBow
 import {makeScope} from './scope.js';
 import {makeBalloons,makeConfetti} from './fx.js';
 import {makeBooth,makeGun,makeCork,prizePics} from './booth.js';
-import {SHOTS,ENDS,TIME,CORKS,PRIZES,RULE_NAMES,sum,liveOf,newGame,addPlayer,reduce} from './rules.js';
+import {SHOTS,ENDS,TIME,PRIZES,timed,limitOf,RULE_NAMES,sum,liveOf,newGame,addPlayer,reduce} from './rules.js';
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), num=v=>Number.isFinite(v)?v:0;
 
@@ -24,7 +24,7 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x9a9a88,2.2));
 const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(2,6,4);scene.add(sun);
 const{target,mover,disc,stand,shade}=makeTarget(),{bow,arch,poseBow,sight}=makeBow(),{gun,pose:poseGun}=makeGun(),field=makeField(),scope=makeScope();
 const confetti=makeConfetti(),bal=makeBalloons((o,c)=>{confetti.burst(o.getWorldPosition(V()),[c,'#ffffff'],26,target.scale.x);sound('pop');buzz(40)});
-const booth=makeBooth((o,k)=>{confetti.burst(o.getWorldPosition(V()),['#ffd92e','#e8382f','#41b7e6','#ffffff'],50,target.scale.x);sound('cheer');buzz([50,40,90]);popText(PRIZES[k].name)});
+const booth=makeBooth((o,k)=>{confetti.burst(o.getWorldPosition(V()),['#ffd92e','#e8382f','#41b7e6','#ffffff'],50,target.scale.x);sound('cheer');buzz([50,40,90]);popText(`${PRIZES[k].name.replace(' 인형','')} +${PRIZES[k].pts}`)});
 mover.add(bal.group,booth.group);bow.add(scope.group,gun);scene.add(target,bow,field,confetti.mesh);
 function resize(){if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
   camera.fov=S.mode==='cam'?(innerHeight>innerWidth?62:40):38;camera.updateProjectionMatrix()}
@@ -43,7 +43,7 @@ const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // 실제 벽에 걸 때는 과녁을 k배로 줄여 먼 거리에서 본 크기로 만든다. vd()는 그렇게 본 거리(m)
 const vd=()=>flat(S.head,target.position)/S.k, prize=()=>G.rule==='prize';
 const faceCenter=()=>mover.localToWorld(V(0,0,FACE_Z));
-const holdTime=()=>G.rule==='time'?.35:prize()?1.1:1.6;
+const holdTime=()=>G.rule==='time'?.35:prize()?.45:1.6;
 
 // ---------- 판 관리(규칙은 rules.js) ----------
 const names=()=>[$('n1').value,$('n2').value];
@@ -76,11 +76,11 @@ const net=createNet({
 function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};clearArrows();if(S.mode)quit();lobby();$('roomMsg').textContent=why}
 
 // ---------- 첫 화면 ----------
-const RULE_MSG={classic:'3발씩 3회전. 가운데가 10점입니다.',move:'과녁이 좌우로 움직입니다. 조금 앞을 겨누세요.',balloon:'작은 풍선일수록 점수가 높습니다.',time:'30초 동안 마음껏 쏩니다. 처음 당길 때 시간이 갑니다.',prize:'선반의 상품을 떨어뜨리면 가집니다. 10발씩, 머리를 맞히면 잘 넘어갑니다.'};
+const RULE_MSG={classic:'3발씩 3회전. 가운데가 10점입니다.',move:'과녁이 좌우로 움직입니다. 조금 앞을 겨누세요.',balloon:'작은 풍선일수록 점수가 높습니다.',time:'30초 동안 마음껏 쏩니다. 처음 당길 때 시간이 갑니다.',prize:'선반의 상품을 떨어뜨리면 가집니다. 1분 동안 마음껏 쏘고, 머리를 맞히면 잘 넘어갑니다.'};
 // 받은 상품은 이 폰에 모아 둔다
 const bag=()=>{try{const a=JSON.parse(localStorage.getItem('archery-prizes')||'[]');return PRIZES.map((_,i)=>Math.max(0,+a[i]||0))}catch{return PRIZES.map(()=>0)}};
 function keep(k){const a=bag();a[k]++;try{localStorage.setItem('archery-prizes',JSON.stringify(a))}catch{}}
-function pics(el,counts,all){el.textContent='';const P=prizePics();counts.forEach((n,k)=>{if(!n&&!all)return;const f=document.createElement('figure'),i=new Image(),c=document.createElement('figcaption');i.src=P[k]||'';i.alt='';if(!n)f.className='no';c.textContent=n?`${PRIZES[k].name} ${n}`:PRIZES[k].name;f.append(i,c);el.append(f)})}
+function pics(el,counts,all){el.textContent='';const P=prizePics();counts.forEach((n,k)=>{if(!n&&!all)return;const f=document.createElement('figure'),i=new Image(),c=document.createElement('figcaption');i.src=P[k]||'';i.alt='';if(!n)f.className='no';c.append(PRIZES[k].name,document.createElement('br'),`${PRIZES[k].pts}점`+(n?`, ${n}개`:''));f.append(i,c);el.append(f)})}
 $('bagBtn').onclick=()=>{pics($('bagList'),bag(),true);$('bag').hidden=false};$('bagClose').onclick=()=>$('bag').hidden=true;
 function lobby(){const k=S.kind,inRoom=k==='net'&&!!net.code&&G.players.length>0,own=k!=='net'||inRoom&&net.isHost,rule=k==='net'&&inRoom?G.rule:S.rule;
   document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
@@ -115,28 +115,28 @@ function screenNow(){if(!S.mode)return'home';if(!S.placed)return'scan';if(!S.con
   if(S.hold>0||flights.length)return'watch';if(G.phase==='play')return mine(cur())?'aim':'watch';return G.phase}
 function show(s){if(s===S.screen)return;S.screen=s;press=null;S.draw=0;
   $('home').hidden=s!=='home';$('hud').hidden=s==='home';const play=['aim','watch','break'].includes(s);
-  $('board').style.visibility=play?'':'hidden';$('pow').hidden=s!=='aim'||prize();$('snap').hidden=s!=='scan';$('moveBtn').hidden=!play||S.mode==='practice';$('clock').hidden=!(play&&G.rule==='time');
+  $('board').style.visibility=play?'':'hidden';$('pow').hidden=s!=='aim'||prize();$('snap').hidden=s!=='scan';$('moveBtn').hidden=!play||S.mode==='practice';$('clock').hidden=!(play&&timed(G));
   $('freeBar').hidden=s!=='scan'&&s!=='adjust';$('adjBar').hidden=s!=='adjust';$('redo').hidden=S.mode==='practice';$('nextBar').hidden=s!=='break';$('result').hidden=s!=='result';
   if(s==='break')$('next').textContent=G.pend?'한 발 승부 시작':G.setMode?'다음 세트':'화살 뽑고 다음 회전';
   if(s==='result')finish();board()}
 const scoreOf=r=>r<=FACE_R?Math.max(1,10-Math.floor(r/(FACE_R/10)-1e-9)):0;
 const nm=p=>!p.named&&mine(p)&&S.kind==='net'?'나':p.name;
 function chip(s){const c=document.createElement('span');c.className='chip';if(s){c.textContent=s.x?'X':s.n||'M';const b=s.n?RING[s.n-1]:'#fff';c.style.cssText=`background:${b};color:${b==='#17242b'?'#fff':'#101a20'};border-color:#101a20`}return c}
-function board(){const rows=$('rows');rows.textContent='';const many=G.players.length>1,time=G.rule==='time'||prize(),lastSo=G.players.some(p=>p.so.length);
+function board(){const rows=$('rows');rows.textContent='';const many=G.players.length>1,time=timed(G),lastSo=G.players.some(p=>p.so.length);
   const e=G.phase==='play'?G.ends:Math.max(0,G.ends-1),so=G.so||(G.phase==='result'&&lastSo?{n:Math.max(...G.players.map(p=>p.so.length))}:null);
   const now=p=>so?p.so.slice(-1):time?p.shots:p.shots.slice(e*SHOTS,e*SHOTS+SHOTS);
   G.players.forEach((p,i)=>{const r=document.createElement('div');r.className='row'+(p.off?' off':'')+(many&&G.phase==='play'&&i===G.turn?' turn':'');
     if(many){const n=document.createElement('b');n.textContent=nm(p);n.style.borderColor=COLORS[i%4];r.append(n)}
-    if(time){const c=document.createElement('span');c.className='cnt';c.textContent=prize()?`${CORKS-p.shots.length}발 남음`:`${p.shots.length}발`;r.append(c)}
+    if(time){const c=document.createElement('span');c.className='cnt';c.textContent=prize()?`상품 ${p.loot.length}개`:`${p.shots.length}발`;r.append(c)}
     else if(so)r.append(chip(p.so[so.n-1]));
     else for(let k=0;k<SHOTS;k++)r.append(chip(p.shots[e*SHOTS+k]));
     const t=document.createElement('span');t.className='tot';t.textContent=G.setMode?p.sp:sum(p.shots);r.append(t);rows.append(r)});
-  const where=G.so?'한 발 승부':prize()?'인형 사격':time?'30초':G.setMode?`${e+1}세트, 먼저 6점`:`${e+1}/${ENDS}회전`;
+  const where=G.so?'한 발 승부':prize()?'인형 사격 1분':time?'30초':G.setMode?`${e+1}세트, 먼저 6점`:`${e+1}/${ENDS}회전`;
   $('info').textContent=`${where}, ${S.dist.toFixed(1)}m`+(G.useWind?`, 바람 ${G.wind<0?'←':'→'} ${Math.abs(G.wind).toFixed(1)}`:'');
   const g=$('mini').getContext('2d');g.clearRect(0,0,276,276);$('mini').hidden=G.rule==='balloon'||prize();drawFace(g,138,118);
   G.players.forEach((p,i)=>now(p).forEach(s=>{if(!s?.p)return;g.beginPath();g.arc(138+s.p.x/FACE_R*118,138-s.p.y/FACE_R*118,10,0,7);g.fillStyle=COLORS[i%4];g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke()}))}
 function finish(){sound('win');const ps=live();$('loot').hidden=!prize();if(prize()){const w=S.kind==='net'?ps.filter(mine):G.win.length===1?[G.players[G.win[0]]]:ps,c=PRIZES.map(()=>0);w.forEach(p=>p.loot.forEach(k=>c[k]++));pics($('loot'),c,false)}
-  if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best3-${G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
+  if(G.players.length<2){const top=sum(ps[0].shots),key=`archery-best4-${G.rule}-${Math.round(S.dist)}-${G.size}${G.useWind?'w':''}`;let best=0;
     try{best=+localStorage.getItem(key)||0;if(top>best)localStorage.setItem(key,top)}catch{}
     $('rh').textContent=`${RULE_NAMES[G.rule]} ${S.dist.toFixed(1)}m 기록`;$('rt').textContent=`${top}점`;
     $('rends').textContent=(prize()?`상품 ${ps[0].loot.length}개를 받았습니다. `:G.rule==='time'?`${ps[0].shots.length}발 쐈습니다. `:'90점 만점. ')+(top>best&&best?`최고 기록을 ${top-best}점 넘었습니다.`:top>best?'이 거리 첫 기록입니다.':`이 거리 최고 기록은 ${best}점입니다.`);return}
@@ -163,7 +163,7 @@ function remoteShot(m){const a=vec(m.a,90),v=vec(m.v,70);S.spy=null;if(!a||!v||!
 // 상대가 겨누는 모습을 조준경으로 같이 본다
 function remoteAim(m){const a=vec(m.a,90);if(!a||!S.placed||!Array.isArray(m.q)||m.q.length<4)return;const q=new THREE.Quaternion(...m.q.slice(0,4).map(num));if(q.length()<.5)return;
   a.multiplyScalar(S.k).applyQuaternion(target.quaternion).add(target.position);q.normalize().premultiply(target.quaternion);const d=clamp(num(m.d),0,1);
-  S.spy=S.spy||{p:a.clone(),q:q.clone()};Object.assign(S.spy,{tp:a,tq:q,d,t:clock});S.m=num(m.m);if(Number.isFinite(m.tl))S.tl=clamp(m.tl,0,TIME)}
+  S.spy=S.spy||{p:a.clone(),q:q.clone()};Object.assign(S.spy,{tp:a,tq:q,d,t:clock});S.m=num(m.m);if(Number.isFinite(m.tl))S.tl=clamp(m.tl,0,limitOf(G))}
 function streamAim(dt){if(S.kind!=='net'||S.screen!=='aim')return;S.spyT-=dt;const on=S.draw>.02;if(S.spyT>0||!on&&!S.spyOn)return;S.spyT=.08;S.spyOn=on;
   const iq=rel(),r3=v=>+v.toFixed(4);send({t:'aim',a:S.head.clone().sub(target.position).applyQuaternion(iq).divideScalar(S.k).toArray().map(r3),q:iq.multiply(S.quat).toArray().map(v=>+v.toFixed(5)),d:r3(S.draw),m:r3(S.m),tl:r3(S.tl)})}
 function lookQuat(from,to){return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(from,to,V(0,1,0)))}
@@ -220,7 +220,7 @@ function sound(k,v=0){if(!ac)return;const t=ac.currentTime;
 // ---------- 손가락 ----------
 const ui=$('ui');
 ui.addEventListener('pointerdown',e=>{if(e.target.closest('button,label,input,#home,#result')||press)return;
-  if(S.screen!=='aim'||S.blocked||G.rule==='time'&&S.tl<=0)return;press={id:e.pointerId,y:e.clientY,x:e.clientX,py:e.clientY,full:false,step:0};if(prize())S.draw=1;try{ui.setPointerCapture(e.pointerId)}catch{}});
+  if(S.screen!=='aim'||S.blocked||timed(G)&&S.tl<=0)return;press={id:e.pointerId,y:e.clientY,x:e.clientX,py:e.clientY,full:false,step:0};if(prize())S.draw=1;try{ui.setPointerCapture(e.pointerId)}catch{}});
 ui.addEventListener('pointermove',e=>{
   if(S.mode==='practice'){
     if(e.pointerType==='mouse'){S.yaw=-(e.clientX/innerWidth-.5)*.5;S.pitch=-(e.clientY/innerHeight-.5)*.4}
@@ -374,7 +374,7 @@ function update(dt){
   $('pow').firstElementChild.style.transform=`scaleY(${S.draw})`;$('pow').classList.toggle('full',S.draw>=1)}
 
 // 30초 방식: 쏘는 폰이 시간을 잰다
-function timer(dt,s){if(G.rule!=='time'||G.phase!=='play')return;const k=`${G.round}:${G.turn}`;if(S.tKey!==k){S.tKey=k;S.tl=TIME;S.tOn=S.up=false}
+function timer(dt,s){if(!timed(G)||G.phase!=='play')return;const k=`${G.round}:${G.turn}`;if(S.tKey!==k){S.tKey=k;S.tl=limitOf(G);S.tOn=S.up=false}
   if(mine(cur())){if(press&&s==='aim')S.tOn=true;if(S.tOn&&S.confirmed){const b=Math.ceil(S.tl);S.tl=Math.max(0,S.tl-dt);const n=Math.ceil(S.tl);if(n<b&&n<=5&&n>0)sound('beep')}
     if(S.tl<=0&&!flights.length&&!S.up){S.up=true;press=null;S.draw=0;sound('win');send({t:'timeup'})}}
   const t=String(Math.ceil(S.tl)),e=$('clock');if(e.textContent!==t)e.textContent=t;e.classList.toggle('low',S.tl<=5)}
