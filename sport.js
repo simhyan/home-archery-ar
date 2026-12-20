@@ -10,12 +10,12 @@ export const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),num=v=>Number.isFinite(v)?
 export const gauss=(s=1)=>{let t=0;for(let i=0;i<6;i++)t+=Math.random();return(t-3)*1.41*s};
 const MAKE={baseball:createBaseball,soccer:createSoccer,basket:createBasket},CLOCK=15;
 
-export function createSport({scene,camera,lights,getAc,buzz,send,popText,el}){
+export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}){
   const root=new THREE.Group();root.visible=false;scene.add(root);const snd=createSportSound(getAc),games={},tex={},cvs=el.cv,g2=cvs.getContext('2d');
   let cur=null,key='',me=0,count=1,level=1,isHost=true,round=-1,on=false,hushed=false,photo=false;
   // ---------- 그림과 도구 ----------
   const loader=new THREE.TextureLoader(),loads={};
-  const K={THREE,camera,snd,buzz,tex,el,get me(){return me},get level(){return level},get photo(){return photo},get count(){return count},get net(){return el.net()},name:i=>el.name(i),pop:t=>popText(t),cpu:i=>isCpu(i),
+  const K={imp,THREE,camera,snd,buzz,tex,el,get me(){return me},get level(){return level},get photo(){return photo},get count(){return count},get net(){return el.net()},name:i=>el.name(i),pop:t=>popText(t),cpu:i=>isCpu(i),
     act:a=>deed('a',a),reply:d=>deed('d',d),post:m=>post(m),finish:r=>{if(isHost&&!ended){ended=true;send({t:'fin',r})}},
     // 선수: 8칸짜리 그림판. 늘 카메라를 보고 선다
     actor(name,tall){const sheet=n=>{const t=tex[n].clone();t.needsUpdate=true;t.repeat.set(.25,.5);return t},ts={},u={uJ:{value:new THREE.Color()},uK:{value:0},uS:{value:1}};let t=ts[name]=sheet(name);const mt=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.25,side:THREE.DoubleSide}),m=new THREE.Mesh(new THREE.PlaneGeometry(tall*.75,tall).translate(0,tall*(.5-12/512),0),mt);

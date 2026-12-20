@@ -57,7 +57,7 @@ export function drive(h,dt,items,level,lead){const[fastest,wit,grip]=SKILL[level
   if(h.en>=100&&!h.fin&&h.slow<=0&&![0,12,24,36].some(d=>bend(h.s+d))&&(h.s*.21+h.k)%1<.6*wit)fire(h)}
 
 // ---------- 보이는 부분 ----------
-export function createRace({scene,camera,lights,getAc,buzz,send,popText,el}){
+export function createRace({imp,scene,camera,lights,getAc,buzz,send,popText,el}){
   const root=new THREE.Group(),snd=createRaceSound(getAc);root.visible=false;scene.add(root);
   let track=null,own=null,fp=0,gate=null,horses=[],view=[],items=[],marks=[],things=null,round=-1,on=false,hostMe=true,meI=0,nH=1,level=1,T=-COUNT,tick=0,sent=false,goalT=[0,0,0,0],firstGoal=0,lastN=9,lastPl=0,mini=false,time=0,camP=V(),camL=V(),camOK=false,snort=3,cheer=0,fov=62,full=false,fresh=false,beat=0,was=false,inp={st:0,gas:0,brk:0},look=0;
   const auto=new Set(); // 경주 도중 화면을 나간 사람의 말. 컴퓨터가 이어 달린다
@@ -71,13 +71,13 @@ export function createRace({scene,camera,lights,getAc,buzz,send,popText,el}){
   const human=i=>i<nH&&!el.off(i)&&!auto.has(i),order=()=>[...horses].sort((a,b)=>a.fin&&b.fin?goalT[a.i]-goalT[b.i]:a.fin?-1:b.fin?1:b.s-a.s);
   const near=h=>{const d=h.s-me().s;return{gain:1/(1+Math.abs(d)*.22+Math.abs(h.x-me().x)*.12),pan:clamp((h.x-me().x)*.16,-.9,.9)}};
   function goal(i,t){if(goalT[i])return;goalT[i]=t;horses[i].fin=1;firstGoal||=T;if(i===meI){const pl=order().findIndex(h=>h.i===i)+1;popText(`${pl}등!`);snd.play('cheer',{gain:.9});buzz([60,50,60])}}
-  function mine(k,v){if(k==='shoe'){snd.play('shoe',{gain:.8});buzz(20)}if(k==='rail'){snd.play('bump');buzz([50,20,50])}if(k==='mud'){snd.play('mud');buzz([30,30,60]);popText('진흙!')}if(k==='fine'){popText('멋진 점프!');snd.play('shoe',{gain:.5,rate:1.25});buzz(25)}if(k==='knock'){marks[v].tip=1;snd.play('bump');snd.play('mud',{gain:.6,at:.04});popText('걸렸다!');buzz([60,30,90])}if(k==='land'){for(const t of[0,.06,.13])snd.play('hoof',{gain:1,rate:.82,at:t});buzz(15)}if(k==='bump'){snd.play('bump',{gain:.7});buzz(25)}if(k==='goal'){const t=T-v;goal(meI,t);if(!hostMe)send({t:'rh',r:round,h:pack(me()),f:t})}}
+  function mine(k,v){if(k==='shoe'){snd.play('shoe',{gain:.8});buzz(20)}if(k==='rail'){snd.play('bump');imp.play('crash',{gain:.6});imp.hit(3,{p:[60,20,60]})}if(k==='mud'){snd.play('mud');imp.play('clod');imp.hit(2,{p:[30,30,60]});popText('진흙!')}if(k==='fine'){popText('멋진 점프!');snd.play('shoe',{gain:.5,rate:1.25});buzz(25)}if(k==='knock'){marks[v].tip=1;snd.play('bump');snd.play('mud',{gain:.6,at:.04});popText('걸렸다!');imp.play('crash',{gain:1.1});imp.play('thump');imp.hit(3,{p:[70,30,110]})}if(k==='land'){for(const t of[0,.06,.13])snd.play('hoof',{gain:1,rate:.82,at:t});imp.play('thump',{gain:.8});imp.hit(2,{p:[40]})}if(k==='bump'){snd.play('bump',{gain:.7});imp.play('puk',{gain:.8});imp.hit(2,{p:[45]})}if(k==='goal'){const t=T-v;goal(meI,t);if(!hostMe)send({t:'rh',r:round,h:pack(me()),f:t})}}
   const pack=h=>[+h.s.toFixed(2),+h.x.toFixed(2),+h.v.toFixed(2),+h.boost.toFixed(1),h.spurs,h.jumps,+h.a.toFixed(2)];
   const take=(h,a)=>{if(!Array.isArray(a))return;h.ns=num(a[0]);h.nx=num(a[1]);h.v=clamp(num(a[2]),0,40);h.boost=clamp(num(a[3]),0,BOOST);h.far=num(a[4]);h.farJ=num(a[5]);h.na=num(a[6]);if(Math.abs(h.ns-h.s)>12)h.s=h.ns};
   const follow=(h,dt)=>{h.s+=h.v*dt;if(h.ns!=null){h.ns+=h.v*dt;const k=1-Math.exp(-dt*6);h.s+=(h.ns-h.s)*k;const x=h.x;h.x+=(h.nx-h.x)*k;h.side=(h.x-x)/Math.max(dt,.001);const a=h.a;h.a+=((h.na||0)-h.a)*k;h.w=(h.a-a)/Math.max(dt,.001)-curve(h.s)*h.v}h.tap+=dt;if(h.far!==h.spurs){h.spurs=h.far;h.tap=0}if(h.farJ!=null&&h.farJ!==h.jumps){h.jumps=h.farJ;h.air=0}fly(h,dt)};
   function step(dt){const t0=T;T+=dt;
     if(T<0){const n=Math.ceil(-T);if(n<lastN&&n<=3){lastN=n;popText(String(n));snd.play('ready');buzz(15)}return}
-    if(t0<0){popText('출발!');snd.play('gate');snd.play('go',{at:.1});snd.play('cheer',{at:.3,gain:.5});buzz(80)}
+    if(t0<0){popText('출발!');snd.play('gate');snd.play('go',{at:.1});snd.play('cheer',{at:.3,gain:.5});imp.play('crash',{gain:.5});imp.hit(2,{p:[80]})}
     const lead=Math.max(...horses.filter(h=>human(h.i)).map(h=>h.s));
     for(const h of horses){const i=h.i;if(i===meI){h.st+=(inp.st-h.st)*Math.min(1,dt*9);if(inp.gas&&!h.gas&&!h.fin){h.spurs++;h.tap=0;snd.play('spur',{gain:.8});buzz(15)}h.gas=inp.gas;h.brk=inp.brk;stepHorse(h,dt,horses,items,mine)}else if(human(i)||!hostMe)follow(h,dt);else{drive(h,dt,items,level,lead);stepHorse(h,dt,horses,items,(k,v)=>{if(k==='goal')goal(i,T-v);if(k==='knock'){marks[v].tip=1;snd.play('bump',{...near(h),gain:near(h).gain*.8})}})}}
     const m=me(),pl=order().findIndex(h=>h===m)+1;if(pl<lastPl&&!m.fin&&T>4){snd.play('full',{gain:.35,rate:1.2,gap:2})}lastPl=pl;
@@ -133,7 +133,7 @@ export function createRace({scene,camera,lights,getAc,buzz,send,popText,el}){
     over(win){snd.stop(2);snd.play(win?'win':'lose',{at:.2})},hush(){on=false;snd.blow(0)},
     gas(v){inp.gas=v?1:0},brake(v){if(v&&!inp.brk&&on&&T>0&&!me()?.fin)snd.play('snort',{gain:.7,rate:.85});inp.brk=v?1:0},steer(v){inp.st=clamp(num(v),-1,1)},
     jump(){const h=me();if(on&&h&&T>=0&&jump(h)){snd.play('snort',{gain:.6});snd.play('boost',{gain:.22,rate:1.7});buzz(18)}},
-    boost(){const h=me();if(on&&h&&T>=0&&fire(h)){snd.play('boost');snd.play('neigh2',{at:.15,gain:.6});popText('부스터!');buzz([40,30,120])}},
+    boost(){const h=me();if(on&&h&&T>=0&&fire(h)){snd.play('boost');snd.play('neigh2',{at:.15,gain:.6});popText('부스터!');imp.play('thump',{gain:1.1});imp.hit(3,{light:.12,p:[40,30,120]})}},
     onHorse(i,m){if(hostMe&&on&&m.r===round&&horses[i]&&i!==meI){if(m.q){auto.add(i);horses[i].ns=null;return}auto.delete(i);take(horses[i],m.h);if(num(m.f)>0)goal(i,num(m.f))}},
     onState(m){if(hostMe||!on||m.r!==round||!Array.isArray(m.h))return;const d=num(m.c)-T;if(fresh&&num(m.c)>2&&T<num(m.c)-2){const a=m.h[meI]||[],h=me();h.s=num(a[0]);h.x=h.tx=num(a[1]);h.v=num(a[2]);h.a=num(a[6]);if((m.g||[])[meI]>0)goal(meI,num(m.g[meI]));camOK=false}fresh=false; // 도중에 다시 들어왔으면 컴퓨터가 달리던 자리에서 이어받는다
       T+=Math.abs(d)>.5?d:d*.15;m.h.forEach((a,i)=>{if(i!==meI&&horses[i])take(horses[i],a)});(m.g||[]).forEach((t,i)=>{if(i!==meI&&t>0)goal(i,num(t))})},

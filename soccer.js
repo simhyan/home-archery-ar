@@ -43,7 +43,7 @@ export function createSoccer(K){
     if(n[0]>=5&&n[1]>=5){if(n[0]===n[1]&&s[0]!==s[1]||n[0]>=12&&n[0]===n[1])D.over=true}else if(s[0]>s[1]+left[1]||s[1]>s[0]+left[0])D.over=true;if(D.over)r.show+=1;return r};
   G.rank=D=>[0,1].map(i=>[i,D.kicks[i].reduce((a,b)=>a+b,0),D.kicks[i].length]).sort((a,b)=>b[1]-a[1]);
   // ---------- 화면 ----------
-  const isK=d=>d&&d.att===K.me,isG=d=>d&&d.def===K.me;
+  let stopT=0;const isK=d=>d&&d.att===K.me,isG=d=>d&&d.def===K.me;
   const cam=k=>{const L=Math.hypot(sp.x,sp.z),b=K.camera.aspect<1?7:6.8,x=sp.x*(1+b/L),z=sp.z*(1+b/L),dist=Math.hypot(x,z),wide=2*Math.atan((GW+1.1+Math.abs(sp.x)*.12)/dist)*180/Math.PI;K.cam(x,2.9,z,0,K.camera.aspect<1?-.1:.05,0,K.fov(33,Math.max(wide,29)),k)};
   G.begin=()=>{last=''};
   G.onTurn=d=>{A=res=null;G.shown=0;swipe=null;done=false;dive=null;landed=false;late=0;sp={x:d.x,z:d.z};ball.reset();ball.put(sp.x,RB,sp.z);ball.seen=true;cam(1);pts.length=0;const w=wallAt(d);wall.forEach((a,i)=>{a.o.visible=d.fk;a.at(w.x+(i-1.5)*.5,w.z);a.cell(i)});kick.o.visible=true;K.snd.play('whistle',{gain:.7,at:.2});
@@ -59,8 +59,8 @@ export function createSoccer(K){
   function ripple(dt){if(nt<=0)return;nt-=dt;const p=net.geometry.attributes.position,k=nt>0?Math.sin((.9-nt)*15)*Math.exp(-(.9-nt)*4.2):0,push=nt>0?Math.exp(-(.9-nt)*3):0;for(let i=0;i<p.count;i++){const x=base[i*3],y=base[i*3+1],z=base[i*3+2],w=Math.exp(-((x-np[0])**2+(y-np[1])**2)/.9)*(z<-.4?1:.15);p.setXYZ(i,x,y,z-w*(.55*push+.18*k))}p.needsUpdate=true}
   const TX={goal:'골!',save:'막았다!',miss:'빗나갔다',post:'골대!',wall:'벽에 막혔다'};
   function start(r,d){res=r;G.shown=0;late=0;if(r.d&&!dive)dive=r.d;const me=isK(d)?1:isG(d)?-1:0;K.pop(TX[r.k]);
-    if(r.k==='goal'){nt=.9;np=[A.x,A.y];K.snd.play('net');K.snd.play('roar',{at:.08});K.shake=.6;K.buzz(me>0?[50,30,80]:40)}else if(r.k==='save'){K.snd.play('save');K.snd.play('cheer',{at:.1});K.flash(new THREE.Vector3(A.x,A.y,.1),1.2);K.shake=.5;K.buzz(me<0?[50,30,80]:40)}else if(r.k==='post'){K.snd.play('post');K.snd.play('ooh',{at:.15});K.shake=.5}else{if(r.k==='wall')K.snd.play('save');K.snd.play('ooh',{at:.1})}}
-  G.update=(dt,s)=>{const{T,phase,d}=s;clock+=dt;if(!d)return;if(!dive&&s.pre?.d&&!isG(d))dive=s.pre.d;ripple(dt);cam(1-Math.exp(-dt*5));K.bar('');
+    if(r.k==='goal'){nt=.9;np=[A.x,A.y];K.snd.play('net');K.snd.play('roar',{at:.08});K.shake=.6;stopT=.06;K.imp.play('thump',{gain:1.1});K.imp.hit(3,{light:me>0?.22:0,p:me>0?[50,30,80]:[40]})}else if(r.k==='save'){K.snd.play('save');K.snd.play('cheer',{at:.1});K.flash(new THREE.Vector3(A.x,A.y,.1),1.2);K.shake=.5;stopT=.08;K.imp.play('puk',{gain:1.2});K.imp.play('thump');K.imp.hit(3,{p:me<0?[60,30,80]:[40]});K.puff(A.x,A.y,.2,9,'#ffffff',2.2)}else if(r.k==='post'){K.snd.play('post');K.snd.play('ooh',{at:.15});K.shake=.5;stopT=.07;K.imp.play('clang');K.imp.hit(3,{p:[30,20,90]});K.flash(new THREE.Vector3(A.x,A.y,.1),.9)}else{if(r.k==='wall'){K.snd.play('save');stopT=.05;K.imp.play('puk');K.imp.hit(2,{p:[45]})}K.snd.play('ooh',{at:.1})}}
+  G.update=(dt,s)=>{const{T,phase,d}=s;clock+=dt;if(!d)return;if(!dive&&s.pre?.d&&!isG(d))dive=s.pre.d;if(stopT>0){stopT-=dt;dt=0}ripple(dt);cam(1-Math.exp(-dt*5));K.bar('');
     const t=phase==='a'?T:-1,end=G.len(A||{T:9});
     // 키커: 비스듬히 달려와 찬다
     const L=Math.hypot(sp.x,sp.z),bx=sp.x/L,bz=sp.z/L,k=clamp(t/RUN,0,1),kx=sp.x-.34+mix(K.camera.aspect<1?-.62:-1.5,0,ease(k))+bx*mix(2.3,.25,ease(k)),kz=sp.z+bz*mix(2.3,.28,ease(k))+.02;kick.at(t>RUN+.9?kx:kx,kz);
@@ -68,7 +68,7 @@ export function createSoccer(K){
     const sw=res&&res.k==='wall'?mix(0,1,1):0;
     // 공
     ball.hot=0;let spin=0;
-    if(t>=RUN&&A){const tt=t-RUN,u=tt/A.T;if(!landed){landed=true;K.snd.play('kick',{gain:.7+A.p*.4});K.puff(sp.x,.05,sp.z,8,'#4f8f45',1.6);K.buzz(20)}
+    if(t>=RUN&&A){const tt=t-RUN,u=tt/A.T;if(!landed){landed=true;K.snd.play('kick',{gain:.7+A.p*.4});K.puff(sp.x,.05,sp.z,8,'#4f8f45',1.6+A.p);K.imp.play('thump',{gain:.6+A.p*.6});K.imp.hit(A.p>.6?2:1,{p:[25+Math.round(A.p*45)]})}
       const stop=res&&res.k==='wall'?res.u:1;spin=-24;if(A.p>.75)ball.hot=0xffc27a;
       if(u<=stop||!res)ball.put(...path(A,sp,Math.min(u,res?stop:1.0)));
       else{const q=G.shown;if(res.k==='goal'){const z=-Math.min(1.75,q*9),y=q<.2?A.y:Math.max(RB,A.y-4.9*(q-.2)**2);ball.put(clamp(A.x,-3.5,3.5),y,z);spin=q<.4?-12:0}

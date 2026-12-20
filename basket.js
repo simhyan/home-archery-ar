@@ -52,17 +52,17 @@ export function createBasket(K){
   G.move=(x,y)=>{if(g0<0||!last)return;const u=unit(),h=K.px(0,RIM,0),p=onScr(dot);dot=[(p[0]+(x-last[0])*1.25-h[0])/u,(p[1]+(y-last[1])*1.25-h[1])/u];last=[x,y]};
   G.up=(x,y,cancel)=>{if(g0<0)return;if(cancel&&x<0){g0=-1;return}if(g0<.12){g0=-1;return}shoot()};
   function shoot(){const w=W(),[ex,ey]=gap().map(v=>v/w),q=Math.hypot(ex,ey),perfect=q<FINE;g0=-1;shots++;const b=cur;cur=null;b.st=1;b.t=0;b.in=0;b.touch=0;b.fl=0;b.p3=handAt();b.sp=spot;b.late=t;
-    const[off,side]=aimMiss(ex,ey),v=launch(b.p3,off,side);b.f={p:[...b.p3],v,in:0};b.perfect=perfect;b.scored=false;pose=.001;cool=.45;K.snd.play('throw',{gain:.5});K.buzz(perfect?[12,20,20]:10);
+    const[off,side]=aimMiss(ex,ey),v=launch(b.p3,off,side);b.f={p:[...b.p3],v,in:0};b.perfect=perfect;b.scored=false;pose=.001;cool=.45;K.snd.play('throw',{gain:.5});K.imp.vib(1,perfect?[15,20,28]:[18]);
     msg=perfect?'완벽!':q<OK?'':Math.abs(ex)>Math.abs(ey)?(ex<0?'왼쪽으로 빗나갔어요':'오른쪽으로 빗나갔어요'):ey>0?'짧아요':'길어요';msgT=.8;if(++n%PER===0){from=spot;moveT=0;spot=(spot+1)%SPOT.length}}
   function score(b){b.scored=true;const far=SPOT[b.sp][1]>6.75,v=((far?3:2)+(fire>0?1:0))*(b.gold?2:1)+(b.perfect&&!b.f.touch?1:0);made++;streak++;pts+=v;nt=.6;K.snd.play('swish');if(b.perfect&&!b.f.touch)K.snd.play('perfect',{at:.05,gain:.7});K.flash(new THREE.Vector3(0,RIM-.1,0),b.gold?1.6:.9,b.gold?'#ffd04a':'#fff');
-    if(fire>0)fire=Math.min(10,fire+1);else if(streak>=3){fire=FIRE;K.snd.play('fire');K.pop('불꽃 슛!')}K.snd.play(b.gold||streak>2?'cheer':'small',{gain:.7});K.buzz(30);bump=`+${v}`;bumpT=1;K.post({k:'p',p:pts,m:made,n:shots})}
-  let bump='',bumpT=0,who=0,synced=false;
+    if(fire>0)fire=Math.min(10,fire+1);else if(streak>=3){fire=FIRE;K.snd.play('fire');K.imp.hit(3,{light:.2});K.pop('불꽃 슛!')}K.snd.play(b.gold||streak>2?'cheer':'small',{gain:.7});{const big=b.gold||b.perfect&&!b.f.touch;stopT=big?.08:.04;K.imp.play('thump',{gain:big?1.1:.7});K.imp.hit(big?3:2,{light:b.gold?.22:0,p:big?[40,25,75]:[45]});K.puff(0,RIM-.3,0,big?12:6,b.gold?'#ffd04a':'#ffffff',1.8)}bump=`+${v}`;bumpT=1;K.post({k:'p',p:pts,m:made,n:shots})}
+  let stopT=0,bump='',bumpT=0,who=0,synced=false;
   // 방장: 점수를 모아 알려 준다
   G.input=(i,m,send)=>{if(!all[i]||m.k!=='p')return;all[i]=[clamp(num(m.p),0,999),clamp(num(m.m),0,99),clamp(num(m.n),0,99)];send({k:'p',S:all})};
   G.state=m=>{if(m.k==='p'&&Array.isArray(m.S))all=m.S.map(a=>Array.isArray(a)?a.slice(0,3).map(num):[0,0,0]);if(m.c!=null&&!synced){synced=true;t=num(m.c);const a=all[who];if(a&&a[0]>pts){pts=a[0];made=a[1];shots=a[2]}}};
   G.hello=send=>send({k:'p',S:all,c:t});
   G.rank=()=>all.map((a,i)=>[i,a[0],a[1]]).sort((a,b)=>b[1]-a[1]);
-  G.update=(dt,s)=>{clock+=dt;t+=dt;const left=TIME-t;
+  G.update=(dt,s)=>{clock+=dt;t+=dt;stopT=Math.max(0,stopT-dt);const left=TIME-t;
     const c=Math.ceil(-t);if(t<0&&c!==beep&&c<=3){beep=c;K.pop(String(c));K.snd.play('beep')}if(t>=0&&!live){live=true;K.pop('시작');K.snd.play('go');K.snd.play('whistle',{gain:.5})}
     const r=Math.ceil(left);if(live&&!fin&&r<=5&&r>0&&r!==beep){beep=r;K.snd.play('beep')}
     if(left<=0&&!fin){fin=true;if(g0>=0)shoot();K.snd.play('buzzer');K.pop('끝!')}
@@ -74,7 +74,7 @@ export function createBasket(K){
     // 선수
     const i=pose>0&&pose<.42&&moveT<.45?from:spot,[x,z]=place(i),rise=pose>0&&pose<.6?Math.sin(clamp(pose/.6,0,1)*Math.PI)*.34:0;if(pose>.7)pose=0;man.at(x,z,rise);man.cell(g0>=0?(g0>.25?1:0):pose>0?(pose<.07?3:pose<.34?4:5):0);
     for(const b of balls){if(b.st===2){const p=place(spot),L=Math.hypot(...p),k=g0>=0?clamp(g0/.4,0,1):0;b.seen=moveT>.3;const ux=p[0]/L,uz=p[1]/L;b.put(p[0]-ux*.3+uz*.3,1.38+k*.1-(g0>=0?.12:0),p[1]-uz*.3-ux*.3);b.hot=fire>0?0xff7a1a:0;b.step(dt,0)}
-      else if(b.st===1){b.t+=dt;b.seen=b.t<3.2;const h=fly(b.f,dt);b.put(...b.f.p);if(h==='in'&&!b.scored)score(b);else if(h==='rim'){K.snd.play('rim',{gain:.8,gap:.06});K.shake=Math.max(K.shake,.22)}else if(h==='board')K.snd.play('board',{gain:.8,gap:.08});else if(h==='floor'){K.snd.play('bounce',{gain:.7/(b.f.fl||1),gap:.05});if(b.f.fl===1&&!b.scored&&!b.out){miss(b)}}
+      else if(b.st===1){b.t+=dt;b.seen=b.t<3.2;const h=fly(b.f,stopT>0?0:dt);b.put(...b.f.p);if(h==='in'&&!b.scored)score(b);else if(h==='rim'){K.snd.play('rim',{gain:.8,gap:.06});K.shake=Math.max(K.shake,.22);K.imp.play('clang',{gain:.35,rate:.8,gap:.12});K.imp.hit(1,{p:[22]})}else if(h==='board'){K.snd.play('board',{gain:.8,gap:.08});K.imp.play('puk',{gain:.5,gap:.1});K.imp.hit(1,{p:[28]})}else if(h==='floor'){K.snd.play('bounce',{gain:.7/(b.f.fl||1),gap:.05});if(b.f.fl===1&&!b.scored&&!b.out){miss(b)}}
         if(!b.scored&&!b.out&&b.t>2.3)miss(b);b.hot=b.gold?0xffd04a:fire>0||b.perfect?0xff8a2a:0;b.step(dt,-9);if(b.t>3.2){b.st=0;b.seen=false;b.out=0;b.step(0,0)}}
       else{b.seen=false;b.step(dt,0)}}
     if(nt>0){nt-=dt;const p=net.geometry.attributes.position,k=nt>0?nt/.6:0;for(let i=0;i<p.count;i++){const y=nb[i*3+1],d=-y/.44,w=Math.sin((1-k)*13-d*2)*k*d;p.setXYZ(i,nb[i*3]*(1+w*.55),y*(1-w*.3),nb[i*3+2]*(1+w*.55))}p.needsUpdate=true}
