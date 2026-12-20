@@ -5,10 +5,11 @@ export const PI=Math.PI,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 export let TOUCH=matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches||/[?&]touch/.test(location.search);
 export const setTouch=()=>{if(!TOUCH){TOUCH=true;document.documentElement.classList.add('tch');resize()}};
 export const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:false,powerPreference:'high-performance'});
-renderer.toneMapping=THREE.AgXToneMapping;renderer.toneMappingExposure=1.5;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.info.autoReset=false;
+renderer.toneMapping=THREE.AgXToneMapping;renderer.toneMappingExposure=1.62;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.info.autoReset=false;
 export const scene=new THREE.Scene();
 export const camera=new THREE.PerspectiveCamera(58,1,.2,1600);
-export const sunDir=new THREE.Vector3(.62,.6,.5).normalize();
+/* 늦은 오후: 해 높이 22도. 길과 운동장에 해가 가장 고르게 드는 방향 */
+export const sunDir=new THREE.Vector3(.887,.375,.271).normalize();
 export const time={value:0};
 
 /* 두 장의 그림자: 움직이지 않는 것은 한 번만, 움직이는 것은 매번 */
@@ -18,24 +19,25 @@ export const time={value:0};
  directLight.color *= receiveShadow ? getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,directionalLightShadows[1].shadowIntensity,directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]) : 1.0;
  #endif`)}
 export const STATIC=1,MOVING=2;
-function sunLight(size,half,layer,I){const l=new THREE.DirectionalLight(0xffecd2,I);l.castShadow=true;l.shadow.mapSize.set(size,size);Object.assign(l.shadow.camera,{left:-half,right:half,top:half,bottom:-half,near:1,far:700});l.shadow.camera.layers.set(layer);l.shadow.normalBias=.05;l.shadow.bias=-.0004;l.shadow.radius=1.9;scene.add(l,l.target);return l}
-export const sunS=sunLight(4096,176,STATIC,4.9),sunD=sunLight(1024,27,MOVING,0);
-sunS.position.copy(sunDir).multiplyScalar(340);sunS.shadow.autoUpdate=false;sunS.shadow.normalBias=.12;sunS.shadow.bias=-.00025;
+function sunLight(size,half,layer,I){const l=new THREE.DirectionalLight(0xffc489,I);l.castShadow=true;l.shadow.mapSize.set(size,size);Object.assign(l.shadow.camera,{left:-half,right:half,top:half*(size>2e3?.56:1),bottom:-half*(size>2e3?.56:1),near:1,far:760});l.shadow.camera.layers.set(layer);l.shadow.normalBias=.05;l.shadow.bias=-.0004;l.shadow.radius=1.9;scene.add(l,l.target);return l}
+export const sunS=sunLight(4096,214,STATIC,7.6),sunD=sunLight(1024,27,MOVING,0);
+sunS.position.copy(sunDir).multiplyScalar(380);sunS.shadow.autoUpdate=false;sunS.shadow.normalBias=.17;sunS.shadow.bias=-.00025;
 export const refreshStatic=()=>{sunS.shadow.needsUpdate=true};
-scene.add(new THREE.HemisphereLight(0xdce4ec,0x8f8578,.26));
+scene.add(new THREE.HemisphereLight(0xc2cfe4,0x8f7660,.6));
 
 /* 셰이더에서 같이 쓰는 함수 */
 export const GLSL=`
+float rstep(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.3+vn(p*4.1+3.)*.2;}
-vec3 haze(vec3 d,vec3 s){float a=max(dot(normalize(d),s),0.);return mix(vec3(.60,.70,.84),vec3(1.0,.90,.74),pow(a,5.)*.6);}
-float fogK(vec3 d,float y){float L=length(d);return 1.-exp(-L*(.00012+.00085*exp(-max(y,0.)*.016)));}`;
+vec3 haze(vec3 d,vec3 s){float a=max(dot(normalize(d),s),0.);return mix(vec3(.50,.57,.72),vec3(1.5,.92,.50),pow(a,3.5)*.85);}
+float fogK(vec3 d,float y){float L=length(d);return 1.-exp(-L*(.00012+.00072*exp(-max(y,0.)*.018)));}`;
 const skyT={value:null};
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{s:{value:sunDir},t:skyT,ro:{value:0}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec3 d;uniform vec3 s;uniform sampler2D t;uniform float ro;${GLSL}
- void main(){vec3 v=normalize(d);float y=max(v.y,0.);float u=atan(v.z,v.x)*.1591549+ro;vec2 g=vec2(u,clamp(asin(y)*.63661977,.004,.996));float f=fwidth(g.x);vec3 c=f>.5?textureLod(t,g,0.).rgb:texture2D(t,g).rgb;float l=dot(c,vec3(.333));c=c*(1.15+1.5*smoothstep(.35,.95,l));
- c=mix(c,haze(v,s),exp(-y*9.)*.82);float a=max(dot(v,s),0.);c+=vec3(1.,.88,.68)*(smoothstep(.9994,.9998,a)*22.+pow(a,420.)*2.4+pow(a,24.)*.2);gl_FragColor=vec4(c,1.);}`});
+ void main(){vec3 v=normalize(d);float y=max(v.y,0.);float u=atan(v.z,v.x)*.1591549+ro;float el=asin(y)*57.29578;el=el<22.?el*2.209:48.6+(el-22.)*.609;vec2 g=vec2(u,clamp(el/90.,.004,.996));float f=fwidth(g.x);vec3 c=f>.5?textureLod(t,g,0.).rgb:texture2D(t,g).rgb;float l=dot(c,vec3(.333));float sn=max(dot(v,s),0.),cl=smoothstep(.16,.62,l)*rstep(.62,.3,(c.b-c.r)/(c.b+.01));vec3 sk=mix(vec3(.13,.25,.50),vec3(.46,.52,.62),exp(-y*3.6));sk=mix(sk,vec3(.95,.66,.42),pow(sn,5.)*.55);vec3 lit=mix(vec3(1.05,.80,.66),vec3(2.1,1.35,.78),pow(sn,3.));c=mix(sk,lit*(.34+1.05*smoothstep(.25,.95,l)),cl);
+ c=mix(c,haze(v,s),exp(-y*8.)*.85);float a=max(dot(v,s),0.);c+=vec3(1.,.74,.42)*(smoothstep(.9993,.9998,a)*26.+pow(a,420.)*3.+pow(a,28.)*.55);gl_FragColor=vec4(c,1.);}`});
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(1300,32,20),skyMat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky);
 
 /* 공통 재질: 하늘이 얼마나 보이는지(그늘), 안개, 세계 좌표 */
@@ -50,7 +52,7 @@ export function std(o={}){const{glsl={},uni={},key='',...p}=o;const m=new(p.clea
   vW=(modelMatrix*q).xyz;}`).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(glsl.vert||''));
   let f=s.fragmentShader;const add=(k,c)=>{if(c)f=f.replace(`#include <${k}>`,`#include <${k}>\n${c}`)};
   add('color_fragment',glsl.color);add('roughnessmap_fragment',glsl.rough);add('metalnessmap_fragment',glsl.metal);add('normal_fragment_maps',glsl.normal);add('emissivemap_fragment',glsl.emis);add('lights_physical_fragment',glsl.phys);
-  add('aomap_fragment',`{vec3 wN=inverseTransformDirection(normal,viewMatrix),q=vW+wN*.9;float sk=texture(skyVol,vec3(q.x/324.+.5,q.z/324.+.5,(pow(clamp(q.y,.2,55.)/56.,.625)*32.-.0)/32.)).r;float up=clamp(wN.y*.5+.5,0.,1.);sk=mix(sk*(.55+.75*up),sk,abs(wN.y));sk=mix(.1,1.,pow(sk,1.1));reflectedLight.indirectDiffuse*=sk;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.30,.25,.19)*(1.-up*.75)*(.25+.75*max(dot(normalize(wN.xz+1e-4),-normalize(sunD_.xz)),0.))*sk*.55;reflectedLight.indirectSpecular*=mix(smoothstep(.04,.8,sk),1.,mix(.12,.6,smoothstep(.2,.05,roughnessFactor)));}`);
+  add('aomap_fragment',`{vec3 wN=inverseTransformDirection(normal,viewMatrix),q=vW+wN*.9;float sk=texture(skyVol,vec3(q.x/324.+.5,q.z/324.+.5,(pow(clamp(q.y,.2,55.)/56.,.625)*32.-.0)/32.)).r;float up=clamp(wN.y*.5+.5,0.,1.);sk=mix(sk*(.55+.75*up),sk,abs(wN.y));sk=mix(.1,1.,pow(sk,1.3));reflectedLight.indirectDiffuse*=sk;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.30,.25,.19)*(1.-up*.75)*(.25+.75*max(dot(normalize(wN.xz+1e-4),-normalize(sunD_.xz)),0.))*sk*.55;reflectedLight.indirectSpecular*=mix(smoothstep(.04,.8,sk),1.,mix(.12,.6,rstep(.2,.05,roughnessFactor)));}`);
   f=f.replace('#include <fog_fragment>',`{vec3 d=vW-cameraPosition;gl_FragColor.rgb=mix(gl_FragColor.rgb,haze(d,sunD_),fogK(d,vW.y)*.95);}`);
   s.fragmentShader=`varying vec3 vW;uniform highp sampler3D skyVol;uniform vec3 sunD_;uniform float tm;${GLSL}\n`+f.replace('void main() {',(glsl.head||'')+'\nvoid main() {')};
  m.customProgramCacheKey=()=>key;return m}
@@ -76,22 +78,22 @@ const fmt=F11?{format:THREE.RGBFormat,type:THREE.UnsignedInt101111Type}:{type:TH
 export const Q={scale:1,ms:4,bloom:1,shadowEvery:1,ao:1};let main,b1,b2,b3,ao,W=1,H=1;
 const down=new THREE.ShaderMaterial({depthTest:false,toneMapped:false,uniforms:{t:{value:null},p:{value:new THREE.Vector2()},th:{value:0}},vertexShader:VS,fragmentShader:`varying vec2 v;uniform sampler2D t;uniform vec2 p;uniform float th;vec3 g(vec2 o){vec3 c=min(texture2D(t,v+o*p).rgb,vec3(16.));float l=max(c.r,max(c.g,c.b));return c*mix(1.,smoothstep(th,th*2.2+.001,l),step(.01,th));}void main(){vec3 c=g(vec2(-1,-1))+g(vec2(1,-1))+g(vec2(-1,1))+g(vec2(1,1))+g(vec2(0,-1.8))+g(vec2(0,1.8))+g(vec2(-1.8,0))+g(vec2(1.8,0));gl_FragColor=vec4(c/8.,1.);}`});
 /* 구석 그늘: 깊이 그림으로 물건이 맞닿은 곳을 어둡게 */
-const LZ='float lz(sampler2D z,vec2 q,vec2 nf){float d=texture2D(z,q).r;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}';
+const LZ='float rstep(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}float lz(sampler2D z,vec2 q,vec2 nf){float d=texture2D(z,q).r;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}';
 const aoM=new THREE.ShaderMaterial({depthTest:false,toneMapped:false,uniforms:{z:{value:null},nf:{value:new THREE.Vector2(.2,1600)},k:{value:new THREE.Vector2()},px:{value:new THREE.Vector2()}},vertexShader:VS,fragmentShader:`varying vec2 v;uniform highp sampler2D z;uniform vec2 nf,k,px;${LZ}
  vec3 P(vec2 q){return vec3((q*2.-1.)*k,-1.)*lz(z,q,nf);}
  void main(){vec3 p=P(v);float D=-p.z;if(D>90.){gl_FragColor=vec4(1.,1.,0.,1.);return;}
  vec3 r=P(v+vec2(px.x,0.))-p,l=p-P(v-vec2(px.x,0.)),u=P(v+vec2(0.,px.y))-p,b=p-P(v-vec2(0.,px.y));vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(u.z)<abs(b.z)?u:b));
  float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832,a=0.;float R=clamp(.85/(D*k.y)*.5,px.y*3.,.11);
- for(int i=0;i<8;i++){float f=(float(i)+.6)/8.,t=g+float(i)*2.39996;vec2 q=v+vec2(cos(t)*px.x/px.y,sin(t))*R*f;vec3 s=P(q)-p;float L=length(s);a+=max(dot(n,s)/(L+1e-4)-.07-.0008*D,0.)*smoothstep(1.7,.3,L);}
+ for(int i=0;i<8;i++){float f=(float(i)+.6)/8.,t=g+float(i)*2.39996;vec2 q=v+vec2(cos(t)*px.x/px.y,sin(t))*R*f;vec3 s=P(q)-p;float L=length(s);a+=max(dot(n,s)/(L+1e-4)-.07-.0008*D,0.)*rstep(1.7,.3,L);}
  a=1.-a/8.*2.3;gl_FragColor=vec4(mix(clamp(a,0.,1.),1.,smoothstep(45.,90.,D)),min(D/90.,1.),0.,1.);}`});
 const comp=new THREE.ShaderMaterial({depthTest:false,uniforms:{t:{value:null},a:{value:null},b:{value:null},c3:{value:null},ao:{value:null},ap:{value:new THREE.Vector2()},z:{value:null},nf:{value:new THREE.Vector2(.2,1600)},ak:{value:1},bl:{value:1},hurt:{value:0},kick:{value:0}},vertexShader:VS,fragmentShader:`varying vec2 v;uniform sampler2D t,a,b,c3,ao;uniform highp sampler2D z;uniform vec2 ap,nf;uniform float bl,hurt,kick,ak;${LZ}
  void main(){vec3 c=texture2D(t,v).rgb;
  if(kick>.003){vec2 d=(v-vec2(.5,.45))*kick;vec3 s=c;for(int i=1;i<6;i++)s+=texture2D(t,v-d*float(i)*.2).rgb;c=mix(c,s/6.,smoothstep(.05,.45,length(v-vec2(.5,.45))));}
  if(ak>.5){float D=min(lz(z,v,nf)/90.,1.),w=0.,s=0.;for(int i=0;i<9;i++){vec2 q=texture2D(ao,v+vec2(float(i%3)-1.,float(i/3)-1.)*ap).rg;float k=exp(-abs(q.g-D)*90.*(3./(D*90.*.15+1.)))+.0005;w+=k;s+=q.r*k;}float o=s/w;float l=dot(c,vec3(.3333));c*=mix(1.,o,mix(.92,.55,smoothstep(.5,2.5,l)));}
- if(bl>.5)c+=texture2D(a,v).rgb*.03+texture2D(b,v).rgb*.035+texture2D(c3,v).rgb*.035;gl_FragColor=vec4(c,1.);
+ if(bl>.5)c+=texture2D(a,v).rgb*.045+texture2D(b,v).rgb*.055+texture2D(c3,v).rgb*.06;gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
- vec3 g=gl_FragColor.rgb;float l=dot(g,vec3(.2126,.7152,.0722));g=mix(vec3(l),g,1.17);g=mix(g,g*g*(3.-2.*g),.4);g*=mix(vec3(1.01,1.,.995),vec3(1.012,1.,.982),l);g-=vec3(-.006,.009,.028)*smoothstep(.02,.16,l)*smoothstep(.5,.2,l)*smoothstep(.01,.06,g.b-g.r);
+ vec3 g=gl_FragColor.rgb;float l=dot(g,vec3(.2126,.7152,.0722));g=mix(vec3(l),g,1.2);g=mix(g,g*g*(3.-2.*g),.62);g*=mix(vec3(.985,.99,1.02),vec3(1.03,1.,.95),smoothstep(.08,.75,l));g-=vec3(-.002,.003,.008)*smoothstep(.02,.16,l)*rstep(.5,.2,l)*smoothstep(.01,.06,g.b-g.r);
  vec2 q=v-.5;g*=1.-dot(q,q)*.24;g=mix(g,vec3(.5,.02,.02),hurt*dot(q,q)*1.8);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));g+=(n-.5)/255.;gl_FragColor=vec4(clamp(g,0.,1.),1.);}`});
 export const kickFx=comp.uniforms.kick;
 export const hurtFx=comp.uniforms.hurt;
@@ -105,7 +107,7 @@ let fr=0;export const bufH=()=>H;
 export function render(focus){renderer.info.reset();fr++;sky.position.copy(camera.position);
  const s=54/1024,x=Math.round(focus.x/s)*s,z=Math.round(focus.z/s)*s;sunD.shadow.autoUpdate=fr%Q.shadowEvery==0;if(sunD.shadow.autoUpdate){sunD.target.position.set(x,0,z);sunD.position.copy(sunDir).multiplyScalar(90).add(sunD.target.position)}
  renderer.setRenderTarget(main);renderer.render(scene,camera);
- if(Q.bloom){const d=(i,o,th)=>{down.uniforms.t.value=i.texture;down.uniforms.p.value.set(1.2/i.width,1.2/i.height);down.uniforms.th.value=th;pass(down,o)};d(main,b1,2.3);d(b1,b2,0);d(b2,b3,0)}
+ if(Q.bloom){const d=(i,o,th)=>{down.uniforms.t.value=i.texture;down.uniforms.p.value.set(1.2/i.width,1.2/i.height);down.uniforms.th.value=th;pass(down,o)};d(main,b1,1.7);d(b1,b2,0);d(b2,b3,0)}
  if(Q.ao){const q=aoM.uniforms;q.z.value=main.depthTexture;const ty=Math.tan(camera.fov*PI/360)/camera.zoom;q.k.value.set(ty*camera.aspect,ty);q.px.value.set(1/ao.width,1/ao.height);pass(aoM,ao)}
  const u=comp.uniforms;u.ao.value=ao.texture;u.ap.value.set(1/ao.width,1/ao.height);u.z.value=main.depthTexture;u.ak.value=Q.ao;u.t.value=main.texture;u.a.value=b1.texture;u.b.value=b2.texture;u.c3.value=b3.texture;u.bl.value=Q.bloom;pass(comp,null)}
 
@@ -116,9 +118,9 @@ export function adapt(ms){if(ms>200)return;buf.push(ms);if(buf.length<90)return;
 
 /* 하늘 사진으로 반사 만들기 */
 export async function loadEnv(){const im=await new THREE.ImageLoader().loadAsync('a/sky.webp'),w=im.width,h=im.height,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const p=x.getImageData(0,0,w,h).data,d=new Uint16Array(w*h*4);let b=-1,bi=0;
- for(let i=0;i<w*h;i++){for(let k=0;k<3;k++)d[i*4+k]=THREE.DataUtils.toHalfFloat((2**(p[i*4+k]/255*Math.log2(225))-1)/16);d[i*4+3]=15360;if(p[i*4+1]>b){b=p[i*4+1];bi=i}}
+ for(let i=0;i<w*h;i++){const up=1-Math.floor(i/w)/(h*.5),tn=up>0?[lerp(1.18,.78,Math.min(1,up*1.4)),lerp(.95,.92,up),lerp(.78,1.05,Math.min(1,up*1.4))]:[1.12,.95,.8];for(let k=0;k<3;k++)d[i*4+k]=THREE.DataUtils.toHalfFloat((2**(p[i*4+k]/255*Math.log2(225))-1)/16*tn[k]);d[i*4+3]=15360;if(p[i*4+1]>b){b=p[i*4+1];bi=i}}
  const t=new THREE.DataTexture(d,w,h,THREE.RGBAFormat,THREE.HalfFloatType);t.flipY=true;t.minFilter=t.magFilter=THREE.LinearFilter;t.mapping=THREE.EquirectangularReflectionMapping;t.needsUpdate=true;
- const u=(bi%w+.5)/w,a=(u-.5)*2*PI;scene.environment=t;scene.environmentIntensity=.6;scene.environmentRotation.y=Math.atan2(sunDir.z,sunDir.x)-a}
+ const u=(bi%w+.5)/w,a=(u-.5)*2*PI;scene.environment=t;scene.environmentIntensity=.66;scene.environmentRotation.y=Math.atan2(sunDir.z,sunDir.x)-a}
 
 /* 하늘 사진: 사진 속 해를 게임의 해 방향에 맞춘다 */
 export async function loadSky(){const t=await TL.loadAsync('a/skyp.webp');t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;skyT.value=t;skyMat.uniforms.ro.value=.5947-Math.atan2(sunDir.z,sunDir.x)/(2*PI)}

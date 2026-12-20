@@ -50,7 +50,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #stick{position:absolute;left:max(34px,env(safe-area-inset-left));bottom:30px;width:130px;height:130px;border-radius:50%;background:#0d121a38;border:1px solid #ffffff59}
 #stick i{position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:#ffffff9c}
 .tch #map{width:108px;height:108px}.tch .bar{width:108px}.tch #speed{right:auto;left:50%;transform:translateX(-50%);bottom:34px;font-size:30px}.tch #street{right:auto;left:50%;transform:translateX(-50%);bottom:12px;font-size:13px}
-.tch #msg{bottom:auto;top:76px;font-size:14px;padding:6px 14px;max-width:48cqw}.tch #goal{font-size:14px;left:calc(max(18px,env(safe-area-inset-left)) + 120px)}.tch #menu table{display:none}
+.tch #msg{bottom:80px;font-size:14px;padding:6px 14px;max-width:48cqw}.tch #goal{font-size:14px;left:calc(max(18px,env(safe-area-inset-left)) + 120px)}.tch #menu table{display:none}
 #snd{position:absolute;right:0;top:66px;pointer-events:auto;background:#10151d55;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 .go.b{background:#10151dcc;color:#fff;border:1px solid #fff6}
 #two #tip{margin:4px 0 12px;font-size:15px;max-width:420px}#tw{display:flex;gap:26px;align-items:flex-start}#tw>div:first-child{display:flex;flex-direction:column;gap:10px}
@@ -59,12 +59,17 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #room{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#10151db0;border-radius:6px;padding:5px 12px;font-size:14px;font-weight:700;display:flex;gap:10px;align-items:center;white-space:nowrap}#inv{pointer-events:auto;background:var(--yel);color:var(--ink);border-radius:5px;padding:4px 10px;font-weight:800}
 #big.lo{background:#0004;font-size:min(7cqw,52px);align-items:flex-start;padding-top:26cqh}
 .tch #menu h1{font-size:min(17cqh,90px)}.tch #cr{display:none}.tch .go{font-size:18px;padding:10px 24px}
+#way{position:absolute;left:0;top:0;display:flex;flex-direction:column-reverse;align-items:center;gap:3px;will-change:transform}
+#way i{width:22px;height:17px;background:var(--yel);clip-path:polygon(0 0,50% 32%,100% 0,50% 100%);filter:drop-shadow(0 1px 1px #000)}
+#way b{font-size:15px;font-weight:900;background:#10151dc7;border-radius:5px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#goal small.s{font-size:13px}
 </style>
 </head>
 <body>
 <div id="st">
 <canvas id="c"></canvas>
 <div id="hud" class="hide">
+  <div id="way" class="hide"><i></i><b></b></div>
   <div id="tl"><canvas id="map" width="340" height="340"></canvas><div class="bar" id="hb"><b></b></div><div class="bar" id="cb"><b></b></div></div>
   <div id="tr"><div id="money"></div><div id="stars"><i></i><i></i><i></i><i></i><i></i></div><button id="snd">소리 끄기</button></div>
   <div id="room" class="hide"><span id="rn"></span><button id="inv">친구 부르기</button></div><div id="goal" class="hide"></div><div id="msg"></div><div id="hint"></div>
@@ -79,9 +84,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <button data-k="a3" style="right:124px;bottom:122px">점프</button>
 </div>
 <div id="big"></div>
-<div id="menu"><div><h1>우리동네</h1><p id="load">걷고, 차를 타고, 경찰을 따돌리세요.<br>노란 표시로 가면 일거리가 시작됩니다.</p><div id="lbar"><b></b></div><div id="first" class="hide"><button class="go" id="start">혼자 하기</button> <button class="go b" id="co">둘이 하기</button></div>
+<div id="menu"><div><h1>우리동네</h1><p id="load">걷고, 차를 타고, 경찰을 따돌리세요.<br>노란 화살표를 따라가면 일거리가 시작됩니다.</p><div id="lbar"><b></b></div><div id="first" class="hide"><button class="go" id="start">혼자 하기</button> <button class="go b" id="co">둘이 하기</button></div>
 <div id="two" class="hide"><p id="tip"></p><div id="tw"><div><button class="go" id="make">방 만들기</button><button class="go b" id="back">뒤로</button></div><div><div id="no">·····</div><div id="pad"></div></div></div></div>
-<table><tr><td>W A S D</td><td>걷기, 운전</td></tr><tr><td>마우스</td><td>둘러보기 (왼쪽 단추는 주먹)</td></tr><tr><td>Shift</td><td>달리기</td></tr><tr><td>F</td><td>차 타기, 내리기</td></tr><tr><td>Space</td><td>점프, 차에서는 미끄러지기</td></tr><tr><td>H</td><td>경적</td></tr></table><p id="cr" style="font-size:11px;opacity:.6;margin:14px 0 0;max-width:420px;line-height:1.4">사람 모델: Microsoft Rocketbox (MIT, © 2020 Microsoft). 자동차: mint.gg, 재질: Poly Haven, ambientCG, 소리: OpenGameArt (CC0).</p></div></div>
+<table><tr><td>W A S D</td><td>걷기, 운전</td></tr><tr><td>마우스</td><td>둘러보기 (왼쪽 단추는 주먹, 이어 누르면 발차기)</td></tr><tr><td>Shift</td><td>달리기</td></tr><tr><td>F</td><td>차 타기, 내리기</td></tr><tr><td>Space</td><td>점프, 차에서는 미끄러지기</td></tr><tr><td>H</td><td>경적</td></tr></table><p id="cr" style="font-size:11px;opacity:.6;margin:14px 0 0;max-width:420px;line-height:1.4">사람 모델: Microsoft Rocketbox (MIT, © 2020 Microsoft). 자동차: mint.gg, 재질: Poly Haven, ambientCG, 소리: OpenGameArt (CC0).</p></div></div>
 </div>
 <script>
 window.addEventListener('error',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.'},true);
