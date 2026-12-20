@@ -1,5 +1,5 @@
 /* 화면 겉모습: 아홉 레인. 보랏빛 육상 트랙, 흰 바탕, 짙은 남보라 글자.
-   첫 목록(#home.list)은 레인 아홉 개, 준비 화면(.dark)은 왼쪽 트랙과 오른쪽 흰 판, 게임 화면(.sk)은 흰 단추와 남보라 점수판 */
+   첫 목록(#home.list)은 강철과 금(이 안에서만 쓰는 색), 준비 화면(.dark)은 왼쪽 트랙과 오른쪽 흰 판, 게임 화면(.sk)은 흰 단추와 남보라 점수판 */
 :root{--vi:#8a7be6;--v2:#7d6ee0;--v3:#6b5ad6;--nv:#1c1450;--lt:#efecfd;--mt:#c9f0dc;--yl:#ffd65c;--pk:#e8345c;--sub:#5d568a;--big:"Black Han Sans","Noto Sans KR",sans-serif;
   --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 html,body{background:var(--vi);color:var(--nv)}
@@ -7,24 +7,35 @@ button{border-radius:27px;font-weight:800;font-size:17px;line-height:1.2;color:v
 button.main{background:var(--nv);color:#fff}button:disabled{background:#dcd8ef;color:#6a6490}
 button:focus-visible,label:focus-within,input:focus-visible{outline:3px solid var(--yl);outline-offset:2px}
 
-/* 첫 목록: 고른 레인이 하얗게 넓어진다 */
-#home::before{display:none}#scene,#pk{display:none}
-#home.list{padding:0;background:var(--vi);display:block}
-#home.list h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#pkTop{position:absolute;left:24px;top:24px;font-size:17px;line-height:1;font-weight:800}
-#home.list .acts{margin:0;padding:0;max-width:none;height:100%;display:block}
-#home.list #games{display:flex;flex-direction:column;gap:3px;height:100%;min-height:760px;background:#fff}#home.list #games[hidden]{display:none}
-#home.list #games>button{flex:1 1 0;min-height:48px;width:auto;display:flex;align-items:center;gap:0;padding:0 24px;border-radius:0;background:var(--vi);--bg:var(--vi);color:#fff;text-align:left;overflow:hidden}
-#home.list #games>button:nth-of-type(even){background:var(--v2);--bg:var(--v2)}#home.list #games>button[aria-pressed=true]{display:none}#home.list #games>button:active{transform:none;background:var(--v3)}
-#games>button i{font:400 36px/1 var(--big);color:#ffffffc4;width:52px}#games>button b{order:1;flex:1;font-size:18px;line-height:1.1;font-weight:800;margin:0;color:#fff;white-space:nowrap}#games>button svg{order:2;width:46px;height:46px}
-#home.list #pk{display:block;position:relative;flex:0 0 332px;background:#fff;overflow:hidden;animation:ln .26s cubic-bezier(.2,.8,.2,1)}@keyframes ln{from{flex-basis:80px}}
-#pkPic{position:absolute;right:18px;top:20px;width:186px;height:186px;color:var(--v3);--bg:#fff}#pkPic svg{width:100%;height:100%}
-#pkNo{position:absolute;left:24px;top:58px;font:400 56px/1 var(--big);color:#c9c0f7}
-#pkName{position:absolute;left:24px;top:148px;font:400 58px/1.1 var(--big);letter-spacing:-.01em;white-space:nowrap}
-#pkText{position:absolute;left:24px;right:20px;top:222px;font-size:16px;line-height:1.4;font-weight:500;white-space:nowrap}
-#pkRec{position:absolute;left:24px;top:122px;font-size:14px;line-height:1.3;color:var(--sub);font-weight:700}#pkRec b{color:var(--nv)}
-#home.list #pk #enter{position:absolute;left:24px;right:24px;bottom:20px;height:54px;background:var(--nv);color:#fff;display:block;border-radius:27px;text-align:center}
+/* 첫 목록: 강철과 금. 큰 장면 아래 작은 그림을 눌러 고른다 */
+#home::before{display:none}
+#home.list{--bg:#08090b;--st:#15181c;--st2:#2c3138;--st3:#4a4f57;--au:#c79a3e;--auhi:#ffe3a0;--tx:#f1ede4;--dm:#b4b6ba;--rd:#a31d1d;--rd2:#3f0808;--cy:#6fd0ea;
+  --tip:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%);--nub:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
+#scene,#pk{display:none}
+#home.list{background:var(--bg);color:var(--tx);padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 20px)}
+#home.list{align-items:center}#home.list h1{width:100%;max-width:520px}#home.list .acts>:not(#games){display:none!important}#games img{object-fit:cover}
+#pk .rule{display:flex;align-items:center;gap:9px;color:var(--au)}#pk .rule::before,#pk .rule::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#0000,currentColor)}#pk .rule::after{transform:scaleX(-1)}#pk .rule i{width:8px;height:8px;background:var(--auhi);transform:rotate(45deg)}
+#home.list #scene{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#home.list #scene img{position:absolute;inset:0;width:100%;height:76%;object-fit:cover;opacity:0;transform:scale(1.05);transition:opacity .35s,transform .9s cubic-bezier(.1,.7,.2,1)}#home.list #scene img.on{opacity:1;transform:none}
+#home.list #scene::after{content:"";position:absolute;inset:0;background:linear-gradient(#0009,#0000 17%,#0000 38%,#08090bd1 62%,var(--bg) 74%)}
+#home.list h1{font:400 23px "Song Myung",serif;letter-spacing:0;color:var(--auhi);text-shadow:0 1px 6px #000}
+#home.list #pk{display:block;width:100%;max-width:440px;margin-top:auto;padding-top:220px;text-align:center}
+#pkName{font:400 clamp(46px,15.5vw,64px)/1.05 "Song Myung",serif;color:#fff3d9;text-shadow:0 2px 14px #000}
+#pk .rule{margin:9px 24px 11px}#pkText{font-size:16px}#pkRec{min-height:26px;margin-top:4px;font-size:15px;color:var(--dm)}#pkRec b{color:var(--auhi);font-size:18px;font-variant-numeric:tabular-nums}
+#enter{width:100%;margin-top:12px}
+#home.list #enter{position:relative;isolation:isolate;height:62px;background:none;border-radius:0;font-size:21px;color:#fff4dd;text-shadow:0 1px 2px #000a}#enter::before,#enter::after{content:"";position:absolute;z-index:-1;inset:0;clip-path:var(--tip);background:linear-gradient(var(--auhi),var(--au) 45%,#6b4a14)}#enter::after{inset:2px 3px;background:linear-gradient(#ffffff30,#fff0 12%),radial-gradient(90% 120% at 50% 0,var(--rd),var(--rd2))}
+#home.list .acts{max-width:440px;margin:0;padding-top:18px}
+#home.list #games{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 4px}#home.list #games[hidden]{display:none}#home.list #games button{width:calc(20% - 4px)}
+#home.list #games button{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-height:0;padding:5px 0 0;background:none;border-radius:0;overflow:visible;color:var(--dm);--k:polygon(50% 0,100% 16%,100% 84%,50% 100%,0 84%,0 16%)}
+#home.list #games button::before{content:"";grid-area:1/1;height:74px;clip-path:var(--k);background:linear-gradient(var(--au),#4a3511);opacity:.8;transition:transform .2s}
+#home.list #games img{position:static;grid-area:1/1;width:calc(100% - 3px);height:71px;margin:1.5px;clip-path:var(--k);filter:brightness(.6) saturate(.7);transition:transform .2s}
+#home.list #games span{grid-area:2/1;padding:0;font-size:0;text-align:center}#home.list #games b{font-size:13px;line-height:1.25;letter-spacing:-.03em;font-weight:700;margin:0;color:inherit;white-space:pre}
+#home.list #games [data-g=cannon] img{object-position:24% 0}#home.list #games [aria-pressed=true]{color:var(--auhi)}#home.list #games [aria-pressed=true]::before{opacity:1;transform:translateY(-5px);background:linear-gradient(#fff3cf,var(--auhi) 30%,var(--au))}#home.list #games [aria-pressed=true] img{width:calc(100% - 6px);height:68px;margin:3px;filter:none;transform:translateY(-5px)}
+@media(max-height:700px){#pkName{font-size:46px}#pk .rule{margin:5px 24px 6px}#home.list .acts{padding-top:12px}#home.list #pk{padding-top:110px}}
+@media(min-aspect-ratio:4/5){#home.list #scene img{left:50%;width:min(100%,680px);margin-left:calc(min(100%,680px)/-2);-webkit-mask:linear-gradient(90deg,#0000,#000 18% 82%,#0000);mask:linear-gradient(90deg,#0000,#000 18% 82%,#0000)}}
 
 /* 준비 화면 */
+.dark #scene img,#home.list #scene svg{display:none}
 .dark #home{background:#fff;padding:0;color:var(--nv)}
 .dark #home #scene{display:block;position:absolute;left:0;top:0;right:0;height:calc(var(--st) + 190px);background:url(art/lanes.svg) left bottom/auto 190% no-repeat,var(--vi);overflow:hidden}
 .dark #scene svg{position:absolute;right:22px;bottom:10px;width:168px;height:168px;color:var(--nv);--bg:var(--vi)}
@@ -151,13 +162,11 @@ button:focus-visible,label:focus-within,input:focus-visible{outline:3px solid va
 
 /* 가로 화면 */
 @media(max-height:560px) and (min-aspect-ratio:4/3){
-#home.list{overflow:hidden}
-#home.list #games{flex-direction:row;min-height:0;width:100%}
-#home.list #games>button{min-height:0;height:100%;flex-direction:column;justify-content:flex-start;padding:clamp(60px,30vh,130px) 0 0;position:relative}
-#games>button svg{order:0;width:48px;height:48px}#games>button b{flex:none;margin-top:14px;font-size:15px;letter-spacing:-.04em}#games>button i{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 24px);width:auto;text-align:center;font-size:44px}
-#home.list #pk{flex:0 0 308px;height:100%;animation-name:lw}@keyframes lw{from{flex-basis:67px}}#home.list #pk:first-child{flex-basis:calc(308px + var(--sl))}
-#pkPic{right:12px;top:14px;width:min(184px,47vh);height:min(184px,47vh)}#pkNo{top:56px;font-size:52px}#pkRec{top:118px;width:110px}#pkRec b{display:block;font-size:17px}#pkName{top:auto;bottom:108px;font-size:48px}#pkText{top:auto;bottom:82px;font-size:15px;letter-spacing:-.02em}#home.list #pk #enter{bottom:calc(var(--sb) + 18px);height:52px;min-height:52px}
-#home.list #pk:first-child>:is(#pkTop,#pkNo,#pkName,#pkText,#pkRec,#enter){left:calc(var(--sl) + 24px)!important}
+#home.list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:auto 1fr;gap:0 18px;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 16px);overflow:hidden}
+#home.list #scene img{left:0;width:58%;height:100%;margin:0;object-position:50% 22%;-webkit-mask:linear-gradient(90deg,#000 62%,#0000);mask:linear-gradient(90deg,#000 62%,#0000)}#home.list #scene::after{background:linear-gradient(#0008,#0000 22%,#0000 40%,#08090be0 88%)}
+#home.list h1{grid-area:1/1;max-width:none;font-size:21px}#home.list #pk{grid-area:2/1;padding-top:0;max-width:none;align-self:end}#pkName{font-size:44px}#pk .rule{margin:4px 24px 5px}#pkText{font-size:15px}#home.list #enter{margin-top:6px;max-width:360px;height:54px}
+#home.list .acts{grid-area:1/2/3/3;align-self:center;padding:0;max-width:none}#home.list #games{gap:7px 6px}#home.list #games button{width:calc(33.33% - 6px);gap:5px;padding-top:4px}#home.list #games b{font-size:14px;white-space:nowrap}
+#home.list #games button::before{height:80px}#home.list #games img{height:77px}#home.list #games [aria-pressed=true] img{height:74px}
 .dark #home{overflow:hidden}.dark #home #scene{right:auto;bottom:0;height:auto;width:calc(var(--sl) + 250px);background:url(art/lanes.svg) left bottom/auto 100% no-repeat,var(--vi)}
 .dark #scene svg{left:calc(var(--sl) + 30px);right:auto;bottom:86px;width:min(190px,calc(100vh - 176px));height:min(190px,calc(100vh - 176px))}
 .dark #home h1{left:calc(var(--sl) + 28px);top:calc(var(--st) + 20px);font-size:44px}
@@ -187,4 +196,4 @@ button:focus-visible,label:focus-within,input:focus-visible{outline:3px solid va
 .sk #cnSet label{grid-template-columns:40px minmax(0,1fr) 40px;padding:4px 8px 6px;gap:2px 8px}.sk #cnSet button{height:36px;width:40px}#cnSet input{height:36px}
 #spSay{top:calc(var(--st) + 16px);left:54%;font-size:15px;padding:9px 18px}#spPitch{display:grid;grid-template-columns:repeat(2,100px);gap:8px;width:auto}#spPitch[hidden]{display:none}#spPitch button{min-height:44px;height:44px;width:100px;padding:0;font-size:15px}.spt #pop{top:22%}
 }
-@media(prefers-reduced-motion:reduce){#home.list #pk,.sk #ammo.rdy,.sk #result.play>div>*{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.sk #ammo.rdy,.sk #result.play>div>*{animation:none!important}}
