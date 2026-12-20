@@ -1,6 +1,6 @@
 // 여러 폰 연결. 방장 폰이 점수와 차례를 관리하고, 다른 폰은 방장 폰에 바로 연결된다.
-const PRE='homearchery-v25-';
-export function createNet({onOpen,onMsg,onLeave,onFail,hello=()=>({})}){
+const PRE='homearchery-v26-';
+export function createNet({onOpen,onMsg,onLeave,onFail,hello=()=>({}),pre=PRE}){
   let peer=null,host=false,conns=new Map(),up=null,code='',beat=0,closed=false,seen=0;
   const pid=Math.random().toString(36).slice(2,10);
   const lib=()=>import('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm').then(m=>m.Peer||m.default.Peer||m.default);
@@ -10,10 +10,10 @@ export function createNet({onOpen,onMsg,onLeave,onFail,hello=()=>({})}){
   const start=()=>{clearInterval(beat);beat=setInterval(()=>{const now=Date.now();
     if(host)for(const[id,c]of[...conns]){if(now-c.seen>15000)drop(id,c);else tx(c.conn,{t:'hi'})}
     else if(up){tx(up,{t:'hi'});if(now-seen>15000)lost()}},3000)};
-  async function open(){
+  async function open(want=''){ // want: 다른 화면에서 쓰던 방 번호를 이어 쓴다
     closed=false;host=true;const Peer=await lib();
     await new Promise((ok,no)=>{let tries=0;const go=()=>{
-      code=String(10000+Math.floor(Math.random()*90000));peer=new Peer(PRE+code);
+      code=want&&!tries?want:String(10000+Math.floor(Math.random()*90000));peer=new Peer(pre+code);
       peer.on('open',ok);
       peer.on('disconnected',()=>{if(!closed)setTimeout(()=>{try{if(!closed)peer.reconnect()}catch{}},1500)});
       peer.on('error',e=>{if(e.type==='unavailable-id'&&tries++<4){peer.destroy();go()}else no(e)});
@@ -30,7 +30,7 @@ export function createNet({onOpen,onMsg,onLeave,onFail,hello=()=>({})}){
     closed=false;host=false;code=c;const Peer=await lib();
     await new Promise((ok,no)=>{const tm=setTimeout(()=>no({type:'timeout'}),15000);peer=new Peer();
       peer.on('error',e=>{clearTimeout(tm);no(e)});
-      peer.on('open',()=>{if(up)return;up=peer.connect(PRE+c,{reliable:true});seen=Date.now();
+      peer.on('open',()=>{if(up)return;up=peer.connect(pre+c,{reliable:true});seen=Date.now();
         up.on('open',()=>{clearTimeout(tm);onOpen(code);tx(up,{...hello(),t:'join',pid});ok()});
         up.on('data',m=>{seen=Date.now();if(m&&typeof m==='object'&&m.t!=='hi')onMsg('host',m)});
         up.on('close',lost)})});

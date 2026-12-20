@@ -6,7 +6,7 @@ const CROWD={roar:[[.1,9.69],[9.95,8.49],[18.6,8.69]],cheer:[[27.45,5.49],[33.1,
 const MANY={bat:2,kick:2,bounce:2,rim:2,step:2};
 export function createSportSound(getAc){
   let ac=null,fxBuf=null,chBuf=null,muBuf=null,raw=null,fx,mu,song=null,on=false,quiet=false,last={};try{quiet=localStorage.getItem('archery-music')==='off'}catch{}
-  const get=n=>fetch(`snd/${n}.m4a?v=40`).then(r=>r.arrayBuffer()),load=()=>raw??=Promise.all([get('sport'),get('crowd'),get('cheers')]).catch(()=>{raw=null;return null});
+  const get=n=>fetch(`snd/${n}.m4a?v=41`).then(r=>r.arrayBuffer()),load=()=>raw??=Promise.all([get('sport'),get('crowd'),get('cheers')]).catch(()=>{raw=null;return null});
   function init(){const a=getAc();if(!a||ac===a)return;ac=a;const out=ac.createDynamicsCompressor();out.threshold.value=-12;out.ratio.value=6;out.attack.value=.002;out.release.value=.18;out.connect(ac.destination);fx=ac.createGain();fx.connect(out);mu=ac.createGain();mu.gain.value=quiet?0:.5;mu.connect(out);
     load().then(l=>{if(!l)return;ac.decodeAudioData(l[0].slice(0),b=>fxBuf=b,()=>{});ac.decodeAudioData(l[1].slice(0),b=>{muBuf=b;if(on)music()},()=>{});ac.decodeAudioData(l[2].slice(0),b=>chBuf=b,()=>{})})}
   function music(){if(song||!muBuf)return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=muBuf;s.loop=true;s.loopStart=.1;s.loopEnd=.1+LOOP;g.gain.value=0;s.connect(g).connect(mu);s.start(ac.currentTime+.05,.2);g.gain.setTargetAtTime(1,ac.currentTime+.05,.5);song={s,g}}

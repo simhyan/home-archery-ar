@@ -141,6 +141,7 @@ const net=createNet({
     else if(m.t==='cs'||m.t==='ct')cannon.onState(m);
     else if(m.t==='qs'){sport.onState(m);liveScore(m)}
     else if(m.t==='qi')sport.onInput(num(m.f),m);   // 토너먼트에서 이 폰이 심판일 때
+    else if(m.t==='go'){if(CARDS.includes(m.k)&&/^\d{5}$/.test(m.c)){net.close();toCards(m.k,`&go=1&room=${m.c}`)}}
     else if(m.t==='no')leaveRoom(String(m.why).slice(0,60))},
   onLeave(id){act(id,{t:'leave'})},
   onFail(why){leaveRoom(why)}});
@@ -148,11 +149,13 @@ function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};c
 
 // ---------- 첫 화면 ----------
 // 목록에 나오는 게임. 새 게임은 여기에 한 줄 더한다: [고르는 값, 이름, 설명, 그림]
-const GAMES=[['arch','양궁','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','인형쏘기','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','임진왜란','성안과 성벽에서 왜군을 막습니다','siege'],['omok','오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','경마','굽이진 트랙 두 바퀴를 달립니다','horse'],['cannon','대포쏘기','동시에 쏘며 끝까지 버팁니다','cannon'],['baseball','야구','투수와 타자가 공 하나로 맞붙습니다','baseball'],['soccer','축구','키커와 골키퍼가 번갈아 겨룹니다','soccer'],['basket','농구','30초 동안 조준점을 맞춰 슛을 던집니다','basket']];
+const GAMES=[['arch','양궁','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','인형쏘기','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','임진왜란','성안과 성벽에서 왜군을 막습니다','siege'],['omok','오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','경마','굽이진 트랙 두 바퀴를 달립니다','horse'],['cannon','대포쏘기','동시에 쏘며 끝까지 버팁니다','cannon'],['baseball','야구','투수와 타자가 공 하나로 맞붙습니다','baseball'],['soccer','축구','키커와 골키퍼가 번갈아 겨룹니다','soccer'],['basket','농구','30초 동안 조준점을 맞춰 슛을 던집니다','basket'],['poker','포커','네 명이 텍사스 홀덤을 칩니다','poker'],['gostop','고스톱','둘이면 맞고, 셋이면 고스톱을 칩니다','gostop'],['seotda','섯다','화투 두 장으로 겨룹니다','seotda']];
+// 카드 게임은 cards 화면에서 한다. 방에 모여 있으면 같은 방 번호로 다 함께 넘어간다
+const CARDS=['poker','gostop','seotda'],toCards=(g,q='')=>{location.href=`cards/?k=${g}${q}`};
 for(const[g,name,text,pic]of GAMES){const b=document.createElement('button'),i=new Image(),d=document.createElement('span'),n=document.createElement('b');b.dataset.g=g;i.src=`art/menu-${pic}.webp`;i.alt='';n.textContent=name.replace(' ','\n');d.append(n,text);b.append(i,d);b.onclick=()=>pick(g);$('games').append(b)}
 // 첫 목록: 작은 그림을 누르면 장면이 바뀌고, 시작하기를 누르면 그 게임으로 들어간다
 const bests=p=>{let b=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(p))b=Math.max(b,+localStorage.getItem(k)||0)}}catch{}return b};
-function record(g){let v=0;const many=(k,t)=>{for(const n of[2,3,4])if(v=+localStorage.getItem(k+n))return[`${t}${n}인 최고 기록`,v+'점'];return null};if(g==='arch')return(v=bests('archery-best5-classic-'))?['기본 최고 기록',v+'점']:null;if(g==='prize')return(v=bests('archery-best5-prize30-'))?['최고 기록',v+'점']:null;
+function record(g){let v=0;if(CARDS.includes(g)){try{v=JSON.parse(localStorage.getItem('cards.v1'))?.chips}catch{}return v>0?['내 칩',Math.round(v).toLocaleString('ko-KR')]:null}const many=(k,t)=>{for(const n of[2,3,4])if(v=+localStorage.getItem(k+n))return[`${t}${n}인 최고 기록`,v+'점'];return null};if(g==='arch')return(v=bests('archery-best5-classic-'))?['기본 최고 기록',v+'점']:null;if(g==='prize')return(v=bests('archery-best5-prize30-'))?['최고 기록',v+'점']:null;
   try{if(g==='siege'&&S.map)return(v=+localStorage.getItem('siege-wall-best'))?['성벽 최고 기록',v+'점']:many('siege-wall-best','성벽 ');if(g==='siege')return(v=+localStorage.getItem('siege-best'))?['최고 기록',v+'점']:many('siege-best','');if(g==='horse')return(v=+localStorage.getItem('horse-best3'))?['최고 기록',race.clock(v)]:null;if(g==='basket')return(v=+localStorage.getItem('basket-best30'))?['최고 기록',v+'점']:null;
     const r=JSON.parse(localStorage.getItem((SPORTS.includes(g)||g==='cannon'?g:'omok')+'-'+S.level));return r?[`컴퓨터 ${['쉬움','보통','어려움'][S.level]}`,`${+r[0]||0}승 ${+r[1]||0}패`]:null}catch{return null}}
 const scenes={};function sceneOf(g){if(!scenes[g]){const i=scenes[g]=new Image(),pic=GAMES.find(x=>x[0]===g)[3];i.alt='';i.src=pic==='siege'?'art/cover.webp':`art/scene-${pic}.webp`;$('scene').append(i)}return scenes[g]}
@@ -194,7 +197,7 @@ async function qr(code){try{
 document.querySelectorAll('#kinds button').forEach(b=>b.onclick=()=>{if(b.dataset.k===S.kind)return;if(net.on)leaveRoom();S.kind=b.dataset.k;S.me='me';$('roomMsg').textContent='';lobby()});
 document.querySelectorAll('#maps button').forEach(b=>b.onclick=()=>{S.map=+b.dataset.m;try{localStorage.setItem('siege-map',S.map)}catch{}opts()});
 document.querySelectorAll('#rules button').forEach(b=>b.onclick=()=>{S.rule=S.arch=b.dataset.r;opts()});
-$('enter').onclick=()=>{const g=S.pick;S.list=false;S.rule=g==='arch'?S.arch||'classic':g;if((g==='siege'||g==='horse'||g==='cannon'||SPORTS.includes(g))&&S.kind==='pass')S.kind='solo';opts();$('note').textContent=baseNote();$('home').scrollTop=0;if(canAR()&&!S.arAsIs)wide()};
+$('enter').onclick=()=>{const g=S.pick;if(CARDS.includes(g)){if(!(net.on&&net.isHost&&net.code))return toCards(g);const c=net.code;net.all({t:'go',k:g,c});return void setTimeout(()=>{net.close();toCards(g,`&go=host&room=${c}`)},500)}S.list=false;S.rule=g==='arch'?S.arch||'classic':g;if((g==='siege'||g==='horse'||g==='cannon'||SPORTS.includes(g))&&S.kind==='pass')S.kind='solo';opts();$('note').textContent=baseNote();$('home').scrollTop=0;if(canAR()&&!S.arAsIs)wide()};
 function opts(){if(net.on&&net.isHost){if(G.phase==='result'){G.phase='lobby';G.players.forEach(p=>{if(mine(p))p.ready=false})}act(S.me,{t:'opt',rule:S.rule,map:S.map,lv:S.level,wind:$('wind').checked,sets:$('sets').checked})}lobby()}
 for(const id of['n1','n2']){try{$(id).value=localStorage.getItem('archery-'+id)||''}catch{}$(id).onchange=()=>{try{localStorage.setItem('archery-'+id,$(id).value.trim())}catch{}}}
 const busy=(on,t='')=>{$('mk').disabled=$('jn').disabled=on;$('roomMsg').textContent=t};
@@ -599,9 +602,9 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
 let brain=null,asked='';
 // 토너먼트에서는 컴퓨터와 겨루는 사람의 폰이 컴퓨터의 수를 생각한다
 function botTurn(q){const id=q.id+':'+q.o.m.length;if(!q.live||!isBot(G,q.p[q.t])||!q.p.includes(myNo())||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(G.tr&&asked===id)send({t:'put',i,cpu:1,id:q.id})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(q.o.m,G.lv,250));
-  try{brain??=new Worker('omok-ai.js?v=40',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:q.o.m,level:G.lv})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=41',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:q.o.m,level:G.lv})}catch{brain=null;alone()}}
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=40',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=41',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   const prac=S.mode==='practice',g=omok.g;
   { // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다

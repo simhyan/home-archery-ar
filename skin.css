@@ -22,17 +22,17 @@
 #scene img{position:absolute;inset:0;width:100%;height:76%;object-fit:cover;opacity:0;transform:scale(1.05);transition:opacity .35s,transform .9s cubic-bezier(.1,.7,.2,1)}#scene img.on{opacity:1;transform:none}
 #scene::after{content:"";position:absolute;inset:0;background:linear-gradient(#0009,#0000 17%,#0000 38%,#08090bd1 62%,var(--bg) 74%)}
 #home.list h1{font:400 23px "Song Myung",serif;letter-spacing:0;color:var(--auhi);text-shadow:0 1px 6px #000}
-#home.list #pk{display:block;width:100%;max-width:440px;margin-top:auto;padding-top:220px;text-align:center}
+#home.list #pk{display:block;width:100%;max-width:440px;margin-top:auto;padding-top:clamp(150px,100vh - 610px,220px);text-align:center}
 #pkName{font:400 clamp(46px,15.5vw,64px)/1.05 "Song Myung",serif;color:#fff3d9;text-shadow:0 2px 14px #000}
 #pk .rule{margin:9px 24px 11px}#pkText{font-size:16px}#pkRec{min-height:26px;margin-top:4px;font-size:15px;color:var(--dm)}#pkRec b{color:var(--auhi);font-size:18px;font-variant-numeric:tabular-nums}
 #enter{width:100%;margin-top:12px}
 #home.list .acts{max-width:440px;margin:0;padding-top:18px}
-#home.list #games{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 4px}#home.list #games[hidden]{display:none}#home.list #games button{width:calc(20% - 4px)}
+#home.list #games{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 4px}#home.list #games[hidden]{display:none}#home.list #games button{width:calc(25% - 4px)}
 #home.list #games button{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-height:0;padding:5px 0 0;background:none;border-radius:0;overflow:visible;color:var(--dm);--k:polygon(50% 0,100% 16%,100% 84%,50% 100%,0 84%,0 16%)}
-#home.list #games button::before{content:"";grid-area:1/1;height:74px;clip-path:var(--k);background:linear-gradient(var(--au),#4a3511);opacity:.8;transition:transform .2s}
-#home.list #games img{position:static;grid-area:1/1;width:calc(100% - 3px);height:71px;margin:1.5px;clip-path:var(--k);filter:brightness(.6) saturate(.7);transition:transform .2s}
+#home.list #games button::before{content:"";grid-area:1/1;height:64px;clip-path:var(--k);background:linear-gradient(var(--au),#4a3511);opacity:.8;transition:transform .2s}
+#home.list #games img{position:static;grid-area:1/1;width:calc(100% - 3px);height:61px;margin:1.5px;clip-path:var(--k);filter:brightness(.6) saturate(.7);transition:transform .2s}
 #home.list #games span{grid-area:2/1;padding:0;font-size:0;text-align:center}#home.list #games b{font-size:13px;line-height:1.25;letter-spacing:-.03em;font-weight:700;margin:0;color:inherit;white-space:pre}
-#home.list #games [data-g=cannon] img{object-position:24% 0}#home.list #games [aria-pressed=true]{color:var(--auhi)}#home.list #games [aria-pressed=true]::before{opacity:1;transform:translateY(-5px);background:linear-gradient(#fff3cf,var(--auhi) 30%,var(--au))}#home.list #games [aria-pressed=true] img{width:calc(100% - 6px);height:68px;margin:3px;filter:none;transform:translateY(-5px)}
+#home.list #games [data-g=cannon] img{object-position:24% 0}#home.list #games [aria-pressed=true]{color:var(--auhi)}#home.list #games [aria-pressed=true]::before{opacity:1;transform:translateY(-5px);background:linear-gradient(#fff3cf,var(--auhi) 30%,var(--au))}#home.list #games [aria-pressed=true] img{width:calc(100% - 6px);height:58px;margin:3px;filter:none;transform:translateY(-5px)}
 @media(max-height:700px){#pkName{font-size:46px}#pk .rule{margin:5px 24px 6px}#home.list .acts{padding-top:12px}#home.list #pk{padding-top:110px}}
 @media(min-aspect-ratio:4/5){#scene img{left:50%;width:min(100%,680px);margin-left:calc(min(100%,680px)/-2);-webkit-mask:linear-gradient(90deg,#0000,#000 18% 82%,#0000);mask:linear-gradient(90deg,#0000,#000 18% 82%,#0000)}}
 
@@ -180,7 +180,7 @@
 #home.list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:auto 1fr;gap:0 18px;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 16px);overflow:hidden}
 #home.list #scene img{left:0;width:58%;height:100%;margin:0;object-position:50% 22%;-webkit-mask:linear-gradient(90deg,#000 62%,#0000);mask:linear-gradient(90deg,#000 62%,#0000)}#scene::after{background:linear-gradient(#0008,#0000 22%,#0000 40%,#08090be0 88%)}
 #home.list h1{grid-area:1/1;max-width:none;font-size:21px}#home.list #pk{grid-area:2/1;padding-top:0;max-width:none;align-self:end}#pkName{font-size:44px}#pk .rule{margin:4px 24px 5px}#pkText{font-size:15px}#enter{margin-top:6px;max-width:360px;height:54px!important}
-#home.list .acts{grid-area:1/2/3/3;align-self:center;padding:0;max-width:none}#home.list #games{gap:7px 6px}#home.list #games button{width:calc(33.33% - 6px);gap:5px;padding-top:4px}#home.list #games b{font-size:14px;white-space:nowrap}
+#home.list .acts{grid-area:1/2/3/3;align-self:center;padding:0;max-width:none}#home.list #games{gap:7px 6px}#home.list #games button{width:calc(25% - 6px);gap:5px;padding-top:4px}#home.list #games b{font-size:14px;white-space:nowrap}
 #home.list #games button::before{height:80px}#home.list #games img{height:77px}#home.list #games [aria-pressed=true] img{height:74px}
 .dark #home.dark,.dark #home:not(.list){padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 16px);background-size:cover!important;background-position:50% 18%!important}.dark #home:not(.list)::before{position:fixed;background:linear-gradient(90deg,#08090bd0,#08090bb0 45%,#08090be8)!important}
 .dark #home:not(.list) h1{font-size:34px;line-height:48px}.dark #home:not(.list) #menu{min-height:44px}
