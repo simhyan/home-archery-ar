@@ -110,8 +110,9 @@ function guide(kind){
   const C=t=>t.split(' ').map(x=>{const r={T:10,J:11,Q:12,K:13,A:14}[x[0]]||+x[0];return'c'+'shdc'.indexOf(x[1])+'_'+r}),Z=t=>t.split(' ').map(x=>'h'+x);
   let h='';
   if(kind==='poker')h='<h3>포커 족보 (센 순서)</h3>'+[['로열 플러시','As Ks Qs Js Ts'],['스트레이트 플러시','9h 8h 7h 6h 5h'],['포카드','Qs Qh Qd Qc 5d'],['풀하우스','Ks Kh Kd 8c 8s'],['플러시','Ad Jd 8d 6d 3d'],['스트레이트','9c 8d 7s 6h 5c'],['트리플','Js Jh Jd 9c 4s'],['투페어','Ah Ac 7s 7d Qh'],['원페어','Ts Th Ad 6c 3h'],['하이카드','As Jd 8c 5h 2s']].map(([n,c],i)=>row(n,'',C(c),'',now===9-i)).join('');
-  if(kind==='seotda')h='<h3>섯다 족보 (센 순서)</h3>'+[['삼팔광땡','3_gwang 8_gwang',100],['일삼·일팔광땡','1_gwang 8_gwang',90],['땡','10_yul 10_tti','땡','장땡부터 삥땡까지'],['알리','1_tti 2_tti',19,'1월과 2월'],['독사','1_tti 4_tti',18,'1월과 4월'],['구삥','1_tti 9_tti',17,'1월과 9월'],['장삥','1_tti 10_tti',16,'1월과 10월'],['장사','4_tti 10_tti',15,'4월과 10월'],['세륙','4_tti 6_tti',14,'4월과 6월'],['끗','2_tti 7_tti','끗','두 달을 더한 끝자리. 9는 갑오, 0은 망통']].map(([n,c,r,s])=>row(n,s,Z(c),'',r===now)).join('')
-    +'<h3>특별한 패</h3>'+[['땡잡이','3_gwang 7_yul','삥땡~구땡을 이김','ddaeng'],['암행어사','4_yul 7_yul','일삼·일팔광땡을 이김','amhaeng'],['구사','4_yul 9_tti','모두 알리 이하면 다시','gusa'],['멍텅구리 구사','4_yul 9_yul','모두 구땡 이하면 다시','mgusa']].map(([n,c,s,r])=>row(n,s,Z(c),'',r===now)).join('');
+  if(kind==='dori')h='<h3>세 장으로 10이나 20 짓기</h3>'+Object.entries(DZ).map(([k,n])=>{const seen={};return row(n,'',k.split(',').map(m=>{const l=SD_DECK().filter(c=>c.m===+m);seen[m]=(seen[m]??-1)+1;return l[seen[m]].id}))}).join('')
+    +'<h3>남은 두 장 (센 순서)</h3>'+[['삼팔광땡','3_gwang 8_gwang',100],['일삼·일팔광땡','1_gwang 8_gwang',90],['땡','10_yul 10_tti','땡','장땡부터 삥땡까지'],['끗','2_tti 7_tti','끗','두 달을 더한 끝자리. 9는 갑오, 0은 망통']].map(([n,c,r,s])=>row(n,s,Z(c),'',r===now)).join('')
+    +'<h3>황</h3>'+row('못 지으면 황','그 판은 쉽니다. 모두 황이면 패를 다시 돌립니다.',[]);
   if(kind==='gostop')h='<h3>둘이면 7점, 셋이면 3점부터</h3>'+[['오광','1_gwang 3_gwang 8_gwang 11_gwang 12_gwang','15'],['사광','1_gwang 3_gwang 8_gwang 11_gwang','4'],['삼광','1_gwang 3_gwang 8_gwang','3','비광이 끼면 2점'],['고도리','2_yul 4_yul 8_yul','5'],['홍단','1_tti 2_tti 3_tti','3'],['청단','6_tti 9_tti 10_tti','3'],['초단','4_tti 5_tti 7_tti','3'],['열끗 5장','5_yul 6_yul','1','한 장마다 1점 더'],['띠 5장','1_tti 12_tti','1','한 장마다 1점 더'],['피 10장','1_pi1 2_pi1','1','한 장마다 1점 더'],['쌍피','11_ssang 12_ssang','','피 두 장으로 셈'],['국진','9_yul','','열끗과 쌍피 중 유리한 쪽']].map(([n,c,p,s])=>row(n,s,Z(c),p&&p+'점')).join('')
     +'<h3>두 배가 되는 때</h3>'+[['3고부터','고 할 때마다 두 배'],['흔들기·폭탄','같은 달 세 장'],['피박','진 쪽 피 7장 이하(셋이면 5장)'],['광박','진 쪽 광 없음'],['멍따','열끗 7장 이상'],['고박','고 한 쪽이 짐. 셋이면 혼자 다 냄'],['나가리','다음 판 두 배']].map(([n,s])=>row(n,s,[])).join('')
     +'<h3>상대 피 가져오기</h3>'+[['쪽','낸 패를 뒤집은 패로 먹기'],['따닥','네 장을 한 번에 먹기'],['쓸','바닥을 싹 비우기'],['뻑 먹기','쌓인 세 장 먹기, 내 뻑은 두 장']].map(([n,s])=>row(n,s,[])).join('');
@@ -119,17 +120,18 @@ function guide(kind){
   g.innerHTML=h;const m=g.querySelector('.me');if(m)g.scrollTop=m.offsetTop-g.clientHeight/2;
 }
 
-/* ───────── 포커·섯다 판 ───────── */
+/* ───────── 포커·도리짓고땡 판 ───────── */
 function betTable(kind,N){
   const S=session,pk=kind==='poker',XS=[[],[180],[96,264],[62,180,298]][N-1],seats=[],chips=[],els=new Map(),says={},amts={};
   const g={ps:[...Array(N)].map(()=>({hole:[],stack:0,put:0,bet:0})),board:[],dealer:0,me:0};
-  let running=false,resolveAsk=null,myEq=null,shown=false,asked=false;const E=c=>{const e=els.get(c.k);return e&&dress(e,c)},nm=i=>i?g.ps[i].name:'나';
-  const ow=pk?38:36,mw=pk?86:84,oh=ow*(pk?1.5:1.639),mh=mw*(pk?1.5:1.639);
-  const L=()=>{const act=H-158,my=act-mh-(pk?10:6),top=48,oy=top+46,by=oy+oh+30,mid=(by+20+my-18)/2;return{act,my,top,oy,by,mid,bw:60,board:mid-32}};
+  let running=false,resolveAsk=null,myEq=null,shown=false,asked=false,made=null;const sel=new Set();const E=c=>{const e=els.get(c.k);return e&&dress(e,c)},nm=i=>i?g.ps[i].name:'나';
+  const ow=pk?38:34,mw=pk?86:62,oh=ow*(pk?1.5:1.639),mh=mw*(pk?1.5:1.639);
+  const L=()=>{const act=H-158,my=act-mh-(pk?10:6),top=48,oy=top+46,by=oy+(pk?oh:oh*2+4)+30,mid=(by+20+my-18)/2;return{act,my,top,oy,by,mid,bw:60,board:mid-32}};
   const seatC=i=>i?{x:XS[i-1],y:L().top+21}:{x:52,y:L().my+mh-30};
   const betC=i=>i?{x:XS[i-1],y:L().by+6}:{x:180,y:L().my-34};
-  const potC=()=>({x:180,y:pk?L().board-20:L().mid+8});
+  const potC=()=>({x:180,y:pk?L().board-20:L().mid-8});
   const cardPos=(i,k)=>{const l=L(),n=g.ps[i].hole.length;
+    if(!pk){const a=XS[i-1],up=k<3;return i?{x:(up?a-44:a-30)+(k-(up?0:3))*27,y:l.oy+(up?0:oh+4),w:ow,z:30+k}:{x:g.laid?13+k*61+(up?0:25):17+k*66,y:l.my-(sel.has(k)?16:0),w:mw,z:80+k}}
     if(!i)return{x:180-(n>1?mw-8:mw/2)+(k?mw-16:0)+(n>1?8:0),y:l.my+(k?3:0),w:mw,r:n>1?(k?4:-4):0,z:80+k};
     const c=XS[i-1];return{x:c-ow+5+k*(ow-10),y:l.oy,w:ow,r:k?4:-4,z:30+k}};
   g.ps.forEach((_,i)=>{
@@ -140,26 +142,26 @@ function betTable(kind,N){
   const pot=el('#pot','');pot.className='num';const potT=el('gold','',pot,'span');
   const dl=el('dl','선');const mine=el('#mine','<b></b><small class="st num"></small><div class="bar"><i></i></div><small class="eq"></small>');
   const act=el('#act');
-  const say=(i,t,c='',ms=0)=>{clearSay(i);const s=says[i]=el('say '+c,t),l=L();s.style.left=(i?XS[i-1]:118)+'px';s.style.top=(i?l.oy+oh+2:l.my-38)+'px';if(ms)setTimeout(()=>s.remove(),ms)};
+  const say=(i,t,c='',ms=0)=>{clearSay(i);const s=says[i]=el('say '+c,t),l=L();s.style.left=(i?XS[i-1]:118)+'px';s.style.top=(i?l.oy+(pk?oh+2:oh*2+8):l.my-38)+'px';if(ms)setTimeout(()=>s.remove(),ms)};
   const clearSay=i=>{if(says[i]){says[i].remove();delete says[i]}};
   const refresh=()=>{
     const l=L();tb.style.top=l.oy+oh*.45+'px';tb.style.height=l.my+mh*.62-l.oy-oh*.45+'px';g.ps.forEach((p,i)=>{if(i){const s=seats[i];s.style.left=XS[i-1]-56+'px';s.style.top=l.top+'px';if(s.who!==p.name+p.av){s.who=p.name+p.av;s.querySelector('b').textContent=p.name;s.querySelector('.av').style.cssText=avStyle(p.av)}s.querySelector('span').textContent=won(p.stack);s.classList.toggle('off',!!p.fold&&running)}});
-    const t=sum(g.ps.map(p=>p.put||0));potT.textContent=t?won(t):'';pot.style.top=(pk?l.board-38:l.mid-58)+'px';
-    const d=g.dealer;dl.style.left=(d?XS[d-1]+36:272)+'px';dl.style.top=(d?l.top+32:l.my+mh-24)+'px';
-    mine.style.left='264px';mine.style.top=l.my+16+'px';
+    const t=sum(g.ps.map(p=>p.put||0));potT.textContent=t?won(t):'';pot.style.top=(pk?l.board-38:l.mid-40)+'px';
+    const d=g.dealer;dl.style.left=(d?XS[d-1]+36:pk?272:12)+'px';dl.style.top=(d?l.top+32:pk?l.my+mh-24:l.my-30)+'px';
+    mine.style.left='264px';mine.style.top=l.my+(pk?16:-58)+'px';
     for(let i=0;i<N;i++){const b=g.ps[i].bet,c=betC(i);if(!amts[i])amts[i]=el('amt num','');amts[i].textContent=b&&running?won(b):'';amts[i].style.left=c.x+'px';amts[i].style.top=(i?c.y+11:c.y-9)+'px';if(!i)amts[i].style.left='222px'}
     wallet(g);
   };
   const info=()=>{
     const p=g.ps[0],b=mine.querySelector('b'),e=mine.querySelector('.eq'),bar=mine.querySelector('.bar'),st=mine.querySelector('.st');st.textContent='';
     let n='';
-    if(p.hole&&p.hole.length)n=pk?pkName(evalPoker(p.hole.concat(g.board))):p.hole.length===2?sdEval(...p.hole).name:p.hole[0].m+'월';
+    if(p.hole&&p.hole.length)n=pk?pkName(evalPoker(p.hole.concat(g.board))):p.made&&g.laid?dzRank(p.hole[3],p.hole[4]).name:made?made.name:'';
     b.textContent=n;const ok=save.tip&&myEq!=null&&!p.fold;bar.style.display=ok?'':'none';e.textContent=ok?'승률 '+Math.round(myEq*100)+'%':p.fold&&running?'쉬는 중':'';
     bar.firstChild.style.width=(myEq||0)*100+'%';
   };
-  const calcEq=()=>{const p=g.ps[0],o=g.ps.filter((q,i)=>i&&!q.fold).length;if(p.fold||!o||!p.hole.length){myEq=null;return}myEq=pk?pkEquity(p.hole,g.board,o,600):sdEquity(p.hole,o,600)};
+  const calcEq=()=>{const p=g.ps[0],o=g.ps.filter((q,i)=>i&&!q.fold).length;if(p.fold||!o||!p.hole.length||!pk&&!(g.laid&&p.made)){myEq=null;return}myEq=pk?pkEquity(p.hole,g.board,o,600):dzEquity(g,0,600)};
   const addChips=(i,v)=>{const a=seatC(i),b=betC(i);chipsFor(v).slice(0,5).forEach((c,k)=>{const x=b.x-(i?0:0)+rnd(26)-13,y=b.y-k*2.5+rnd(4);const e=flyChip(c,a.x,a.y,x,y,300,k*25);e.style.zIndex=25+k;e.at=i;chips.push(e);setTimeout(()=>S===session&&SFX.chip((a.x-180)/300),(180+k*35)*speed)})};
-  const heap=()=>{const c=potC();chips.filter(e=>e.at!=='pot').forEach((e,k)=>{e.at='pot';e.cls=e.className.slice(-1);});['0','1','2','3','4'].forEach((t,q)=>chips.filter(e=>e.at==='pot'&&e.cls===t).forEach((e,k)=>{const col=Math.floor(k/7);e.mv(c.x+(pk?(q<2?-122+q*25:72+(q-2)*25):(q-2)*27)+col*9,c.y+(pk?8:30)-(k%7)*3.4+col*7,320,k*12);e.style.zIndex=12+k%7+col*8}))};
+  const heap=()=>{const c=potC();chips.filter(e=>e.at!=='pot').forEach((e,k)=>{e.at='pot';e.cls=e.className.slice(-1);});['0','1','2','3','4'].forEach((t,q)=>chips.filter(e=>e.at==='pot'&&e.cls===t).forEach((e,k)=>{const col=Math.floor(k/7);e.mv(c.x+(pk?(q<2?-122+q*25:72+(q-2)*25):(q-2)*27)+col*9,c.y+(pk?8:26)-(k%7)*3.4+col*7,320,k*12);e.style.zIndex=12+k%7+col*8}))};
   const btn=(row,cls,html,fn)=>{const b=el('bt '+cls,html,row,'button');b.onclick=()=>{SFX.button();fn(b)};return b};
   const done=a=>{act.innerHTML='';const r=resolveAsk;resolveAsk=null;r&&r(a)};
   const human=Lg=>new Promise(r=>{
@@ -188,22 +190,43 @@ function betTable(kind,N){
   const gone=(e,ms=260)=>{e.gone=true;put(e,{x:160,y:L().mid-30,w:34,r:rnd(120)-60,z:10,o:0},ms);setTimeout(()=>e.remove(),ms+80)};
   const io={
     async start(){
-      running=true;shown=false;myEq=null;els.forEach(e=>e.remove());els.clear();chips.forEach(c=>c.remove());chips.length=0;act.innerHTML='';Object.keys(says).forEach(clearSay);
+      running=true;shown=false;made=null;sel.clear();SFX.hush();SFX.riffle();myEq=null;els.forEach(e=>e.remove());els.clear();chips.forEach(c=>c.remove());chips.length=0;act.innerHTML='';Object.keys(says).forEach(clearSay);
       refresh();info();
       g.ps.forEach((p,i)=>p.put&&addChips(i,p.put));await wait(420);if(!pk){heap();refresh();await wait(200)}
     },
     async deal(i){
       const p=g.ps[i],k=p.hole.length-1,c=p.hole[k],e=mkCard(c,160,L().mid-30,ow,false,!pk);els.set(c.k,e);void e.offsetWidth;
       SFX.deal(i?(XS[i-1]-180)/236:0);
-      if(!i&&!pk&&k===1){ // 쪼기: 첫 장 밑에서 천천히 밀려 나온다
-        const a=E(p.hole[0]),c1=cardPos(0,0),c2=cardPos(0,1);put(a,{...c1,z:84},240);
-        put(e,{...c1,r:-4,z:80},240);await wait(260);e.querySelector('.in').style.transition='none';face(e,true);await wait(60);
-        put(e,{...c2,z:80},950,'cubic-bezier(.55,0,.25,1)');await wait(980);e.querySelector('.in').style.transition='';
-        calcEq();info();return;
-      }
       p.hole.forEach((q,n)=>put(E(q),cardPos(i,n),260));
       if(!i){setTimeout(()=>{if(S===session){face(e,true);SFX.flip()}},230*speed)}
-      await wait(i?85:190);if(!i&&(k===1||!pk)){await wait(160);calcEq();info()}
+      await wait(pk?i?85:190:i?62:110);if(!i&&pk&&k===1){await wait(160);calcEq();info()}
+    },
+    /* 짓기: 세 장을 골라 10이나 20을 만든다 */
+    async make(){
+      await wait(260);const p=g.ps[0],W=p.out||p.hole.length<5?[]:dzWays(p.hole);
+      p.hole.forEach(c=>E(c).classList.toggle('mon',!!save.tip));
+      if(!asked)return;
+      SFX.turn();buzz(15);
+      const t=el('make','',act),r2=el('row','',act);
+      const v=await new Promise(done=>{
+        const pick=()=>[...sel].map(k=>p.hole[k]),end=w=>{made=w;done(w.tri.map(c=>c.id))};
+        btn(r2,'steel','저절로 짓기',()=>end(W[0]));
+        const b=btn(r2,'go','짓기',()=>{const c=pick(),w=W.find(w=>w.tri.every(x=>c.includes(x)));if(w)end(w)});
+        const draw=()=>{const c=pick(),n=sum(c.map(x=>x.m)),ok=c.length===3&&n%10===0;b.disabled=!ok;
+          t.innerHTML=c.length?`<b class="num">${c.map(x=>x.m).join(' + ')}${c.length>1?' = '+n:''}</b> ${ok?`<span class="gold">${dzName(c)}</span>`:c.length===3?'10이나 20이 아닙니다':''}`:'세 장을 골라 10이나 20을 만드세요';
+          p.hole.forEach((x,k)=>{const e=E(x);e.classList.toggle('ok',sel.has(k));put(e,cardPos(0,k),130)})};
+        p.hole.forEach((x,k)=>{const e=E(x);e.classList.add('tap');e.onclick=()=>{if(sel.has(k))sel.delete(k);else{if(sel.size>2)sel.delete([...sel][0]);sel.add(k)}SFX.flip();draw()}});draw();
+      });
+      p.hole.forEach(x=>{const e=E(x);e.classList.remove('tap','ok');e.onclick=null});sel.clear();place(160);act.innerHTML=ROOM.on?'<div class="make">다른 사람이 짓기를 기다립니다</div>':'';info();
+      return v;
+    },
+    async laid(){
+      act.innerHTML='';sel.clear();
+      for(let k=0;k<N;k++){const i=(g.dealer+k)%N,p=g.ps[i];if(!p.hole.length)continue;
+        if(p.made){const h=p.hole.slice(0,3);p.hole.forEach((c,q)=>put(E(c),cardPos(i,q),200));await wait(120);h.forEach(c=>face(E(c),true));await wait(130);SFX.slap(1.1);jolt();say(i,h.every(c=>c.id)?dzName(h):'지음','res')}
+        else{SFX.뻑();say(i,'황','hot');if(i)p.hole.forEach(c=>gone(E(c)));else p.hole.forEach(c=>E(c).classList.add('dim'))}
+        refresh();await wait(330)}
+      calcEq();info();await wait(500);
     },
     async board(st){
       const n=g.board.length,from=st===1?0:n-1;
@@ -227,18 +250,18 @@ function betTable(kind,N){
     async note(t){say1(t)},
     async refill(i){if(!i){refresh();act.innerHTML='';stamp('칩 충전',won(START));await wait(1100)}},
     async again(why){
-      await reveal();SFX.뻑();stamp('다시!',why+', 판돈은 그대로');await wait(1300);Object.keys(says).forEach(clearSay);
-      els.forEach(e=>gone(e));els.clear();shown=false;await wait(350);
+      SFX.뻑();stamp('다시!',why+', 판돈은 그대로');await wait(1300);Object.keys(says).forEach(clearSay);
+      els.forEach(e=>gone(e));els.clear();shown=false;made=null;await wait(350);SFX.riffle();
     },
     async end(r){
       seats.forEach(s=>s.classList.remove('now'));speed=Math.min(speed,.8);heap();
       if(r.show){await reveal();
-        const ids=new Set(r.win.flatMap(i=>pk?pkBest(g.ps[i].hole.concat(g.board)).map(c=>c.k):g.ps[i].hole.map(c=>c.k)));
+        const ids=new Set(r.win.flatMap(i=>pk?pkBest(g.ps[i].hole.concat(g.board)).map(c=>c.k):g.ps[i].hole.slice(3).map(c=>c.k)));
         els.forEach((e,id)=>{if(!e.gone){e.classList.toggle('win',ids.has(id));if(!ids.has(id))e.classList.add('dim')}});
       }
       const me=r.won[0],put0=g.ps[0].put,mineWin=r.win.includes(0);
       r.win.forEach(i=>{say(i,r.show?(pk?pkName(r.val[i]):r.ev[i].name):'이김','win')});
-      if(mineWin){SFX.win();buzz([20,40,60]);if(r.show&&(pk?pkCat(r.val[0])>=4:r.ev[0].r>=31||r.ev[0].sp))stamp(pk?PK_NAMES[pkCat(r.val[0])]:r.ev[0].name,'',pk?L().board-10:L().mid-60)}else if(put0)SFX.lose();
+      if(mineWin){SFX.win(me-put0>=15000||r.show&&(pk?pkCat(r.val[0])>=4:r.ev[0].r>=31));buzz([20,40,60]);if(r.show&&(pk?pkCat(r.val[0])>=4:r.ev[0].r>=31))stamp(pk?PK_NAMES[pkCat(r.val[0])]:r.ev[0].name,'',pk?L().board-10:L().mid-60)}else if(put0)SFX.lose(!g.ps[0].fold||put0>=10000);
       await wait(500);const w=r.win[0];SFX.sweep(12);chips.forEach((c,k)=>{const t=seatC(r.win[k%r.win.length]);c.mv(r.win[k%r.win.length]?t.x:180,r.win[k%r.win.length]?t.y:L().my+60,460,k*22);setTimeout(()=>c.style.opacity=0,(430+k*22)*speed)});
       running=false;g.ps.forEach(p=>{p.put=0;p.bet=0});refresh();await wait(700);
       const net=me-put0,rs=el('res steel',`<h2><span class="${net<0?'bad':'gold'}">${mineWin?(r.win.length>1?'나눠 가짐':'이겼습니다'):put0?'다음 기회에':'쉬었습니다'}</span><span class="num ${net>=0?'gold':'bad'}"></span></h2><p>${r.show?r.win.map(i=>nm(i)+' <em>'+(pk?pkName(r.val[i]):r.ev[i].name)+'</em>').join(', '):nm(w)+(w?' 혼자 남음':'만 남음')}</p>`,act);
@@ -248,13 +271,13 @@ function betTable(kind,N){
   };
   async function reveal(){
     if(shown)return;shown=true;Object.keys(says).forEach(clearSay);
-    for(let i=1;i<N;i++){const p=g.ps[i];if(p.fold)continue;p.hole.forEach(c=>face(E(c),true));SFX.flip();await wait(220);say(i,pk?pkName(evalPoker(p.hole.concat(g.board))):sdEval(...p.hole).name,'res');await wait(pk?260:420)}
+    for(let i=1;i<N;i++){const p=g.ps[i];if(p.fold)continue;p.hole.forEach(c=>face(E(c),true));SFX.flip();await wait(220);say(i,pk?pkName(evalPoker(p.hole.concat(g.board))):dzRank(p.hole[3],p.hole[4]).name,'res');await wait(pk?260:420)}
     await wait(260);
   }
   return{
     busy:()=>running&&!g.ps[0].fold&&g.ps[0].put>0,leaveMsg:'나가면 이 판에 건 칩은 잃습니다.',
     relayout(){refresh();place();},
-    handKey(){const p=g.ps[0];if(!p.hole||!p.hole.length)return null;if(pk)return pkCat(evalPoker(p.hole.concat(g.board)));if(p.hole.length<2)return null;const e=sdEval(...p.hole);return e.sp||(e.r>30&&e.r<=40?'땡':e.r<14?'끗':e.r)},
+    handKey(){const p=g.ps[0];if(!p.hole||!p.hole.length)return null;if(pk)return pkCat(evalPoker(p.hole.concat(g.board)));const w=p.hole.length<5?null:p.made?dzRank(p.hole[3],p.hole[4]):made;return w?w.r>40?w.r:w.r>30?'땡':'끗':null},
     skip(){this.next?.()},
     on(m){Object.assign(g,m.g);asked=m.ask;speed=behind()?.2:g.fast?.45:1;return io[m.ev](...m.a)},
   };
@@ -332,6 +355,7 @@ function gostopTable(N){
   const io={
     async start(){
       running=true;turnMine=false;turn=-1;wallet(g);act.style.display='none';act.innerHTML='';els.forEach(e=>e.remove());els.clear();flips.forEach(e=>e.remove());flips=[];for(const k in slot)delete slot[k];
+      SFX.hush();SFX.riffle();
       const all=[...g.deck,...g.floor.flatMap(s=>s.cards),...g.ps.flatMap(p=>p.hand)];
       const hold=g.floor,hs=g.ps.map(p=>p.hand),half=three?4:5;
       all.forEach((c,k)=>{const e=mkCard(c,0,0,60,false);els.set(c.k,e);put(e,deckPos(Math.min(k,20)))});
@@ -394,7 +418,7 @@ function gostopTable(N){
       if(w<0){SFX.뻑();stamp('나가리','다음 판 두 배')}
       else{if(!r.special)SFX.stop();stamp(r.special||'스톱!',won1?'':nm(w));if(r.special==='총통')g.ps[w].hand.forEach(c=>face(E(c),true))}
       await wait(950);wallet(g);
-      if(net<0)SFX.lose();else if(w>=0)SFX.win();
+      if(net<0)SFX.lose(true);else if(w>=0&&mine&&won1)SFX.win(r.paid[0]>=10000);else if(w>=0)SFX.win();
       if(won1){buzz([20,40,60]);for(let k=0;k<12;k++){const c=flyChip(['c4','c1','c3'][k%3],180+rnd(120)-60,90,180+rnd(160)-80,L().yh+40+rnd(60),520,k*28);c.style.zIndex=260;setTimeout(()=>c.remove(),1100)}SFX.sweep(12)}
       act.style.display='';act.innerHTML='';
       const v=mine?net:w<0?0:r.paid[w],rs=el('res steel',w<0?`<h2><span class="gold">비겼습니다</span></h2><p>아무도 ${gsNeed(g)}점을 못 냈습니다. 다음 판은 두 배입니다.</p>`:`<h2><span class="${won1?'gold':'bad'}">${won1?'이겼습니다':nm(w)+' 승리'}</span><span class="num ${won1?'gold':'bad'}"></span></h2><p>${r.list.map(x=>x[0]+' <em>'+x[1]+'</em>').join(', ')}${r.muls.length?'<br>'+r.muls.map(m=>'<em>'+mulT(m)+'</em>').join(', '):''}<br>모두 <em>${won(r.total)}점</em>, 1점에 ${PT}칩</p>`,act);

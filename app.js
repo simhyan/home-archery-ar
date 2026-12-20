@@ -149,9 +149,9 @@ function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};c
 
 // ---------- 첫 화면 ----------
 // 목록에 나오는 게임. 새 게임은 여기에 한 줄 더한다: [고르는 값, 이름, 설명, 그림]
-const GAMES=[['arch','양궁','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','인형쏘기','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','임진왜란','성안과 성벽에서 왜군을 막습니다','siege'],['omok','오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','경마','굽이진 트랙 두 바퀴를 달립니다','horse'],['cannon','대포쏘기','동시에 쏘며 끝까지 버팁니다','cannon'],['baseball','야구','투수와 타자가 공 하나로 맞붙습니다','baseball'],['soccer','축구','키커와 골키퍼가 번갈아 겨룹니다','soccer'],['basket','농구','30초 동안 조준점을 맞춰 슛을 던집니다','basket'],['poker','포커','네 명이 텍사스 홀덤을 칩니다','poker'],['gostop','고스톱','둘이면 맞고, 셋이면 고스톱을 칩니다','gostop'],['seotda','섯다','화투 두 장으로 겨룹니다','seotda']];
+const GAMES=[['arch','양궁','벽에 과녁을 걸고 조준경으로 쏩니다','archery'],['prize','인형쏘기','30초 안에 선반의 상품을 떨어뜨립니다','dolls'],['siege','임진왜란','성안과 성벽에서 왜군을 막습니다','siege'],['omok','오목','컴퓨터나 친구와 돌 다섯 개를 겨룹니다','omok'],['horse','경마','굽이진 트랙 두 바퀴를 달립니다','horse'],['cannon','대포쏘기','동시에 쏘며 끝까지 버팁니다','cannon'],['baseball','야구','투수와 타자가 공 하나로 맞붙습니다','baseball'],['soccer','축구','키커와 골키퍼가 번갈아 겨룹니다','soccer'],['basket','농구','30초 동안 조준점을 맞춰 슛을 던집니다','basket'],['poker','포커','네 명이 텍사스 홀덤을 칩니다','poker'],['gostop','고스톱','둘이면 맞고, 셋이면 고스톱을 칩니다','gostop'],['dori','도리짓고땡','세 장으로 짓고 두 장으로 겨룹니다','dori']];
 // 카드 게임은 cards 화면에서 한다. 방에 모여 있으면 같은 방 번호로 다 함께 넘어간다
-const CARDS=['poker','gostop','seotda'],toCards=(g,q='')=>{location.href=`cards/?k=${g}${q}`};
+const CARDS=['poker','gostop','dori'],toCards=(g,q='')=>{location.href=`cards/?k=${g}${q}`};
 for(const[g,name,text,pic]of GAMES){const b=document.createElement('button'),i=new Image(),d=document.createElement('span'),n=document.createElement('b');b.dataset.g=g;i.src=`art/menu-${pic}.webp`;i.alt='';n.textContent=name.replace(' ','\n');d.append(n,text);b.append(i,d);b.onclick=()=>pick(g);$('games').append(b)}
 // 첫 목록: 작은 그림을 누르면 장면이 바뀌고, 시작하기를 누르면 그 게임으로 들어간다
 const bests=p=>{let b=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(p))b=Math.max(b,+localStorage.getItem(k)||0)}}catch{}return b};
@@ -602,9 +602,9 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
 let brain=null,asked='';
 // 토너먼트에서는 컴퓨터와 겨루는 사람의 폰이 컴퓨터의 수를 생각한다
 function botTurn(q){const id=q.id+':'+q.o.m.length;if(!q.live||!isBot(G,q.p[q.t])||!q.p.includes(myNo())||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(G.tr&&asked===id)send({t:'put',i,cpu:1,id:q.id})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(q.o.m,G.lv,250));
-  try{brain??=new Worker('omok-ai.js?v=41',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:q.o.m,level:G.lv})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=42',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:q.o.m,level:G.lv})}catch{brain=null;alone()}}
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=41',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=42',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   const prac=S.mode==='practice',g=omok.g;
   { // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다

@@ -1,6 +1,6 @@
 // 첫 화면과 방. 방장 폰이 판을 돌리고(hub.js), 손님 폰은 보내 온 일을 차례로 보여 준다.
-import {createNet} from '../net.js?v=41';
-const Q=new URLSearchParams(location.search),GAMES={poker:['포커','텍사스 홀덤'],gostop:['고스톱','둘이면 맞고, 셋이면 고스톱'],seotda:['섯다','두 장 승부']};
+import {createNet} from '../net.js?v=42';
+const Q=new URLSearchParams(location.search),GAMES={poker:['포커','텍사스 홀덤'],gostop:['고스톱','둘이면 맞고, 셋이면 고스톱'],dori:['도리짓고땡','짓고 두 장 승부']};
 let kind=GAMES[Q.get('k')]?Q.get('k'):'poker',fill=true,people=[],rm=null,msg='',qrCv=null,playing=false,ids=0;
 const R={on:false,leaveMsg:()=>net.isHost?'방장이 그만두면 모두의 판이 끝납니다.':'나가면 이 자리는 컴퓨터가 이어서 칩니다.',
   quit(){if(R.on&&net.isHost&&playing){playing=false;net.all({t:'over'});people=people.filter(p=>!p.away);people.forEach(p=>p.wait=false);tell()}else if(R.on&&playing)leave();front()}};
@@ -23,7 +23,7 @@ async function pump(){if(busy)return;busy=true;
 let drop=()=>{};
 const flush=()=>{q.length=0;drop()};
 
-const net=createNet({pre:'homecards-v1-',
+const net=createNet({pre:'homecards-v2-',
   onOpen(){R.on=true;msg='';people=[];playing=false;if(net.isHost){add('host',myName(),true);tell();qr()}else front()},
   hello:()=>({name:myName()}),
   onMsg(from,m){
@@ -55,7 +55,7 @@ async function tall(){if(!(navigator.maxTouchPoints>0))return;try{await document
 function start(){tall();playing=true;people.forEach(p=>p.wait=false);
   hub=makeHub({kind,fill:()=>fill,people:()=>people,send:(p,m)=>net.to(p.id,m),local:show,skip(){game?.skip?.()}});tell();hub.run()}
 
-const PICS={gostop:[['h3_gwang',-13],['h8_gwang',2],['h1_gwang',16]],poker:[['c0_13',-14],['c1_14',1],['c3_14',15]],seotda:[['h3_gwang',-9],['h8_gwang',10]]},TONE={gostop:['#1F6A58','#0B2A24'],poker:['#245A80','#0C2032'],seotda:['#7E2A2C','#2A0D10']};
+const PICS={gostop:[['h3_gwang',-13],['h8_gwang',2],['h1_gwang',16]],poker:[['c0_13',-14],['c1_14',1],['c3_14',15]],dori:[['h3_gwang',-9],['h8_gwang',10]]},TONE={gostop:['#1F6A58','#0B2A24'],poker:['#245A80','#0C2032'],dori:['#7E2A2C','#2A0D10']};
 function front(){
   clearStage();const inRoom=R.on&&rm,own=inRoom&&net.isHost,f=el('#front');
   const B=(p,c,t,fn)=>{const b=el('bt '+c,t,p,'button');b.onclick=()=>{SFX.init();SFX.button();fn(b)};return b},row=()=>el('row','',f);

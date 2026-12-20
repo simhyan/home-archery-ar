@@ -19,13 +19,13 @@ function makeHub(H){
 
   function view(p){
     const N=act.length,i=act.indexOf(p),v=Math.max(0,i),spec=i<0,at=j=>(j+v)%N,to=j=>j<0?j:(j-v+N)%N;
-    const hide=(cs,see)=>cs.map(c=>see?pack(c):{k:key(c)});
+    const hide=(cs,see)=>cs.map((c,k)=>see===true||k<see?pack(c):{k:key(c)});
     const base={kind:H.kind,n:N,spec,solo:!!H.solo,me:p.stack};
     const ps=act.map((_,j)=>{const a=act[at(j)],q=G.ps[at(j)],o={name:a.name,av:a.av},mine=!spec&&j===0;
       if(H.kind==='gostop')return{...o,hand:hide(q.hand,mine||open===at(j)),got:pack(q.got),go:q.go,shake:q.shake,bonus:q.bonus};
-      return{...o,stack:q.stack,put:q.put,bet:q.bet,fold:q.fold,hole:hide(q.hole,mine||open===true&&!q.fold)}});
+      return{...o,stack:q.stack,put:q.put,bet:q.bet,fold:q.fold,made:!!q.made,hole:hide(q.hole,mine||open===true&&!q.fold||(G.laid&&q.made?3:0))}});
     if(H.kind==='gostop')return{...base,ps,deck:hide(G.deck,false),floor:G.floor.map(s=>({cards:pack(s.cards)})),first:to(G.first),carry:G.carry};
-    return{...base,me:spec?p.stack:G.ps[i].stack,ps,dealer:to(G.dealer),board:pack(G.board||[]),cur:G.cur||0,minRaise:G.minRaise||0,stage:G.stage||0,bb:G.bb||0,fast:act.every((a,j)=>!here(a)||G.ps[j].fold)};
+    return{...base,me:spec?p.stack:G.ps[i].stack,ps,laid:!!G.laid,dealer:to(G.dealer),board:pack(G.board||[]),cur:G.cur||0,minRaise:G.minRaise||0,stage:G.stage||0,bb:G.bb||0,fast:act.every((a,j)=>!here(a)||G.ps[j].fold)};
   }
   /* 부르는 일에 든 자리 번호를 보는 사람 기준으로 돌린다 */
   function args(ev,a,p){
@@ -34,7 +34,7 @@ function makeHub(H){
       for(const k of['won','val','ev','pays','paid'])if(r[k])r[k]=rot(r[k]);
       if(r.ev)r.ev=r.ev.map((e,j)=>r.show&&!G.ps[(j+v)%N].fold?e:null);
       if(r.muls)r.muls=r.muls.map(m=>m.length>2?[m[0],m[1],to(m[2])]:m);return[r]}
-    if(['start','board','roundEnd','again','note'].includes(ev))return pack(a);
+    if(['start','board','roundEnd','again','note','make','laid'].includes(ev))return pack(a);
     if(ev==='refund')return[];
     return[to(a[0]),...pack(a.slice(1))];
   }
@@ -57,7 +57,13 @@ function makeHub(H){
   const betIo={
     start:()=>{K=new Map();open=false;all.forEach(p=>p.wait=false);return tell('start')},
     deal:i=>tell('deal',i),board:s=>tell('board',s),
-    act:(i,L)=>ask('act',i,[L],v=>v&&['fold','call','raise'].includes(v.kind)?{kind:v.kind,to:num(v.to),label:LABEL.includes(v.label)?v.label:''}:null,()=>(H.kind==='poker'?pokerAI:seotdaAI)(G,i,L),480+rnd(520)),
+    act:(i,L)=>ask('act',i,[L],v=>v&&['fold','call','raise'].includes(v.kind)?{kind:v.kind,to:num(v.to),label:LABEL.includes(v.label)?v.label:''}:null,()=>(H.kind==='poker'?pokerAI:doriAI)(G,i,L),480+rnd(520)),
+    /* 짓기는 모두 한꺼번에 한다 */
+    async make(){
+      const who=act.filter((p,i)=>here(p)&&!G.ps[i].out&&dzWays(G.ps[i].hole).length),c=cast('make',[],who),t=nap(900);
+      const v=await Promise.all(act.map(p=>who.includes(p)?p.me?c.local:answer(p,c.id):null));await t;await gate();return v;
+    },
+    laid:()=>tell('laid'),
     acted:(i,a)=>tell('acted',i,a),roundEnd:()=>tell('roundEnd'),refund:()=>tell('refund'),
     async again(why){open=true;await tell('again',why);open=false;K=new Map()},
     end:r=>{open=r.show;return finish(r)},
@@ -105,7 +111,7 @@ function makeHub(H){
           const r=await playGostop(G,gsIo);carry=r.win<0?Math.min(8,carry*2):1;firstP=r.win<0?act[G.first]:act[r.win];
         }else{
           G={ps:act.map(p=>({stack:p.stack,loose:p.loose||0})),dealer:act.includes(dealerP)?act.indexOf(dealerP):rnd(act.length),sb:500,bb:1000,ante:1000,board:[]};
-          await(H.kind==='poker'?playPoker:playSeotda)(G,betIo);dealerP=next(act[G.dealer]);
+          await(H.kind==='poker'?playPoker:playDori)(G,betIo);dealerP=next(act[G.dealer]);
         }
         await gate();
         for(const p of act)if(!p.bot&&p.stack<(H.kind==='gostop'?5000:1000)){p.stack=START;const i=act.indexOf(p);if(G.ps[i].stack!=null)G.ps[i].stack=START;await tell('refill',i)}

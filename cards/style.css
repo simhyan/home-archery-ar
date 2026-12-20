@@ -8,7 +8,7 @@ button:focus-visible{outline:2px solid var(--g1);outline-offset:2px}
 #bg{position:fixed;inset:0;background:radial-gradient(ellipse 90% 56% at 50% 40%,var(--felt1) 0,var(--felt2) 54%,var(--ink) 100%);transition:opacity .4s}
 #bg::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,rgba(0,0,0,.1) 0 1px,transparent 1px 3px)}
 #bg::after{content:"";position:absolute;inset:0;background:var(--grain);background-size:180px;opacity:.16;mix-blend-mode:overlay}
-body.seotda{--felt1:#4A1B20;--felt2:#241014}body.gostop{--felt1:#17443B;--felt2:#0C2220}body.poker{--felt1:#173A52;--felt2:#0D1C29}
+body.dori{--felt1:#4A1B20;--felt2:#241014}body.gostop{--felt1:#17443B;--felt2:#0C2220}body.poker{--felt1:#173A52;--felt2:#0D1C29}
 #stage{position:absolute;left:0;top:0;width:360px;transform-origin:0 0}
 #stage>*{position:absolute}
 .num{font-variant-numeric:tabular-nums}
@@ -186,3 +186,5 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 #front .foot{margin-top:auto;padding-top:8px}#front .foot .bt{font-size:13px;height:42px;color:#AEB6BD;padding:0}#front .foot .bt.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.14);color:var(--g1)}
 .pl.now .pt{filter:none}.pl.now::before{content:"";position:absolute;left:-9px;width:5px;height:20px;border-radius:3px;background:var(--g1);box-shadow:0 0 8px var(--g2)}
 .tip.note{z-index:450}
+.make{text-align:center;font-size:16px;font-weight:700;line-height:26px;min-height:30px;color:var(--txt)}.make b{font-size:21px;font-weight:900;margin-right:6px}.make .gold{font-size:21px;font-weight:900}
+.say.res{padding:0 9px;border-radius:11px;animation:pop .22s cubic-bezier(.34,1.56,.64,1)}

@@ -87,7 +87,7 @@ function pkEquity(hole,board,opp,n){
   return w/n;
 }
 
-/* 한 바퀴 베팅. 포커와 섯다가 함께 쓴다. */
+/* 한 바퀴 베팅. 포커와 도리짓고땡이 함께 쓴다. */
 async function betRound(g,first,io,legal,maxRaise){
   const n=g.ps.length,acted=new Array(n).fill(false);let i=first,raises=0;
   const live=()=>g.ps.filter(p=>!p.fold);
@@ -193,84 +193,72 @@ const HW=[];
   for(const t of a)HW.push({id:'h'+m+'_'+t,m,t:t.startsWith('pi')||t==='ssang'?'pi':t,v:t==='ssang'?2:t.startsWith('pi')?1:0});
  }}
 
-/* ───────── 섯다 ───────── */
+/* ───────── 도리짓고땡 ─────────
+   스무 장(1~10월 두 장씩)에서 다섯 장씩. 세 장으로 10이나 20을 짓고, 남은 두 장으로 겨룬다. 못 지으면 황 */
 const SD_DECK=()=>HW.filter(c=>c.m<=10&&c.t!=='pi');
-const SD_PAIR={'1,2':[19,'알리'],'1,4':[18,'독사'],'1,9':[17,'구삥'],'1,10':[16,'장삥'],'4,10':[15,'장사'],'4,6':[14,'세륙']};
-function sdEval(a,b){
+const DZ={'1,1,8':'콩콩팔','1,2,7':'삐리칠','1,3,6':'물삼육','1,4,5':'빽새오','2,2,6':'니니육','2,3,5':'이삼오','2,4,4':'살살이','3,3,4':'심심새',
+  '1,9,10':'삥구장','2,8,10':'이판장','3,7,10':'삼칠장','4,6,10':'사륙장','5,5,10':'꼬꼬장','2,9,9':'구구리','3,8,9':'삼빡구','4,7,9':'사칠구','5,6,9':'오륙구','4,8,8':'팍팍싸','5,7,8':'오리발','6,6,8':'쭉쭉팔','6,7,7':'철철육'};
+const dzName=t=>DZ[t.map(c=>c.m).sort((a,b)=>a-b).join()]||'';
+function dzRank(a,b){
   if(a.m>b.m)[a,b]=[b,a];
-  const g=a.t==='gwang'&&b.t==='gwang',k=a.m+','+b.m,kk=(a.m+b.m)%10;
-  if(g&&k==='3,8')return{r:100,name:'삼팔광땡'};
-  if(g&&(k==='1,3'||k==='1,8'))return{r:90,name:(k==='1,3'?'일삼':'일팔')+'광땡'};
+  if(a.t==='gwang'&&b.t==='gwang')return b.m===8&&a.m===3?{r:100,name:'삼팔광땡'}:{r:90,name:(b.m===3?'일삼':'일팔')+'광땡'};
   if(a.m===b.m)return{r:30+a.m,name:['','삥','이','삼','사','오','육','칠','팔','구','장'][a.m]+'땡'};
-  if(k==='3,7'&&a.t==='gwang'&&b.t==='yul')return{r:0,name:'땡잡이',sp:'ddaeng'};
-  if(k==='4,7'&&a.t==='yul'&&b.t==='yul')return{r:1,name:'암행어사',sp:'amhaeng'};
-  if(k==='4,9')return a.t==='yul'&&b.t==='yul'?{r:3,name:'멍텅구리 구사',sp:'mgusa'}:{r:3,name:'구사',sp:'gusa'};
-  if(SD_PAIR[k])return{r:SD_PAIR[k][0],name:SD_PAIR[k][1]};
-  return{r:kk,name:kk===9?'갑오':kk===0?'망통':kk+'끗'};
+  const k=(a.m+b.m)%10;return{r:k,name:k===9?'갑오':k===0?'망통':k+'끗'};
 }
-function sdWinners(E,top){
-  if(top===90){const a=E.filter(e=>e.sp==='amhaeng');if(a.length)return a.map(e=>e.i)}
-  if(top>30&&top<40){const a=E.filter(e=>e.sp==='ddaeng');if(a.length)return a.map(e=>e.i)}
-  return E.filter(e=>e.r===top).map(e=>e.i);
+/* 지을 수 있는 모든 길, 남는 두 장이 센 것부터 */
+function dzWays(h){
+  const o=[];
+  for(let a=0;a<3;a++)for(let b=a+1;b<4;b++)for(let c=b+1;c<5;c++){
+    const tri=[h[a],h[b],h[c]];if(sum(tri.map(x=>x.m))%10)continue;
+    const pair=h.filter(x=>!tri.includes(x));o.push({tri,pair,...dzRank(...pair)});
+  }
+  return o.sort((x,y)=>y.r-x.r);
 }
-/* who: 남은 사람들. 다시 판이면 {again:true} */
-function sdJudge(hands,who){
-  const E=who.map(i=>({i,...sdEval(...hands[i])})),top=Math.max(...E.map(e=>e.r));
-  if(E.some(e=>e.sp==='mgusa')&&top<40)return{again:true,why:'멍텅구리 구사'};
-  if(E.some(e=>e.sp==='gusa')&&top<=19)return{again:true,why:'구사'};
-  return{win:sdWinners(E,top),E};
-}
-async function playSeotda(g,io){ // g:{ps,dealer,ante}
-  const n=g.ps.length;g.round=0;g.again=0;
-  for(const p of g.ps){p.hole=[];p.put=0;p.bet=0;p.out=p.fold=p.stack<=0}
+async function playDori(g,io){ // g:{ps,dealer,ante}
+  const n=g.ps.length;g.again=0;
+  for(const p of g.ps){p.hole=[];p.put=0;p.bet=0;p.made=false;p.out=p.fold=p.stack<=0}
   const next=(i,k)=>{do i=(i+1)%n;while(g.ps[i][k]);return i};
   if(g.ps[g.dealer].out)g.dealer=next(g.dealer,'out');
   for(const p of g.ps)if(!p.out){const v=Math.min(g.ante,p.stack);p.stack-=v;p.put=v}
-  await io.start();
+  g.laid=false;await io.start();
   const live=()=>g.ps.filter(p=>!p.fold);
   const legal=(i,need,can)=>{const p=g.ps[i],pot=sum(g.ps.map(q=>q.put)),max=p.bet+p.stack;
     const half=g.cur+Math.max(g.ante,Math.ceil((pot+need)/2/100)*100);
     return{need:Math.min(need,p.stack),raise:can&&max>g.cur,min:Math.min(max,g.cur+g.ante),max,pot,half:Math.min(max,half),ddadang:g.cur>0?Math.min(max,g.cur*2):0}};
-  const bet=async()=>{
-    for(const p of g.ps)p.bet=0;g.cur=0;g.minRaise=g.ante;
-    if(live().filter(p=>p.stack>0).length>1)await betRound(g,g.ps[g.dealer].fold?next(g.dealer,'fold'):g.dealer,io,legal,2);
-    if(live().length>1)await io.roundEnd(g.round);
-  };
-  const dealOne=async()=>{let i=g.dealer;for(let c=0;c<n;c++){if(!g.ps[i].fold){g.ps[i].hole.push(g.deck.pop());await io.deal(i)}i=(i+1)%n}};
-  let show=true;
   for(;;){
-    g.deck=g.rig?g.rig():shuffle(SD_DECK());
-    for(const p of g.ps)p.hole=[];
-    g.round=0;await dealOne();
-    if(!g.again)await bet();
-    if(live().length>1){g.round=1;await dealOne();await bet()}
-    if(live().length<2){show=false;break}
-    const j=sdJudge(g.ps.map(p=>p.hole),g.ps.map((_,i)=>i).filter(i=>!g.ps[i].fold));
-    if(!j.again||g.again>=5)break;
-    g.again++;await io.again(j.why);
+    g.deck=g.rig?g.rig():shuffle(SD_DECK());g.laid=false;
+    for(const p of g.ps){p.hole=[];p.made=false;p.fold=p.out}
+    for(let k=0;k<5;k++){let i=g.dealer;for(let c=0;c<n;c++){if(!g.ps[i].out){g.ps[i].hole.push(g.deck.pop());await io.deal(i)}i=(i+1)%n}}
+    const pick=await io.make();
+    g.ps.forEach((p,i)=>{if(p.out)return;const W=dzWays(p.hole),ids=pick[i];
+      const w=Array.isArray(ids)&&W.find(w=>w.tri.every(c=>ids.includes(c.id)))||W[0];
+      if(w){p.hole=[...w.tri,...w.pair];p.made=true}else p.fold=true});
+    g.laid=true;await io.laid();
+    if(live().length)break;
+    g.again++;await io.again('아무도 못 지음');
+  }
+  let show=live().length>1;
+  if(show){
+    for(const p of g.ps)p.bet=0;g.cur=0;g.minRaise=g.ante;
+    if(live().filter(p=>p.stack>0).length>1)await betRound(g,g.ps[g.dealer].fold?next(g.dealer,'fold'):g.dealer,io,legal,3);
+    show=live().length>1;if(show)await io.roundEnd(0);
   }
   const back=refund(g.ps);if(back)await io.refund(back);
-  const total=sum(g.ps.map(p=>p.put));
-  const ev=g.ps.map(p=>p.hole.length===2?sdEval(...p.hole):null);
-  const pick=who=>{const E=who.map(i=>({i,...ev[i]}));return sdWinners(E,Math.max(...E.map(e=>e.r)))};
-  const won=payPots(g.ps,pick);
-  const who=g.ps.map((_,i)=>i).filter(i=>!g.ps[i].fold);
-  const r={show,won,total,ev,win:show?pick(who):who};
+  const total=sum(g.ps.map(p=>p.put)),ev=g.ps.map(p=>p.made?dzRank(p.hole[3],p.hole[4]):null);
+  const best=who=>{const m=Math.max(...who.map(i=>ev[i].r));return who.filter(i=>ev[i].r===m)};
+  const won=payPots(g.ps,best),who=g.ps.map((_,i)=>i).filter(i=>!g.ps[i].fold);
+  const r={show,won,total,ev,win:show?best(who):who};
   await io.end(r);return r;
 }
-/* 내가 아는 카드만 빼고 무작위로 겨뤄 본 승률 */
-function sdEquity(hole,opp,n){
-  const d=SD_DECK().filter(c=>!hole.some(h=>h.id===c.id));let w=0;
-  for(let k=0;k<n;k++){
-    shuffle(d);let q=0;const H=[hole.length===2?hole:[hole[0],d[q++]]];
-    for(let o=0;o<opp;o++)H.push([d[q++],d[q++]]);
-    const j=sdJudge(H,H.map((_,i)=>i));
-    if(j.again)w+=1/(opp+1);else if(j.win.includes(0))w+=1/j.win.length;
-  }
+/* 바닥에 펼친 세 장까지 빼고, 남은 패에서 상대 두 장을 뽑아 본 승률 */
+function dzEquity(g,i,n){
+  const me=g.ps[i].hole,r=dzRank(me[3],me[4]).r,opp=g.ps.filter((p,k)=>k!==i&&!p.fold).length;
+  const seen=new Set([...me,...g.ps.flatMap(p=>p.made?p.hole.slice(0,3):[])].map(c=>c.id)),d=SD_DECK().filter(c=>!seen.has(c.id));let w=0;
+  for(let t=0;t<n;t++){shuffle(d);let tie=1,ok=true;for(let o=0;o<opp&&ok;o++){const v=dzRank(d[o*2],d[o*2+1]).r;if(v>r)ok=false;else if(v===r)tie++}if(ok)w+=1/tie}
   return w/n;
 }
-function seotdaAI(g,i,L){
-  const p=g.ps[i],opp=g.ps.filter((q,k)=>k!==i&&!q.fold).length,e=sdEquity(p.hole,opp,220);
+function doriAI(g,i,L){
+  const p=g.ps[i],opp=g.ps.filter((q,k)=>k!==i&&!q.fold).length,e=dzEquity(g,i,220);
   const fair=1/(opp+1),odds=L.need/(L.pot+L.need||1),loose=p.loose||0,s=e+(Math.random()-.5)*.1+loose*.05,big=L.need/Math.max(1,p.stack+L.need);
   if(L.raise){
     if((s>fair*1.7||s>.8)&&Math.random()<.75)return{kind:'raise',to:L.half,label:'하프'};
