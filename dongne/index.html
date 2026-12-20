@@ -92,7 +92,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 window.addEventListener('error',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.'},true);
 window.addEventListener('unhandledrejection',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 새로 고침해 주세요. ('+(e.reason&&e.reason.message||e.reason)+')'});
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script type="module" src="game.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","./gfx.js":"./gfx.js?v=040","./town.js":"./town.js?v=040","./models.js":"./models.js?v=040","./snd.js":"./snd.js?v=040","./smash.js":"./smash.js?v=040","./net.js":"./net.js?v=040","./guide.js":"./guide.js?v=040"}}</script>
+<script type="module" src="game.js?v=040"></script>
 </body>
 </html>
