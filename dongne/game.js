@@ -1,5 +1,5 @@
 // 우리동네: 움직임, 운전, 경찰, 일거리
-import {THREE,scene,camera,renderer,render,resize,adapt,quality,setQ,bufH,sunDir,time,hurtFx,refreshStatic,loadEnv,loadSky,bakeStreet,kickFx,view,setTouch,TOUCH,PI,clamp,lerp} from './gfx.js';
+import {THREE,scene,camera,renderer,render,refit,adapt,quality,setQ,bufH,sunDir,time,hurtFx,refreshStatic,loadEnv,loadSky,bakeStreet,kickFx,view,setTouch,TOUCH,PI,clamp,lerp} from './gfx.js';
 import {buildTown,cullTown,setProp,inView,solids,places,props,parkedAt,mapRects,near,segHit,sees,sigMat,S,HALF,RW,nodeX,LAY,STREETS_X,STREETS_Z,sr,loadProps,glassy,fronts} from './town.js';
 import {loadCars,loadPeople,CARS,carMesh,carLod,carPaint,carBurn,carDent,carPart,carWheel,carFix,setCity,redL,blueL,body,animate,FIT,PF} from './models.js';
 import {au,loadSounds,initAudio,play,hit,thump,duck,ding,crashSnd,engineSnd} from './snd.js';
@@ -373,6 +373,8 @@ function sounds(){if(!au.c||!au.hg)return;const n=au.c.currentTime,s=(p,v,t=.06)
  let d=1e9;for(const q of cars)if(q.mode=='chase'&&!q.dead)d=Math.min(d,hyp(q.x-P.x,q.z-P.z));s(au.sg.gain,on&&d<160?.13*Math.pow(1-d/160,2):0);au.si.frequency.setTargetAtTime(760+Math.sin(T*3.6)*260,n,.02);let h=c&&inp.horn?.12:0;for(const q of cars)if(q.honk>0)h=Math.max(h,.08*clamp(1-hyp(q.x-P.x,q.z-P.z)/40,0,1));s(au.hg.gain,on?h:0,.01)}
 
 /* ---------- 조작 ---------- */
+/* 아이폰: 두 손가락 확대와 화면 끌림 막기 */
+for(const k of['gesturestart','touchmove','dblclick'])document.addEventListener(k,e=>{if(!e.target.closest?.('#gate')&&e.cancelable)e.preventDefault()},{passive:false});
 const tc={x:0,y:0,a1:0,a2:0,a3:0};
 addEventListener('keydown',e=>{if(!playing)return;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(!e.repeat&&(e.code=='KeyF'||e.code=='KeyE'))act();keys[e.code]=1;if(e.code=='KeyJ'&&!e.repeat)punch();if(e.code=='KeyH'&&P.car)scare(P.x,P.z,9)});
 addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
@@ -400,12 +402,12 @@ const fsOn=()=>document.fullscreenElement||document.webkitFullscreenElement;let 
 function full(){if(fsOn()||leaving)return;try{const e=document.documentElement,p=(e.requestFullscreen||e.webkitRequestFullscreen)?.call(e,{navigationUI:'hide'});p?.then?.(()=>screen.orientation?.lock?.('landscape')?.catch?.(()=>{}))?.catch?.(()=>{})}catch(e){}}
 /* 어디를 눌러도 전체화면. 뒤로 가기로 풀렸어도 다음에 누르면 다시 켜진다 */
 if(TOUCH)addEventListener('touchend',e=>{if(!e.target.closest?.('#out,#out2,#inv'))full()},true);
-for(const k of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(k,()=>{resize();setTimeout(resize,300)});
+for(const k of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(k,()=>{refit();setTimeout(refit,300)});
 /* 나가기: 창을 닫고, 안 닫히면 들어오기 전 화면으로 돌아간다 */
 async function quit(){if(leaving)return;leaving=true;playing=false;save();N.close();for(const k in keys)keys[k]=0;try{au.c?.suspend?.()}catch(e){}try{document.exitPointerLock?.();if(fsOn())await(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}
  if(/KAKAOTALK/i.test(navigator.userAgent)){location.href=/iPhone|iPad/.test(navigator.userAgent)?'kakaoweb://closeBrowser':'kakaotalk://inappbrowser/close'}else window.close();
  setTimeout(()=>{if(history.length>1)history.back()},350);
- setTimeout(()=>{const g=document.createElement('div');g.id='gate';g.innerHTML='<p>게임에서 나왔습니다. 이 창을 닫으셔도 됩니다.</p><button class="go">다시 하기</button>';g.querySelector('button').onclick=()=>location.reload();document.body.append(g)},1500)}
+ setTimeout(()=>{const g=document.createElement('div');g.id='gate';g.innerHTML='<p>게임에서 나왔습니다. '+(navigator.standalone?'화면 아래를 위로 쓸어 올리면 닫힙니다.':'이 창을 닫으셔도 됩니다.')+'</p><button class="go">다시 하기</button>';g.querySelector('button').onclick=()=>location.reload();document.body.append(g)},1500)}
 $('#out').onclick=$('#out2').onclick=quit;addEventListener('pageshow',e=>{if(e.persisted&&leaving)location.reload()});
 function start(){if(playing)return;initAudio();playing=true;camera.fov=50;last=performance.now();$('#menu').classList.add('hide');$('#hud').classList.remove('hide');if(TOUCH){$('#touch').classList.remove('hide');full()}else try{cv.requestPointerLock?.()?.catch?.(()=>{})}catch(e){}if(!F.on)say('노란 화살표를 따라가면 일거리가 시작됩니다',6);roomBox()}
 for(const k of['pointerdown','touchend','visibilitychange'])addEventListener(k,()=>{if(au.c&&au.c.state!='running')au.c.resume?.().catch?.(()=>{})});
