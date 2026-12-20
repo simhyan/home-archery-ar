@@ -1,4 +1,4 @@
-// 수성전의 무대: 손에 든 쇠뇌, 타격 빛과 연기, 둘레에 세우는 등불과 울타리, 떠다니는 불티, 연습용 마을 풍경
+// 임진왜란의 무대: 손에 든 쇠뇌, 타격 빛과 연기, 둘레에 세우는 등불과 울타리, 떠다니는 불티, 연습용 마을 풍경
 import * as THREE from 'three';
 import {HIGH} from './rampart.js';
 import {art,blobMat,flatGeo,GLOW as ADD} from './foes.js';

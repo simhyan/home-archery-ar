@@ -1,4 +1,4 @@
-// 수성전의 성벽 맵: 발밑의 성가퀴, 앞쪽 아래의 성문과 바깥 담, 성 밖 들판
+// 임진왜란의 성벽 맵: 발밑의 성가퀴, 앞쪽 아래의 성문과 바깥 담, 성 밖 들판
 import * as THREE from 'three';
 import {art} from './foes.js';
 export const HIGH=3.4, GATE_R=7.2;                  // 성벽 높이(m), 성문까지 거리(m)
