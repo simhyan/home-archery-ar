@@ -1,0 +1,31 @@
+// 소리: 실제 녹음(금속, 유리, 주먹, 엔진)과 만든 소리를 섞는다
+const R=Math.random,clamp=(v,a,b)=>v<a?a:v>b?b:v;
+export const au={on:true};
+const NAMES=['crash1','crash2','crash3','bump1','bump2','bump3','glass1','glass2','part1','part2','wood','punch1','punch2','body','door','boom','start','eng0','eng2','eng5'],raw={},buf={};
+export function loadSounds(){for(const n of NAMES)fetch(`a/s/${n}.wav`).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return;raw[n]=b;if(au.c)decode(n)}).catch(()=>{})}
+function decode(n){const b=raw[n];if(!b||buf[n])return;delete raw[n];au.c.decodeAudioData(b,q=>{buf[n]=q;if(/^eng/.test(n))engine(n)},()=>{})}
+function engine(n){const c=au.c,s=c.createBufferSource(),g=c.createGain();s.buffer=buf[n];s.loop=true;g.gain.value=0;s.connect(g);g.connect(au.ef);s.start();(au.en??={})[n]={s,g}}
+export function initAudio(){if(au.c){au.c.resume?.();return}try{const c=au.c=new(window.AudioContext||window.webkitAudioContext)();c.resume?.();
+ au.m=c.createGain();au.m.gain.value=au.on?.8:0;const cp=c.createDynamicsCompressor();cp.threshold.value=-12;cp.ratio.value=5;cp.attack.value=.004;cp.release.value=.18;au.m.connect(cp);cp.connect(c.destination);
+ /* fx: 부딪치는 소리, bed: 엔진과 바람(충돌 때 잠깐 작아짐), 골목 울림 */
+ au.fx=c.createGain();au.fx.connect(au.m);au.bed=c.createGain();au.bed.connect(au.m);const L=c.sampleRate*1.3|0,ir=c.createBuffer(2,L,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);for(let i=0;i<L;i++)d[i]=(R()*2-1)*Math.pow(1-i/L,3.2)*(i<c.sampleRate*.018?.1:1)}const cv=c.createConvolver();cv.buffer=ir;const rv=c.createGain();rv.gain.value=.32;au.fx.connect(cv);cv.connect(rv);rv.connect(au.m);
+ const nb=au.nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;
+ const G=(v,to=au.bed)=>{const g=c.createGain();g.gain.value=v;g.connect(to);return g};
+ au.eg=G(0);au.ef=c.createBiquadFilter();au.ef.type='lowpass';au.ef.frequency.value=900;au.ef.Q.value=.6;au.ef.connect(au.eg);
+ const loop=(f,type,v,q=1)=>{const s=c.createBufferSource();s.buffer=nb;s.loop=true;const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;const g=G(v);s.connect(b);b.connect(g);s.start(0,R());return g};
+ au.roll=loop(240,'lowpass',0);loop(220,'lowpass',.02);au.wind=loop(900,'bandpass',0,.5);
+ /* 타이어 끌리는 소리: 떨리는 높은 음 + 거친 바람 */
+ au.sk=G(0);for(const f of[890,1130,1490]){const o=c.createOscillator(),lf=c.createOscillator(),lg=c.createGain(),g=c.createGain();o.type='sawtooth';o.frequency.value=f;lf.frequency.value=17+R()*20;lg.gain.value=f*.05;lf.connect(lg);lg.connect(o.frequency);g.gain.value=.09;const b=c.createBiquadFilter();b.type='bandpass';b.frequency.value=f*1.1;b.Q.value=3;o.connect(b);b.connect(g);g.connect(au.sk);o.start();lf.start()}{const s=c.createBufferSource();s.buffer=nb;s.loop=true;const b=c.createBiquadFilter();b.type='bandpass';b.frequency.value=1300;b.Q.value=1.2;const g=c.createGain();g.gain.value=.6;s.connect(b);b.connect(g);g.connect(au.sk);s.start()}
+ /* 쇠 긁히는 소리 */
+ au.scr=G(0,au.fx);{const s=c.createBufferSource();s.buffer=nb;s.loop=true;s.playbackRate.value=.6;for(const[f,q,v]of[[1900,9,1],[3300,12,.8],[620,3,.7]]){const b=c.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=q;const g=c.createGain();g.gain.value=v;s.connect(b);b.connect(g);g.connect(au.scr)}s.start()}
+ au.si=c.createOscillator();au.si.type='triangle';au.sg=G(0);au.si.connect(au.sg);au.si.start();au.ho=c.createOscillator();au.ho.type='square';au.ho.frequency.value=415;au.h2=c.createOscillator();au.h2.type='square';au.h2.frequency.value=520;au.hg=G(0);const hf=c.createBiquadFilter();hf.frequency.value=1600;au.ho.connect(hf);au.h2.connect(hf);hf.connect(au.hg);au.ho.start();au.h2.start();
+ for(const n in raw)decode(n)}catch(e){au.c=null}}
+export function play(n,v=1,rate=1,pan=0,wait=0){const c=au.c,b=buf[n];if(!c||!b||v<.01)return;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;s.playbackRate.value=rate;g.gain.value=Math.min(v,1.6);s.connect(g);if(c.createStereoPanner&&pan){const p=c.createStereoPanner();p.pan.value=clamp(pan,-.8,.8);g.connect(p);p.connect(au.fx)}else g.connect(au.fx);s.start(c.currentTime+wait)}
+export function hit(v,f=700,t=.25){if(!au.c||v<.01)return;const c=au.c,s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain(),n=c.currentTime;s.buffer=au.nb;b.frequency.setValueAtTime(f,n);b.frequency.exponentialRampToValueAtTime(80,n+t);g.gain.setValueAtTime(Math.min(v,1.2)*.7,n);g.gain.exponentialRampToValueAtTime(.001,n+t);s.connect(b);b.connect(g);g.connect(au.fx);s.start(n,R());s.stop(n+t)}
+/* 배로 느껴지는 낮은 쿵 */
+export function thump(v,f=85,t=.3){if(!au.c||v<.02)return;const c=au.c,o=c.createOscillator(),g=c.createGain(),n=c.currentTime;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(28,n+t);g.gain.setValueAtTime(Math.min(v,1.3),n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g);g.connect(au.fx);o.start(n);o.stop(n+t)}
+export function duck(a,t){if(!au.c)return;const n=au.c.currentTime,g=au.bed.gain;g.cancelScheduledValues(n);g.setValueAtTime(a,n);g.linearRampToValueAtTime(1,n+t)}
+export function ding(fs){if(!au.c)return;fs.forEach((f,i)=>{const o=au.c.createOscillator(),g=au.c.createGain(),n=au.c.currentTime+i*.11;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.16,n+.01);g.gain.exponentialRampToValueAtTime(.001,n+.3);o.connect(g);g.connect(au.m);o.start(n);o.stop(n+.32)})}
+/* 세기에 따라 다른 충돌음 */
+export function crashSnd(imp,v,pan,glass){if(v<.02)return;const a=clamp(imp/22,.12,1),r=.9+R()*.2;if(imp>12){play('crash'+(1+(R()*3|0)),v*(.6+a*.8),r*(1.12-a*.2),pan);thump(v*a*1.2,95,.42);if(imp>17)play('crash'+(1+(R()*3|0)),v*a*.7,r*.8,pan,.05)}else{play('bump'+(1+(R()*3|0)),v*(.3+a*1.2),r*1.05,pan);thump(v*a,100,.22)}if(glass)play('glass'+(1+(R()*2|0)),v*(.35+a*.6),.95+R()*.15,pan,.03)}
+export function engineSnd(r,gas,on,n){const s=(p,v,t=.05)=>p.setTargetAtTime(v,n,t);s(au.eg.gain,on?(gas?.5:.26):0);if(!au.en)return;const w={eng0:clamp(1-r*2.2,0,1),eng2:clamp(1-Math.abs(r-.5)*2.4,0,1),eng5:clamp(r*2.2-1.2,0,1)},b={eng0:.75,eng2:.5,eng5:.35};for(const k in au.en){s(au.en[k].g.gain,w[k]);s(au.en[k].s.playbackRate,b[k]+r*1.25)}s(au.ef.frequency,420+r*1500+(gas?900:0))}

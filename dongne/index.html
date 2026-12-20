@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,"><title>우리동네</title>
+<meta name="claude:search" content="휴대폰으로 혼자 또는 둘이 하는 3D 동네 자동차 액션 게임. 한국 상가, 아파트, 빌라, 공원이 있는 동네 한 구역을 걷고, 차를 타고, 배달과 손님 태우기 일거리를 하고, 경찰을 따돌린다. GTA 같은 오픈월드 샌드박스 게임의 작은 시험판. 부딪치면 차가 찌그러지고 부서진다. 방 번호로 둘이 만나 일거리를 함께 끝낸다. Open-world city driving game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<style>
+:root{--blue:#17489c;--yel:#ffcf2e;--ink:#10151d}
+*{box-sizing:border-box;margin:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#9fc3dc;font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#fff;touch-action:none}
+#st{position:fixed;left:0;top:0;width:100%;height:100%;transform-origin:0 0;overflow:hidden;container-type:size}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.hide{display:none!important}
+#tr{position:absolute;top:14px;right:max(18px,env(safe-area-inset-right));text-align:right;text-shadow:0 2px 3px #000a}
+#money{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+#stars{display:flex;gap:3px;justify-content:flex-end;margin-top:4px;height:24px}
+#stars i{width:22px;height:22px;background:#0006;clip-path:polygon(50% 0,62% 36%,100% 37%,70% 60%,81% 97%,50% 75%,19% 97%,30% 60%,0 37%,38% 36%)}
+#stars i.on{background:var(--yel)}
+#stars.none{display:none}#stars.lost i.on{animation:bl .5s steps(2) infinite}
+@keyframes bl{50%{opacity:.25}}
+#tl{position:absolute;top:14px;left:max(18px,env(safe-area-inset-left))}
+#map{width:150px;height:150px;border:2px solid #ffffffd0;border-radius:50%;background:#6d94ac;display:block}
+.bar{width:150px;height:5px;background:#0007;border-radius:2px;margin-top:5px;overflow:hidden}
+.bar b{display:block;height:100%;background:#4cc36b;width:100%}
+#cb b{background:#e9e9e9}
+#goal{position:absolute;top:18px;left:178px;border-left:3px solid var(--yel);padding:1px 0 1px 10px;font-weight:700;font-size:15px;text-shadow:0 1px 3px #000c;max-width:34cqw;word-break:keep-all}
+#goal small{display:block;font-size:20px;font-weight:800;color:var(--yel);font-variant-numeric:tabular-nums}
+#msg{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);background:#10151dd9;border-radius:6px;padding:9px 18px;font-size:17px;font-weight:600;text-align:center;max-width:60cqw;word-break:keep-all;transition:opacity .25s;opacity:0}
+#hint{position:absolute;bottom:9%;left:50%;transform:translateX(-50%);font-size:16px;font-weight:700;text-shadow:0 1px 4px #000}
+#speed{position:absolute;right:22px;bottom:44px;font-size:40px;font-weight:800;text-shadow:0 2px 3px #000a;font-variant-numeric:tabular-nums}
+#speed small{font-size:15px;margin-left:4px}
+#street{position:absolute;right:22px;bottom:16px;font-size:16px;font-weight:700;text-shadow:0 1px 3px #000}
+#bust{position:absolute;top:34%;left:50%;transform:translateX(-50%);width:220px;text-align:center;font-weight:800;text-shadow:0 1px 3px #000}
+#bust div{height:8px;background:#0008;margin-top:6px}#bust b{display:block;height:100%;background:#e5383b;width:0}
+#big{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(11cqw,96px);font-weight:900;background:#0009;pointer-events:none;opacity:0;transition:opacity .4s}
+#menu{position:fixed;inset:0;display:flex;align-items:center;padding:0 7cqw;background:linear-gradient(90deg,#0c1420cc,#0c142000 70%)}
+#menu h1{font:400 min(21cqh,120px)/1 "Black Han Sans","Malgun Gothic",sans-serif;text-shadow:0 4px 18px #0006}#lbar{width:260px;height:6px;background:#fff3;margin:18px 0}#lbar b{display:block;height:100%;width:0;background:var(--yel);transition:width .2s}
+#menu p{margin:12px 0 18px;font-size:17px;line-height:1.6;word-break:keep-all}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.go{background:var(--yel);color:var(--ink);font-size:22px;font-weight:800;padding:13px 40px;border-radius:6px}
+.go:focus-visible{outline:3px solid #fff}
+#menu table{margin-top:18px;border-collapse:collapse;font-size:15px}#menu td{padding:2px 16px 2px 0}#menu td:first-child{font-weight:800}
+#touch{position:fixed;inset:0;pointer-events:none}
+#touch button{position:absolute;pointer-events:auto;width:66px;height:66px;border-radius:50%;background:#0d121a61;border:1px solid #ffffff59;font-weight:700;font-size:14px;text-shadow:0 1px 2px #0009;touch-action:none}
+#touch button.p{background:#1d56b899}
+#touch button.dn{background:#fff;color:var(--ink)}
+#stick{position:absolute;left:max(34px,env(safe-area-inset-left));bottom:30px;width:130px;height:130px;border-radius:50%;background:#0d121a38;border:1px solid #ffffff59}
+#stick i{position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:#ffffff9c}
+.tch #map{width:108px;height:108px}.tch .bar{width:108px}.tch #speed{right:auto;left:50%;transform:translateX(-50%);bottom:34px;font-size:30px}.tch #street{right:auto;left:50%;transform:translateX(-50%);bottom:12px;font-size:13px}
+.tch #msg{bottom:auto;top:76px;font-size:14px;padding:6px 14px;max-width:48cqw}.tch #goal{font-size:14px;left:calc(max(18px,env(safe-area-inset-left)) + 120px)}.tch #menu table{display:none}
+#snd{position:absolute;right:0;top:66px;pointer-events:auto;background:#10151d55;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.go.b{background:#10151dcc;color:#fff;border:1px solid #fff6}
+#two #tip{margin:4px 0 12px;font-size:15px;max-width:420px}#tw{display:flex;gap:26px;align-items:flex-start}#tw>div:first-child{display:flex;flex-direction:column;gap:10px}
+#no{font-size:24px;font-weight:800;letter-spacing:8px;text-align:center;font-variant-numeric:tabular-nums;background:#0009;border-radius:6px;padding:1px 0 1px 8px;margin-bottom:6px}
+#pad{display:grid;grid-template-columns:repeat(3,62px);gap:5px}#pad button{height:36px;border-radius:6px;background:#ffffffe6;color:var(--ink);font-size:17px;font-weight:800}#pad .ok{background:var(--yel)}
+#room{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#10151db0;border-radius:6px;padding:5px 12px;font-size:14px;font-weight:700;display:flex;gap:10px;align-items:center;white-space:nowrap}#inv{pointer-events:auto;background:var(--yel);color:var(--ink);border-radius:5px;padding:4px 10px;font-weight:800}
+#big.lo{background:#0004;font-size:min(7cqw,52px);align-items:flex-start;padding-top:26cqh}
+.tch #menu h1{font-size:min(17cqh,90px)}.tch #cr{display:none}.tch .go{font-size:18px;padding:10px 24px}
+</style>
+</head>
+<body>
+<div id="st">
+<canvas id="c"></canvas>
+<div id="hud" class="hide">
+  <div id="tl"><canvas id="map" width="340" height="340"></canvas><div class="bar" id="hb"><b></b></div><div class="bar" id="cb"><b></b></div></div>
+  <div id="tr"><div id="money"></div><div id="stars"><i></i><i></i><i></i><i></i><i></i></div><button id="snd">소리 끄기</button></div>
+  <div id="room" class="hide"><span id="rn"></span><button id="inv">친구 부르기</button></div><div id="goal" class="hide"></div><div id="msg"></div><div id="hint"></div>
+  <div id="speed"></div><div id="street"></div>
+  <div id="bust" class="hide">체포되는 중<div><b></b></div></div>
+</div>
+<div id="touch" class="hide">
+  <div id="stick"><i></i></div>
+  <button class="p" data-k="act" style="right:34px;bottom:196px">타기</button>
+  <button data-k="a1" style="right:34px;bottom:30px;width:84px;height:84px">달리기</button>
+  <button data-k="a2" style="right:142px;bottom:30px">주먹</button>
+  <button data-k="a3" style="right:124px;bottom:122px">점프</button>
+</div>
+<div id="big"></div>
+<div id="menu"><div><h1>우리동네</h1><p id="load">걷고, 차를 타고, 경찰을 따돌리세요.<br>노란 표시로 가면 일거리가 시작됩니다.</p><div id="lbar"><b></b></div><div id="first" class="hide"><button class="go" id="start">혼자 하기</button> <button class="go b" id="co">둘이 하기</button></div>
+<div id="two" class="hide"><p id="tip"></p><div id="tw"><div><button class="go" id="make">방 만들기</button><button class="go b" id="back">뒤로</button></div><div><div id="no">·····</div><div id="pad"></div></div></div></div>
+<table><tr><td>W A S D</td><td>걷기, 운전</td></tr><tr><td>마우스</td><td>둘러보기 (왼쪽 단추는 주먹)</td></tr><tr><td>Shift</td><td>달리기</td></tr><tr><td>F</td><td>차 타기, 내리기</td></tr><tr><td>Space</td><td>점프, 차에서는 미끄러지기</td></tr><tr><td>H</td><td>경적</td></tr></table><p id="cr" style="font-size:11px;opacity:.6;margin:14px 0 0;max-width:420px;line-height:1.4">사람 모델: Microsoft Rocketbox (MIT, © 2020 Microsoft). 자동차: mint.gg, 재질: Poly Haven, ambientCG, 소리: OpenGameArt (CC0).</p></div></div>
+</div>
+<script>
+window.addEventListener('error',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.'},true);
+window.addEventListener('unhandledrejection',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 새로 고침해 주세요. ('+(e.reason&&e.reason.message||e.reason)+')'});
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
