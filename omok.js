@@ -10,11 +10,11 @@ export function createOmok({sound,buzz}){
     c.strokeStyle='#23150acc';c.lineCap='square';for(let k=0;k<N;k++){c.lineWidth=k%14?4:7;c.beginPath();c.moveTo(p(k),p(0));c.lineTo(p(k),p(14));c.moveTo(p(0),p(k));c.lineTo(p(14),p(k));c.stroke()}
     c.fillStyle='#1c1008';for(const x of[3,7,11])for(const y of[3,7,11]){if((x===7)!==(y===7))continue;c.beginPath();c.arc(p(x),p(y),10,0,7);c.fill()}tx.needsUpdate=true};
   draw();const img=new Image();img.onload=()=>draw(img);img.src='art/wood.webp';
-  const side=new THREE.MeshStandardMaterial({color:'#b07a3c',roughness:.6,map:load('art/wood.webp')}),top=new THREE.MeshStandardMaterial({map:tx,color:'#dccfbd',roughness:.6});
+  const side=new THREE.MeshStandardMaterial({color:'#b07a3c',roughness:.6,map:load('art/wood.webp')}),top=new THREE.MeshStandardMaterial({map:tx,color:'#f3e6d2',roughness:.6});
   const slab=new THREE.Mesh(new THREE.BoxGeometry(1,TH,1),[side,side,top,side,side,side]);slab.position.y=TH/2;
   const glow=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.filter='blur(9px)';x.fillStyle='#000';x.fillRect(18,18,92,92);return new THREE.CanvasTexture(c)})();
   const shade=new THREE.Mesh(new THREE.PlaneGeometry(1.34,1.34).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:glow,transparent:true,opacity:.55,depthWrite:false}));shade.position.set(.02,.002,.03);
-  const table=new THREE.Mesh(new THREE.PlaneGeometry(4.4,4.4).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:load('art/table.webp'),color:'#b9ada2'}));table.position.y=-.002;table.visible=false;
+  const table=new THREE.Mesh(new THREE.PlaneGeometry(4.4,4.4).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#c9f0dc'}));table.position.y=-.002;table.visible=false;
   // 돌: 위가 살짝 빛나는 납작한 알
   const stone=c=>{const m=new THREE.InstancedMesh(geo,new THREE.MeshPhongMaterial(c?{color:'#e9e6dd',specular:'#8d8d8d',shininess:95}:{color:'#15161a',specular:'#7c8088',shininess:60}),N*N);m.count=0;m.frustumCulled=false;g.add(m);return m},st=[stone(0),stone(1)];
   const rd=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),r=x.createRadialGradient(32,32,12,32,32,32);r.addColorStop(0,'rgba(20,8,0,.75)');r.addColorStop(1,'rgba(20,8,0,0)');x.fillStyle=r;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();

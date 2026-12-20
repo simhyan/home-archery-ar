@@ -56,7 +56,7 @@ export function makeBow(){
 
 export function makeField(){
   const field=new THREE.Group(),b=c=>new THREE.MeshBasicMaterial({color:c});
-  const grass=new THREE.Mesh(new THREE.PlaneGeometry(400,400),b('#6fa653'));grass.rotation.x=-Math.PI/2;grass.position.y=-.01;field.add(grass);
-  for(let i=0;i<16;i++){const l=new THREE.Mesh(new THREE.PlaneGeometry(40,.06),b('#e9f0df'));l.rotation.x=-Math.PI/2;l.position.z=-5*i;field.add(l)}
-  const tr=b('#3f7446');for(let i=0;i<34;i++){const s=2.5+((i*37)%10)/4,m=new THREE.Mesh(new THREE.SphereGeometry(s,12,8),tr);m.scale.setScalar(2.2);m.position.set(-88+i*5.5,s*1.1,-100-(i*13%7)*2);field.add(m)}
+  const grass=new THREE.Mesh(new THREE.PlaneGeometry(400,400),b('#9fd36a'));grass.rotation.x=-Math.PI/2;grass.position.y=-.01;field.add(grass);
+  for(let i=0;i<16;i++){const l=new THREE.Mesh(new THREE.PlaneGeometry(40,.06),b('#f4fbe8'));l.rotation.x=-Math.PI/2;l.position.z=-5*i;field.add(l)}
+  const tr=b('#5fb583');for(let i=0;i<34;i++){const s=2.5+((i*37)%10)/4,m=new THREE.Mesh(new THREE.SphereGeometry(s,12,8),tr);m.scale.setScalar(2.2);m.position.set(-88+i*5.5,s*1.1,-100-(i*13%7)*2);field.add(m)}
   return field}
