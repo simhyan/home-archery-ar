@@ -53,7 +53,7 @@ export function createBaseball(K){
     bat=K.actor('batter',2.23);pit=K.actor('pitcher',2.19);men=POS.slice(1).map(p=>K.actor('fielder',2.19));root.add(bat.o,pit.o,...men.map(m=>m.o));
     ball=K.ball(.055,K.canvas(256,128,(g,w,h)=>{g.fillStyle='#fbf8ef';g.fillRect(0,0,w,h);g.strokeStyle='#c8281e';g.lineWidth=4;g.setLineDash([5,4]);g.beginPath();for(let x=0;x<=w;x+=4)g.lineTo(x,h/2+Math.sin(x/w*Math.PI*4)*h*.27);g.stroke()}));root.add(ball.o)};
   // ---------- 규칙(방장) ----------
-  G.fresh=round=>({inn:1,half:0,first:round%2,att:0,def:0,b:1,s:1,o:0,bs:0,run:[0,0],hit:[0,0],bn:[0,0],n:0,hr:0,over:false});
+  G.fresh=round=>({inn:1,half:0,first:round%2,att:0,def:0,b:0,s:0,o:0,bs:0,run:[0,0],hit:[0,0],bn:[0,0],n:0,hr:0,over:false});
   G.turn=D=>{D.def=D.half?1-D.first:D.first;D.att=1-D.def;D.n++};
   G.clean=(D,v)=>{const k=clamp(Math.round(num(v.k)),0,4),q=clamp(Math.abs(num(v.q)),0,1),P=PITCH[k],w=P[5];let x=clamp(num(v.x),-.62,.62),y=clamp(num(v.y),.12,1.5),m=1,wild=0;
     const sd=q<w?.025:.04+(q-w)*.24;if(q>.82){wild=1;x*=.25;y=mix(.8,y,.2);m=.25}return{k,x:r3(x+gauss(sd)),y:r3(Math.max(.06,y+gauss(sd))),m,w:wild,g:q<w?1:0,T:r3(P[1]*(K.net?1.06:SLOW[K.level])*(q<w?.97:1.03))}};
@@ -71,7 +71,7 @@ export function createBaseball(K){
       else{const p=[a.x,a.y,-.1],f=fly(p,c.v);r.v=c.v;r.q=r3(c.q);r.k=f.res.k;r.h=f.res.t;r.f=f.res.f;r.show=Math.min(7.2,f.res.t+(r.k==='hr'?3.1:r.k==='foul'?.7:1.9));
         if(r.k==='foul'){if(D.s<2)D.s++}else if(r.k==='fly'||r.k==='ground'){out=1;end=true}else{const n={single:1,double:2,triple:3,hr:4}[r.k];D.hit[D.def]++;r.run=force(D,n);end=true}}}
     if(D.s>=3){r.so=1;out=1;end=true;r.show=1.9}else if(D.b>=4){r.bb=1;r.run=force(D,0);end=true;r.show=1.8}
-    if(end){D.b=1;D.s=1;D.bn[D.def]++}D.o+=out;
+    if(end){D.b=0;D.s=0;D.bn[D.def]++}D.o+=out;
     const bot=D.half===1,lead=D.run[D.def]-D.run[D.att];
     if(bot&&D.inn>=2&&lead>0){D.over=true;r.show+=.8}
     else if(D.o>=3||D.hr>=5){r.cap=D.o<3?1:0;D.o=0;D.hr=0;D.bs=0;r.sw=1;r.show+=.9;D.half^=1;if(!D.half){D.inn++;if(D.inn>2){if(lead!==0||D.inn>5)D.over=true;else D.bs=3}}else if(D.inn>=2&&lead<0){D.over=true}else if(D.inn>2)D.bs=3}
