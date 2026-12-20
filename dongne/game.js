@@ -396,7 +396,17 @@ function frame(n){requestAnimationFrame(frame);if(n-last<15.2)return;const raw=(
  if(playing){let d=dt;if(stop>0){stop-=raw;d*=.07}else if(slow>0){slow-=raw;d*=.38}const k=Math.ceil(d/.0168);for(let i=0;i<k;i++)step(d/k);cameraStep(dt);hud(dt);if(!document.hidden)adapt(raw*1000)}
  else{if(!N.on)step(dt);const a=Math.sin(n*.00009)*26-34;camera.fov=50;camera.updateProjectionMatrix();camera.position.set(a,2.1,-1);camera.lookAt(a+30,4.6,3)}
  sounds();draw()}
-function full(){try{const p=document.documentElement.requestFullscreen?.({navigationUI:'hide'});p?.then(()=>screen.orientation?.lock?.('landscape')?.catch?.(()=>{}))?.catch?.(()=>{})}catch(e){}}
+const fsOn=()=>document.fullscreenElement||document.webkitFullscreenElement;let leaving=false;
+function full(){if(fsOn()||leaving)return;try{const e=document.documentElement,p=(e.requestFullscreen||e.webkitRequestFullscreen)?.call(e,{navigationUI:'hide'});p?.then?.(()=>screen.orientation?.lock?.('landscape')?.catch?.(()=>{}))?.catch?.(()=>{})}catch(e){}}
+/* 어디를 눌러도 전체화면. 뒤로 가기로 풀렸어도 다음에 누르면 다시 켜진다 */
+if(TOUCH)addEventListener('touchend',e=>{if(!e.target.closest?.('#out,#out2,#inv'))full()},true);
+for(const k of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(k,()=>{resize();setTimeout(resize,300)});
+/* 나가기: 창을 닫고, 안 닫히면 들어오기 전 화면으로 돌아간다 */
+async function quit(){if(leaving)return;leaving=true;playing=false;save();N.close();for(const k in keys)keys[k]=0;try{au.c?.suspend?.()}catch(e){}try{document.exitPointerLock?.();if(fsOn())await(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}
+ if(/KAKAOTALK/i.test(navigator.userAgent)){location.href=/iPhone|iPad/.test(navigator.userAgent)?'kakaoweb://closeBrowser':'kakaotalk://inappbrowser/close'}else window.close();
+ setTimeout(()=>{if(history.length>1)history.back()},350);
+ setTimeout(()=>{const g=document.createElement('div');g.id='gate';g.innerHTML='<p>게임에서 나왔습니다. 이 창을 닫으셔도 됩니다.</p><button class="go">다시 하기</button>';g.querySelector('button').onclick=()=>location.reload();document.body.append(g)},1500)}
+$('#out').onclick=$('#out2').onclick=quit;addEventListener('pageshow',e=>{if(e.persisted&&leaving)location.reload()});
 function start(){if(playing)return;initAudio();playing=true;camera.fov=50;last=performance.now();$('#menu').classList.add('hide');$('#hud').classList.remove('hide');if(TOUCH){$('#touch').classList.remove('hide');full()}else try{cv.requestPointerLock?.()?.catch?.(()=>{})}catch(e){}if(!F.on)say('노란 화살표를 따라가면 일거리가 시작됩니다',6);roomBox()}
 for(const k of['pointerdown','touchend','visibilitychange'])addEventListener(k,()=>{if(au.c&&au.c.state!='running')au.c.resume?.().catch?.(()=>{})});
 $('#start').onclick=start;

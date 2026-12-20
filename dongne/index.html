@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="icon" href="data:,"><title>우리동네</title>
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="data:,"><title>우리동네</title>
 <meta name="claude:search" content="휴대폰으로 혼자 또는 둘이 하는 3D 동네 자동차 액션 게임. 한국 상가, 아파트, 빌라, 공원이 있는 동네 한 구역을 걷고, 차를 타고, 배달과 손님 태우기 일거리를 하고, 경찰을 따돌린다. GTA 같은 오픈월드 샌드박스 게임의 작은 시험판. 부딪치면 차가 찌그러지고 부서진다. 방 번호로 둘이 만나 일거리를 함께 끝낸다. Open-world city driving game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap">
 <style>
@@ -63,6 +63,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #way i{width:22px;height:17px;background:var(--yel);clip-path:polygon(0 0,50% 32%,100% 0,50% 100%);filter:drop-shadow(0 1px 1px #000)}
 #way b{font-size:15px;font-weight:900;background:#10151dc7;border-radius:5px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #goal small.s{font-size:13px}
+#out{position:absolute;right:84px;top:66px;pointer-events:auto;background:#10151d55;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+#gate{position:fixed;inset:0;z-index:9;background:#10151d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-size:17px;line-height:1.6;word-break:keep-all}
 </style>
 </head>
 <body>
@@ -71,7 +73,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <div id="hud" class="hide">
   <div id="way" class="hide"><i></i><b></b></div>
   <div id="tl"><canvas id="map" width="340" height="340"></canvas><div class="bar" id="hb"><b></b></div><div class="bar" id="cb"><b></b></div></div>
-  <div id="tr"><div id="money"></div><div id="stars"><i></i><i></i><i></i><i></i><i></i></div><button id="snd">소리 끄기</button></div>
+  <div id="tr"><div id="money"></div><div id="stars"><i></i><i></i><i></i><i></i><i></i></div><button id="out">나가기</button><button id="snd">소리 끄기</button></div>
   <div id="room" class="hide"><span id="rn"></span><button id="inv">친구 부르기</button></div><div id="goal" class="hide"></div><div id="msg"></div><div id="hint"></div>
   <div id="speed"></div><div id="street"></div>
   <div id="bust" class="hide"><span>체포되는 중</span><div><b></b></div></div>
@@ -84,15 +86,21 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <button data-k="a3" style="right:124px;bottom:122px">점프</button>
 </div>
 <div id="big"></div>
-<div id="menu"><div><h1>우리동네</h1><p id="load">걷고, 차를 타고, 경찰을 따돌리세요.<br>노란 화살표를 따라가면 일거리가 시작됩니다.</p><div id="lbar"><b></b></div><div id="first" class="hide"><button class="go" id="start">혼자 하기</button> <button class="go b" id="co">둘이 하기</button></div>
+<div id="menu"><div><h1>우리동네</h1><p id="load">걷고, 차를 타고, 경찰을 따돌리세요.<br>노란 화살표를 따라가면 일거리가 시작됩니다.</p><div id="lbar"><b></b></div><div id="first" class="hide"><button class="go" id="start">혼자 하기</button> <button class="go b" id="co">둘이 하기</button> <button class="go b" id="out2">나가기</button></div>
 <div id="two" class="hide"><p id="tip"></p><div id="tw"><div><button class="go" id="make">방 만들기</button><button class="go b" id="back">뒤로</button></div><div><div id="no">·····</div><div id="pad"></div></div></div></div>
 <table><tr><td>W A S D</td><td>걷기, 운전</td></tr><tr><td>마우스</td><td>둘러보기 (왼쪽 단추는 주먹, 이어 누르면 발차기)</td></tr><tr><td>Shift</td><td>달리기</td></tr><tr><td>F</td><td>차 타기, 내리기</td></tr><tr><td>Space</td><td>점프, 차에서는 미끄러지기</td></tr><tr><td>H</td><td>경적</td></tr></table><p id="cr" style="font-size:11px;opacity:.6;margin:14px 0 0;max-width:420px;line-height:1.4">사람 모델: Microsoft Rocketbox (MIT, © 2020 Microsoft). 자동차: mint.gg, 재질: Poly Haven, ambientCG, 소리: OpenGameArt (CC0).</p></div></div>
 </div>
 <script>
+/* 카톡처럼 앱 안에서 열린 화면은 전체화면을 막는다. 안드로이드에서는 휴대폰 브라우저로 넘긴다 */
+(()=>{const ua=navigator.userAgent,kko=/KAKAOTALK/i.test(ua),app=kko||/NAVER\(|Instagram|FBA[NV]|\bLine\/|DaumApps|; wv\)/i.test(ua);
+if(self!==top||!/Android/i.test(ua)||!app||/[?&]in=1/.test(location.search)||(!kko&&document.fullscreenEnabled))return;
+const u=location.href.split('#')[0],to=kko?'kakaotalk://web/openExternal?url='+encodeURIComponent(u):'intent://'+u.replace(/^https?:\/\//,'')+'#Intent;scheme='+location.protocol.slice(0,-1)+';action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';
+const g=document.createElement('div');g.id='gate';g.innerHTML='<p>전체화면으로 하려면 휴대폰 브라우저에서 열어야 합니다.</p><button class="go" id="gx">전체화면으로 열기</button><button class="go b" id="gi">여기서 그냥 하기</button>';document.body.append(g);
+window.GATE=to;const go=()=>{location.href=to};document.getElementById('gx').onclick=go;document.getElementById('gi').onclick=()=>location.replace(u+(u.includes('?')?'&':'?')+'in=1');if(kko)go()})();
 window.addEventListener('error',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.'},true);
 window.addEventListener('unhandledrejection',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 새로 고침해 주세요. ('+(e.reason&&e.reason.message||e.reason)+')'});
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","./gfx.js":"./gfx.js?v=041","./town.js":"./town.js?v=041","./models.js":"./models.js?v=041","./snd.js":"./snd.js?v=041","./smash.js":"./smash.js?v=041","./net.js":"./net.js?v=041","./guide.js":"./guide.js?v=041"}}</script>
-<script type="module" src="game.js?v=041"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","./gfx.js":"./gfx.js?v=042","./town.js":"./town.js?v=042","./models.js":"./models.js?v=042","./snd.js":"./snd.js?v=042","./smash.js":"./smash.js?v=042","./net.js":"./net.js?v=042","./guide.js":"./guide.js?v=042"}}</script>
+<script>if(!window.GATE){const s=document.createElement("script");s.type="module";s.src="game.js?v=042";document.body.append(s)}</script>
 </body>
 </html>
