@@ -174,7 +174,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 .shake{animation:sk .32s}@keyframes sk{20%{transform:translate(-9px,5px)}45%{transform:translate(8px,-5px)}70%{transform:translate(-4px,3px)}}
 @media(prefers-reduced-motion:reduce){.shake,#coin{animation:none}}
 </style>
-<link rel="stylesheet" href="skin.css?v=35">
+<link rel="stylesheet" href="skin.css?v=36">
 </head>
 <body>
 <video id="cam" playsinline muted hidden></video>
@@ -219,6 +219,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
       <div id="sgBoss"></div><div id="mark"></div><div id="sgPts"></div>
       <canvas id="radar" width="440" height="248" aria-label="적이 오는 쪽을 보여주는 미니맵"></canvas>
       <button id="ammo" aria-label="장전"></button>
+      <button id="atk">발사</button><button id="bomb" aria-label="폭탄 던지기" hidden><img src="art/bomb.webp" alt=""><b></b></button>
       <div id="down" hidden><h2>쓰러졌습니다</h2><button id="coin"><b>코인</b></button><p>코인을 누르면 이어서 합니다</p><div id="downN"></div><button id="giveUp">여기서 끝내기</button></div>
     </div>
     <div id="om" hidden><div id="omTop"><div id="omP0"><i></i><b></b></div><div id="omP1"><i></i><b></b></div></div><div id="omMsg" role="status"></div><div id="omBar"><button id="omUndo">무르기</button><button class="main" id="omPut"></button></div></div>
@@ -230,6 +231,7 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
     <div id="rc" hidden><div id="rcWind"></div><div id="rcTop"><div id="rcPos"><b id="rcPl">1</b>등</div><div><div id="rcLap"></div><div id="rcTime"></div></div></div><canvas id="rcMap" width="400" height="300" aria-label="경주장 전체 지도"></canvas>
       <svg id="rcTurn" viewBox="0 0 84 58" hidden><path d="M34 8 12 29l22 21M62 8 40 29l22 21"/></svg>
       <div id="rcBar"><div id="rcSpeed"><b id="rcSp">0</b>km/h</div><div class="en"><i id="rcEn"></i><span>힘</span></div><div id="rcBtn"><button id="rcBoost" disabled>부스터</button><button id="rcJump" disabled>점프</button><div id="rcSteer" role="slider" aria-label="방향 조절기"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z"/></svg><div id="rcKnobT"><i id="rcKnob"></i></div></div><button id="rcBrake">고삐</button><button id="rcGas">박차</button></div></div></div>
+    <div id="tour" hidden><h2 id="trH"></h2><div id="trB"></div><p id="trN"></p></div>
     <div id="clock" hidden></div>
     <div id="pop"></div>
     <div id="pow"><i></i></div>
@@ -244,10 +246,10 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
  <path d="M105 31l55 24v45c0 31-25 51-55 64-30-13-55-33-55-64V55z" fill="url(#g1)" stroke="#1a0d06" stroke-width="2"/><path d="M105 39l48 21v40c0 26-21 44-48 56-27-12-48-30-48-56V60z" fill="url(#g3)" stroke="#1a0d06"/><g fill="none" stroke="url(#g1)"><circle cx="105" cy="96" r="31" stroke-width="4"/><circle cx="105" cy="96" r="18" stroke-width="3"/></g><circle cx="105" cy="96" r="7" fill="url(#g1)"/></svg><h2 id="rh"></h2><div class="rule" id="rl"><i></i></div><div id="rt"></div><p id="rn"></p><div id="rends"></div><div id="loot" class="pics" hidden></div><div class="g"><button class="main" id="again">한 번 더</button><button id="move">다시 걸기</button></div></div></div>
   </div>
 </div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./net.js":"./net.js?v=35","./models.js":"./models.js?v=35","./scope.js":"./scope.js?v=35","./fx.js":"./fx.js?v=35","./booth.js":"./booth.js?v=35","./dolls.js":"./dolls.js?v=35","./rampart.js":"./rampart.js?v=35","./impact.js":"./impact.js?v=35","./siege.js":"./siege.js?v=35","./foes.js":"./foes.js?v=35","./stage.js":"./stage.js?v=35","./sound.js":"./sound.js?v=35","./rules.js":"./rules.js?v=35","./omok.js":"./omok.js?v=35","./omok-rules.js":"./omok-rules.js?v=35","./race.js":"./race.js?v=35","./race-path.js":"./race-path.js?v=35","./race-sound.js":"./race-sound.js?v=35","./horse.js":"./horse.js?v=35","./track.js":"./track.js?v=35","./cannon.js":"./cannon.js?v=35","./cannon-sound.js":"./cannon-sound.js?v=35","./cannon-art.js":"./cannon-art.js?v=35","./sport.js":"./sport.js?v=35","./sport-sound.js":"./sport-sound.js?v=35","./baseball.js":"./baseball.js?v=35","./soccer.js":"./soccer.js?v=35","./basket.js":"./basket.js?v=35"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./net.js":"./net.js?v=36","./models.js":"./models.js?v=36","./scope.js":"./scope.js?v=36","./fx.js":"./fx.js?v=36","./booth.js":"./booth.js?v=36","./dolls.js":"./dolls.js?v=36","./rampart.js":"./rampart.js?v=36","./impact.js":"./impact.js?v=36","./siege.js":"./siege.js?v=36","./foes.js":"./foes.js?v=36","./stage.js":"./stage.js?v=36","./sound.js":"./sound.js?v=36","./rules.js":"./rules.js?v=36","./omok.js":"./omok.js?v=36","./omok-rules.js":"./omok-rules.js?v=36","./race.js":"./race.js?v=36","./race-path.js":"./race-path.js?v=36","./race-sound.js":"./race-sound.js?v=36","./horse.js":"./horse.js?v=36","./track.js":"./track.js?v=36","./cannon.js":"./cannon.js?v=36","./cannon-sound.js":"./cannon-sound.js?v=36","./cannon-art.js":"./cannon-art.js?v=36","./sport.js":"./sport.js?v=36","./sport-sound.js":"./sport-sound.js?v=36","./baseball.js":"./baseball.js?v=36","./soccer.js":"./soccer.js?v=36","./basket.js":"./basket.js?v=36"}}</script>
 <script>
 setTimeout(()=>{if(!window.game)document.getElementById('note').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'},12000);
 </script>
-<script type="module" src="app.js?v=35"></script>
+<script type="module" src="app.js?v=36"></script>
 </body>
 </html>

@@ -74,7 +74,7 @@ export function createBaseball(K){
     if(end){D.b=0;D.s=0;D.bn[D.def]++}D.o+=out;
     const bot=D.half===1,lead=D.run[D.def]-D.run[D.att];
     if(bot&&D.inn>=2&&lead>0){D.over=true;r.show+=.8}
-    else if(D.o>=3||D.hr>=5){r.cap=D.o<3?1:0;D.o=0;D.hr=0;D.bs=0;r.sw=1;r.show+=.9;D.half^=1;if(!D.half){D.inn++;if(D.inn>2){if(lead!==0||D.inn>5)D.over=true;else D.bs=3}}else if(D.inn>=2&&lead<0){D.over=true}else if(D.inn>2)D.bs=3}
+    else if(D.o>=3||D.hr>=5){r.cap=D.o<3?1:0;D.o=0;D.hr=0;D.bs=0;r.sw=1;r.show+=.9;D.half^=1;if(!D.half){D.inn++;if(D.inn>2){if(lead!==0||D.inn>5&&!K.tour)D.over=true;else D.bs=3}}else if(D.inn>=2&&lead<0){D.over=true}else if(D.inn>2)D.bs=3}
     return r};
   G.rank=D=>[0,1].map(i=>[i,D.run[i],D.hit[i]]).sort((a,b)=>b[1]-a[1]);
   // ---------- 화면 ----------

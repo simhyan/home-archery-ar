@@ -21,18 +21,23 @@ export function makeFx(scene){
     clear(){for(const f of live){scene.remove(f.m);pool.push(f.m)}live.length=0}}}
 
 // ---------- 쇠뇌: 두 손으로 든 모습을 화면 오른쪽 아래에 맞춰 붙인다 ----------
+// kind: 0 쇠뇌, 1 조총, 2 창
+const ARMS=[{f:'crossbow',gem:[.555,.465],col:'#35e8ff',tip:[.43,.36],dy:0},{f:'matchlock',gem:[.573,.475],col:'#ff8a2a',tip:[.235,.19],dy:-.17},{f:'spear',gem:null,tip:[.15,.19],dy:-.15}];
 export function makeBow(){
-  const g=new THREE.Group(),mk=c=>{const a=quad.clone(),u=a.attributes.uv;for(let i=0;i<u.count;i++)u.setX(i,(u.getX(i)+c)/2);const m=new THREE.Mesh(a,new THREE.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=40;g.add(m);return m},A=mk(0),B=mk(1),
+  const g=new THREE.Group(),mk=c=>{const a=quad.clone(),u=a.attributes.uv;for(let i=0;i<u.count;i++)u.setX(i,(u.getX(i)+c)/2);const m=new THREE.Mesh(a,new THREE.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=40;g.add(m);return m},A=mk(0),B=mk(1),one=k=>{const m=new THREE.Mesh(quad,new THREE.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=40;m.visible=false;g.add(m);return m},C=[null,one(1),one(2)],
     gem=new THREE.Mesh(quad,new THREE.MeshBasicMaterial({map:halo,color:'#35e8ff',...ADD,depthTest:false}));gem.renderOrder=41;g.add(gem);
+  const blast=[0,1].map(i=>{const m=new THREE.Mesh(quad,new THREE.MeshBasicMaterial({map:halo,color:i?'#fff0c8':'#ff7a1e',...ADD,depthTest:false}));m.renderOrder=41;m.visible=false;g.add(m);return m});let kind=0,want=0,sw=0,jab=9;
   const D=.5,tip=V();let flash=0,lagX=0,lagY=0,w=.3,h=.4,bx=0,by=0;
-  return{g,tip,shot(){flash=.06},
+  return{g,tip,get kind(){return kind},use(k){want=k;if(!g.visible)kind=k},shot(){flash=kind===1?.09:.06},jab(){jab=0},
     layout(hw,hh){w=Math.min(2*hw,1.25*hh)*D;h=w*4/3;bx=hw*D-w*.5+w*.02;by=-hh*D+h*.5-.012},
-    update(dt,{kick,re,ammo,dx,dy,time}){if(!A.material.map&&art('crossbow')){A.material.map=B.material.map=art('crossbow');A.material.needsUpdate=B.material.needsUpdate=true}g.visible=!!A.material.map;
-      flash-=dt;A.visible=flash<=0;B.visible=!A.visible;const k=1-Math.exp(-dt*9);lagX+=(Math.max(-.05,Math.min(.05,dx*.5))-lagX)*k;lagY+=(Math.max(-.04,Math.min(.04,dy*.5))-lagY)*k;
-      const down=re>0?Math.sin(Math.min(1,re)*Math.PI)**.7:0,shake=re>.12&&re<.6?Math.sin(re*75)*.004:0;
-      g.position.set(bx+lagX+kick*.012+Math.sin(time*1.3)*.0016+shake,by+lagY-kick*.014-down*h*.3+Math.sin(time*2.1)*.0018,-D);g.rotation.z=-kick*.035-down*.16+lagX*.6;const s=1+kick*.035;A.scale.set(w*s,h*s,1);B.scale.copy(A.scale);
-      gem.position.set(w*(.555-.5),h*(.5-.465),.002);gem.scale.setScalar(w*(.26+.05*Math.sin(time*5)+kick*.5));gem.material.opacity=.1+.22*ammo+kick*.35;
-      tip.set(bx+w*(.43-.5),by+h*(.5-.36),-D)}}}
+    update(dt,{kick,re,ammo,dx,dy,time}){if(!A.material.map&&art('crossbow')){A.material.map=B.material.map=art('crossbow');A.material.needsUpdate=B.material.needsUpdate=true}g.visible=!!A.material.map;for(const i of[1,2])if(!C[i].material.map&&art(ARMS[i].f)){C[i].material.map=art(ARMS[i].f);C[i].material.needsUpdate=true}
+      sw=want===kind?Math.max(0,sw-dt*6):Math.min(1,sw+dt*9);if(sw>=1&&want!==kind)kind=want;const K=ARMS[kind],e=1-Math.pow(1-sw,2);jab+=dt;
+      flash-=dt;A.visible=kind===0&&flash<=0;B.visible=kind===0&&flash>0;C[1].visible=kind===1;C[2].visible=kind===2;const k=1-Math.exp(-dt*9);lagX+=(Math.max(-.05,Math.min(.05,dx*.5))-lagX)*k;lagY+=(Math.max(-.04,Math.min(.04,dy*.5))-lagY)*k;
+      const th=kind===2&&jab<.34?Math.sin(Math.min(1,jab/.34)**.6*Math.PI):0,down=re>0&&kind<2?Math.sin(Math.min(1,re)*Math.PI)**.7:0,shake=re>.12&&re<.6?Math.sin(re*75)*.004:0;
+      const gk=kind===1?1.9:kind===2?0:1;g.position.set(bx+lagX+kick*.012*gk+Math.sin(time*1.3)*.0016+shake-th*w*.3,by+K.dy*h+lagY-kick*.014*gk-down*h*.3-e*h*.75+Math.sin(time*2.1)*.0018+th*h*.17,-D);g.rotation.z=-kick*.035*gk-down*.16+lagX*.6-e*.25-th*.06;const s=1+kick*.035*gk+th*.16;A.scale.set(w*s,h*s,1);B.scale.copy(A.scale);C[1].scale.copy(A.scale);C[2].scale.copy(A.scale);
+      gem.visible=!!K.gem;if(K.gem){gem.position.set(w*(K.gem[0]-.5),h*(.5-K.gem[1]),.002);gem.material.color.set(K.col)}
+      blast.forEach((m,i)=>{m.visible=kind===1&&flash>0;m.position.set(w*(K.tip[0]-.5-.02),h*(.5-K.tip[1]+.02),.003);m.scale.setScalar(w*(i?.5:1.15)*(.7+flash*5))});gem.scale.setScalar(w*(.26+.05*Math.sin(time*5)+kick*.5));gem.material.opacity=.1+.22*ammo+kick*.35;
+      tip.set(bx+w*(K.tip[0]-.5),by+h*(.5-K.tip[1]+K.dy),-D)}}}
 
 // ---------- 둘레 ----------
 // 그림 칸, 각도, 거리, 높이(m), 그림 속 위아래, 빛 자리(칸 비율)

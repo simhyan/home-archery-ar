@@ -12,10 +12,10 @@ const MAKE={baseball:createBaseball,soccer:createSoccer,basket:createBasket},CLO
 
 export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}){
   const root=new THREE.Group();root.visible=false;scene.add(root);const snd=createSportSound(getAc),games={},tex={},cvs=el.cv,g2=cvs.getContext('2d');
-  let cur=null,key='',me=0,count=1,level=1,isHost=true,round=-1,on=false,hushed=false,photo=false;
+  let cur=null,key='',me=0,count=1,level=1,isHost=true,round=-1,seats=null,on=false,hushed=false,photo=false;
   // ---------- 그림과 도구 ----------
   const loader=new THREE.TextureLoader(),loads={};
-  const K={imp,THREE,camera,snd,buzz,tex,el,get me(){return me},get level(){return level},get photo(){return photo},get count(){return count},get net(){return el.net()},name:i=>el.name(i),pop:t=>popText(t),cpu:i=>isCpu(i),
+  const K={imp,THREE,camera,snd,buzz,tex,el,get me(){return me},get level(){return level},get photo(){return photo},get count(){return count},get net(){return el.net()},get tour(){return!!seats},name:i=>el.name(seats?seats[i]:i),pop:t=>popText(t),cpu:i=>isCpu(i),
     act:a=>deed('a',a),reply:d=>deed('d',d),post:m=>post(m),finish:r=>{if(isHost&&!ended){ended=true;send({t:'fin',r})}},
     // 선수: 8칸짜리 그림판. 늘 카메라를 보고 선다
     actor(name,tall){const sheet=n=>{const t=tex[n].clone();t.needsUpdate=true;t.repeat.set(.25,.5);return t},ts={},u={uJ:{value:new THREE.Color()},uK:{value:0},uS:{value:1}};let t=ts[name]=sheet(name);const mt=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.25,side:THREE.DoubleSide}),m=new THREE.Mesh(new THREE.PlaneGeometry(tall*.75,tall).translate(0,tall*(.5-12/512),0),mt);
@@ -64,10 +64,11 @@ export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}
 
   // ---------- 대결 진행 ----------
   let D=null,view=null,seq=0,T=0,phase='',A=null,R=null,hostT=0,cpuD=null,cpuA=0,busy=false,ended=false;const gone=new Set();
-  const isCpu=i=>i>=count||el.off(i)||gone.has(i);
+  // 토너먼트에서는 seats가 두 자리의 번호이고, isHost는 그 경기의 심판 폰인지를 뜻한다
+  const isCpu=i=>(seats?el.bot(seats[i]):i>=count||el.off(i))||gone.has(i);
   const post=m=>{if(isHost)onInput(me,m);else send({t:'qi',r:round,...m})},all=m=>{if(el.net())send({t:'qs',r:round,...m})};
   const deed=(k,v)=>{if(busy&&k==='a'||!cur)return;if(k==='a')busy=true;post({k,s:seq,v})};
-  function begin(r,host,n,i,lv,g){use(g);stop(true);if(!games[key])return;cur=games[key];round=r;isHost=host;me=i;count=n;level=lv;on=true;hushed=ended=false;gone.clear();root.visible=cur.root.visible=true;for(const k in games)games[k].root.visible=games[k]===cur;D=view=A=R=null;seq=0;phase='';T=0;K.shake=0;el.root.dataset.g=key;
+  function begin(r,host,n,i,lv,g,pair=null){use(g);stop(true);if(!games[key])return;seats=pair;cur=games[key];round=r;isHost=host;me=i;count=n;level=lv;on=true;hushed=ended=false;gone.clear();root.visible=cur.root.visible=true;for(const k in games)games[k].root.visible=games[k]===cur;D=view=A=R=null;seq=0;phase='';T=0;K.shake=0;el.root.dataset.g=key;
     snd.start(key);cur.begin(i,n);if(cur.duel){if(isHost)next(true);else post({k:'hi'})}else if(!isHost)post({k:'hi'});size()}
   function next(first){if(first)D=cur.fresh(round);else if(D.over)return end();cur.turn(D);seq++;hostT=0;cpuD=null;cpuA=isCpu(D.att)?1.5+Math.random()*1.3:0;const m={k:'t',s:seq,d:D};all(m);apply(m)}
   function end(){if(ended)return;ended=true;send({t:'fin',r:cur.rank(D)})}

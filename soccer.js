@@ -40,7 +40,7 @@ export function createSoccer(K){
       else if(Math.hypot(a.x,(a.y-1)*.6)<.42)r.k='save',r.c=1;
       if(!r.k)r.k=post?'post':ax<GW&&a.y<GH?'goal':'miss'}
     const g=r.k==='goal'?1:0;D.kicks[D.att].push(g);const s=D.kicks.map(k=>k.reduce((a,b)=>a+b,0)),n=D.kicks.map(k=>k.length),left=n.map(k=>Math.max(0,5-k));
-    if(n[0]>=5&&n[1]>=5){if(n[0]===n[1]&&s[0]!==s[1]||n[0]>=12&&n[0]===n[1])D.over=true}else if(s[0]>s[1]+left[1]||s[1]>s[0]+left[0])D.over=true;if(D.over)r.show+=1;return r};
+    if(n[0]>=5&&n[1]>=5){if(n[0]===n[1]&&s[0]!==s[1]||n[0]>=12&&n[0]===n[1]&&!K.tour)D.over=true}else if(s[0]>s[1]+left[1]||s[1]>s[0]+left[0])D.over=true;if(D.over)r.show+=1;return r};
   G.rank=D=>[0,1].map(i=>[i,D.kicks[i].reduce((a,b)=>a+b,0),D.kicks[i].length]).sort((a,b)=>b[1]-a[1]);
   // ---------- 화면 ----------
   let stopT=0;const isK=d=>d&&d.att===K.me,isG=d=>d&&d.def===K.me;

@@ -66,7 +66,7 @@ export function createBasket(K){
     const c=Math.ceil(-t);if(t<0&&c!==beep&&c<=3){beep=c;K.pop(String(c));K.snd.play('beep')}if(t>=0&&!live){live=true;K.pop('시작');K.snd.play('go');K.snd.play('whistle',{gain:.5})}
     const r=Math.ceil(left);if(live&&!fin&&r<=5&&r>0&&r!==beep){beep=r;K.snd.play('beep')}
     if(left<=0&&!fin){fin=true;if(g0>=0)shoot();K.snd.play('buzzer');K.pop('끝!')}
-    if(K.count===1&&t>0&&!fin){cpuT-=dt;if(cpuT<=0){const L=K.level,a=all[1];cpuT=1.75+Math.random()*.7;a[2]++;if(Math.random()<[.4,.56,.72][L]){a[1]++;a[0]+=(Math.random()<.25?3:2)*(Math.random()<.25?2:1)}}}
+    if(K.count===1&&s.host!==false&&t>0&&!fin){cpuT-=dt;if(cpuT<=0){const L=K.level,a=all[1];cpuT=1.75+Math.random()*.7;a[2]++;if(Math.random()<[.4,.56,.72][L]){a[1]++;a[0]+=(Math.random()<.25?3:2)*(Math.random()<.25?2:1);K.post({k:'p',p:pts,m:made,n:shots})}}}
     if(s.host!==false&&fin&&!ended&&t>TIME+2.8){ended=true;K.finish?.(G.rank())}
     if(cool>0){cool-=dt;if(cool<=0&&!cur)hold()}if(!cur&&cool<=0)hold();
     if(moveT<.45)moveT+=dt;if(pose>0)pose+=dt;if(fire>0){fire-=dt}msgT-=dt;bumpT-=dt;if(g0>=0){g0+=dt;if(g0>HOLD)shoot()}

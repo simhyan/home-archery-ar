@@ -26,7 +26,7 @@ const HEAD=[[[0,.854],[.004,.854],[.006,.854],[.006,.854],[-.033,.773],[.016,.71
 
 // ---------- 그림 불러오기 ----------
 const tex={},loader=new THREE.TextureLoader();let want=null,got=0,total=1;const fresh=[];
-const ART=[...FOES.flatMap(f=>f.img2?[f.img,f.img2]:[f.img]),'crossbow','props','fx'];
+const ART=[...FOES.flatMap(f=>f.img2?[f.img,f.img2]:[f.img]),'crossbow','matchlock','spear','bomb','props','fx'];
 export const art=n=>tex[n];
 export function loadArt(tick){if(want)return want;total=ART.length;got=0;
   want=Promise.all(ART.map(async n=>{const t=await loader.loadAsync(`art/${n}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;tex[n]=t;fresh.push(t);got++;tick?.(got/total)})).catch(e=>{want=null;throw e});return want}
@@ -71,7 +71,7 @@ export function makeFoe(k,tint){
   const go=(c,d)=>{if(c===cur)return;cur=c;u.uB.value.copy(u.uA.value);u.uA.value.set(c%4,c<4?1:0);mixT=0;fadeT=d};
   const m={o,rig,tag,get frame(){return cur},
     get head(){const h=HEAD[k][Math.min(6,cur)];return{x:h[0]*s,y:h[1]*s+rig.position.y}},
-    life(x){fill.scale.set(.6*Math.max(.001,x),.03,1);fill.position.x=-.3*(1-x)},
+    life(x){m.lf=x;fill.scale.set(.6*Math.max(.001,x),.03,1);fill.position.x=-.3*(1-x)},
     set shield(v){if(v!==sh){sh=v;u.map.value=tex[v?T.img:T.img2]||u.map.value}},
     tick(dt,r){u.uT.value+=dt;mixT+=dt;u.uMix.value=Math.min(1,mixT/fadeT);u.uHaze.value=light.haze*Math.min(1,r/13);shown=Math.min(1,shown+dt*2.2);if(!m.dead)u.uDis.value=Math.max(0,1-shown);su.uO.value=.42*shown},
     // walk: 걸은 거리, st: 0 걷기 1 겨누기 2 내리치기, t: 그 동작을 시작한 뒤 시간, w: 겨누는 시간, hurt: 방금 맞음(1→0), head: 머리를 맞음
