@@ -1,8 +1,8 @@
 // 임진왜란의 성벽 맵: 발밑의 성가퀴, 앞쪽 아래의 성문과 바깥 담, 성 밖 들판
 import * as THREE from 'three';
 import {art} from './foes.js';
-export const HIGH=3.4, GATE_R=7.2;                  // 성벽 높이(m), 성문까지 거리(m)
-const DOOR=[2,1.45], POST=2.4;                      // 문짝 너비와 높이, 기둥 자리
+export const HIGH=2.6, GATE_R=6;                    // 성벽 높이(m), 성문까지 거리(m)
+const DOOR=[2,.92], POST=2.4;                      // 문짝 너비와 높이, 기둥 자리
 const NIGHT='#8d93ad';
 
 // 바위 그림에서 떼어 온 조각으로 돌담 무늬를 쌓는다
@@ -33,8 +33,8 @@ export function makeRampart(){
   // 성벽 바깥면: 담 너머로 내려다보면 보인다
   for(let i=-5;i<=5;i++)rock(put(box(.56,HIGH,.2,.9),i*.38,1.34,-HIGH/2));
   // 바깥 담과 성문 기둥
-  for(const s of[-1,1]){const p=box(.75,2.35,.8);p.position.set(s*POST,1.17,-GATE_R);far(p);const q=box(.95,.16,1);q.position.set(s*POST,2.43,-GATE_R);far(q);
-    for(let i=0;i<5;i++){const a=s*(.49+i*.215),w=1.62;far(put(box(w,1.3,.55),a,GATE_R,.65));far(put(box(w,.14,.75),a,GATE_R,1.36))}}
+  for(const s of[-1,1]){const p=box(.7,1.4,.7);p.position.set(s*POST,.7,-GATE_R);far(p);const q=box(.9,.14,.9);q.position.set(s*POST,1.46,-GATE_R);far(q);
+    for(let i=0;i<5;i++){const a=s*(.575+i*.25),w=1.58;far(put(box(w,.84,.55),a,GATE_R,.42));far(put(box(w,.12,.72),a,GATE_R,.9))}}
   // 문 앞뒤의 돌 문턱: 문 아래로 빈 땅이 비치지 않게 한다
   {const m=box(5.6,.1,3.4);m.position.set(0,.03,-GATE_R+1.2);far(m)}
   g.add(near.mesh(map));low.add(base.mesh(map));
@@ -44,8 +44,8 @@ export function makeRampart(){
   for(const s of[-1,1]){const o=new THREE.Group();o.position.set(0,0,-GATE_R);low.add(o);const w=DOOR[0],n=6,wd=heap(),ir=heap(),bit=(W,h,d,x,y,z,cs)=>{const m=box(W,h,d);m.position.set(s*x,y,z);ir.add(m,cs)};
     for(let i=0;i<n;i++){const h=DOOR[1],b=box(w/n-.012,h,.16,1.1);b.position.set(s*(i+.5)*w/n,h/2,0);wd.add(b,WD)}
     // 검은 쇠띠와 금빛 못, 윗변의 금테, 가운데 문고리
-    for(const y of[.3,1.06]){bit(w-.02,.15,.2,w/2,y,0,IR);for(let i=0;i<n;i++)bit(.065,.065,.05,(i+.5)*w/n,y,.12,GD)}
-    bit(w,.09,.24,w/2,DOOR[1]+.03,0,IR);bit(w,.035,.27,w/2,DOOR[1]+.09,0,GD);bit(.09,DOOR[1],.2,.05,DOOR[1]/2,0,IR);bit(.2,.2,.05,.3,.7,.1,IR);bit(.11,.11,.07,.3,.7,.12,GD);o.add(wd.mesh(wood),ir.mesh(null));
+    for(const y of[.2,.68]){bit(w-.02,.15,.2,w/2,y,0,IR);for(let i=0;i<n;i++)bit(.065,.065,.05,(i+.5)*w/n,y,.12,GD)}
+    bit(w,.09,.24,w/2,DOOR[1]+.03,0,IR);bit(w,.035,.27,w/2,DOOR[1]+.09,0,GD);bit(.09,DOOR[1],.2,.05,DOOR[1]/2,0,IR);bit(.2,.2,.05,.3,.44,.1,IR);bit(.11,.11,.07,.3,.44,.12,GD);o.add(wd.mesh(wood),ir.mesh(null));
     const c=new THREE.Mesh(new THREE.PlaneGeometry(w,DOOR[1]),new THREE.MeshBasicMaterial({map:ck.t,transparent:true,depthWrite:false}));c.position.set(s*w/2,DOOR[1]/2,.115);c.renderOrder=-1;o.add(c);leaves.push({o,s})}
   let seen=false;
   // 카메라를 켰을 때 방바닥 대신 보이는 성 밖 들판

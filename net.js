@@ -1,5 +1,5 @@
 // 여러 폰 연결. 방장 폰이 점수와 차례를 관리하고, 다른 폰은 방장 폰에 바로 연결된다.
-const PRE='homearchery-v22-';
+const PRE='homearchery-v23-';
 export function createNet({onOpen,onMsg,onLeave,onFail,hello=()=>({})}){
   let peer=null,host=false,conns=new Map(),up=null,code='',beat=0,closed=false,seen=0;
   const pid=Math.random().toString(36).slice(2,10);

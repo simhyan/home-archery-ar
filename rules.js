@@ -3,10 +3,10 @@ import {CELLS,boardOf,banned,lineAt} from './omok-rules.js';
 export const SHOTS=3, ENDS=3, SET_ENDS=5, SET_WIN=6, TIME=30, ARROWS=10, CORKS=30, MAXP=4; // ARROWS: 풍선에서 한 사람이 쏘는 화살, CORKS: 인형 사격에서 쏘는 총알
 // 시간으로 하는 방식과 그 길이(초)
 export const timed=G=>G.rule==='time'||G.rule==='prize'||G.rule==='balloon'&&!G.ffa, cleared=G=>G.rule==='prize'&&G.hp.length>0&&G.hp.every(h=>h<=0);
-export const RULE_NAMES={classic:'기본',move:'움직이는 과녁',balloon:'풍선',time:'30초',prize:'인형쏘기',siege:'임진왜란',omok:'오목',horse:'경마',cannon:'대포쏘기',baseball:'야구',soccer:'축구',basket:'농구'};
+export const RULE_NAMES={classic:'기본',balloon:'풍선',time:'30초',prize:'인형쏘기',siege:'임진왜란',omok:'오목',horse:'경마',cannon:'대포쏘기',baseball:'야구',soccer:'축구',basket:'농구'};
 // 상품: 점수, 버티는 힘, 크기(m)
 export const PRIZES=[{name:'음료수',pts:1,hp:1,w:.13,h:.27},{name:'선물 상자',pts:2,hp:1,w:.2,h:.24},{name:'오리',pts:3,hp:1,w:.19,h:.28},{name:'로봇',pts:4,hp:2,w:.23,h:.37},{name:'토끼 인형',pts:5,hp:2,w:.2,h:.42},{name:'펭귄 인형',pts:5,hp:2,w:.26,h:.36},{name:'고양이 인형',pts:6,hp:2,w:.24,h:.37},{name:'왕곰 인형',pts:10,hp:3,w:.32,h:.5}];
-const KINDS={classic:1,move:1,balloon:1,time:1,prize:1,siege:1,omok:1,horse:1,cannon:1,baseball:1,soccer:1,basket:1};
+const KINDS={classic:1,balloon:1,time:1,prize:1,siege:1,omok:1,horse:1,cannon:1,baseball:1,soccer:1,basket:1};
 const RC={horse:1,cannon:1,baseball:1,soccer:1,basket:1};
 // 둘씩 겨루는 게임. 폰이 셋이나 넷이면 토너먼트로 한다
 export const PAIR={omok:1,baseball:1,soccer:1,basket:1};

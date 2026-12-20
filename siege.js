@@ -37,13 +37,14 @@ const CAST=1.15, BOLT=[{v:5,hp:1,r:.5,pts:10},{v:2.8,hp:3,r:.62,pts:25}];   // �
 const SKILL=[[[0,1]],[[0,2],[1,1]],[[0,2],[1,1],[0,2]],[[0,3],[1,1]],[[0,3],[1,2],[0,2]]];
 
 // 성벽 맵: 성문 힘, 무리를 막을 때 고치는 양, 나오는 거리, 성문 앞에 모이는 폭(라디안)
-export const GATE=100;const FIX=n=>n<=6?GATE:30,FAR2=21,LANE=.3,ROW=8;   // ROW: 성문 앞 한 줄에 서는 적. 뒷줄은 앞줄이 비기를 기다린다
+export const GATE=100;const FIX=n=>n<=6?GATE:30,FAR2=21,LANE=.3,ROW=7;   // ROW: 성문 앞 한 줄에 서는 적. 뒷줄은 앞줄이 비기를 기다린다
 export const fullOf=m=>m?GATE:LIFE;
 const stopOf=(m,k)=>m?FOES[k].bow?14:GATE_R+1.45+(FOES[k].big?.25:0)+(FOES[k].beast?.55:0):FOES[k].stop;
+const atGate=(e,stop)=>Math.abs(e.a)<LANE+.05&&e.r<stop+.35;   // 성문 바로 앞, 눈에 보이는 자리에 선 적만 성문을 칠 수 있다
 const lane=(m,r)=>m?Math.min(EDGE,LANE+Math.max(0,r-GATE_R-1.6)*.1):EDGE;   // 성문에 가까울수록 가운데로 모인다
 // 성벽 맵의 무리: 수십 명이 한꺼번에 달려든다. 세 무리마다 왜장(체력은 WBOSS, 나머지는 WBOSS.x)
 const WBOSS={3:30,6:48,9:66,x:80};
-function horde(n){const q=[0,0,0,0,0];if(n>1)q.push(1,1,7);if(n>2)q.push(2);if(n>3)q.push(3,6);if(n>4)q.push(4);const l=[...Array(Math.min(80,11+n*5))].map(()=>q[Math.floor(Math.random()*q.length)]);if(n%3===0)l.splice(Math.min(l.length,8),0,5);return l}
+function horde(n){const q=[0,0,0,0,0];if(n>1)q.push(1,1,7);if(n>3)q.push(3,6);if(n>4)q.push(4);const l=[...Array(Math.min(80,11+n*5))].map(()=>q[Math.floor(Math.random()*q.length)]);if(n%3===0)l.splice(Math.min(l.length,8),0,5);return l}
 const surge=n=>Math.min(30,12+n*2);
 
 // ---------- 전투 계산(화면과 무관) ----------
@@ -63,14 +64,15 @@ export function stepWar(W,dt){if(W.over)return;
   else if(W.queue.length&&W.next<=0&&W.list.length<CROWD+Math.max(0,many(W.n)-2)*3){spawn(W);W.next=rest(W.wave,W.n)*(.75+Math.random()*.5)}
   for(const e of W.list){const T=FOES[e.k];e.t+=dt;if(!W.m&&e.k===5&&!e.s&&(e.c-=dt)<=0&&e.r>T.stop+1.2){e.s=3;e.t=0;W.ev.push({t:'cast',id:e.id,k:skill(W,e)[0]})}
     if(e.s===3){if(e.t>=CAST){const[k,n]=skill(W,e);e.q++;e.c=Math.max(2.4,3.6-hard(W.wave)*.06);e.s=2;e.t=0;for(let i=0;i<n;i++)W.bolts.push({id:W.id++,by:e.id,k,a:clamp(e.a+(i-(n-1)/2)*.27,-EDGE,EDGE),r:e.r-.6,hp:BOLT[k].hp,at:i*.22})}}
-    else if(e.s===0){const stop=stopOf(W.m,e.k)+(e.row||0)*.85;if(e.r>stop){e.a*=1-.05*dt;if(W.m){const l=T.bow?EDGE:lane(1,e.r);e.a+=(clamp(e.a,-l,l)-e.a)*Math.min(1,dt*3)}e.r=Math.max(stop,e.r-(W.m?(1.9+T.v*.25)*(1+Math.min(W.wave,20)*.02)*(k5(e)?.6:1):T.v*PACE*speed(W.wave))*(T.jump?e.t%1<.5?2:0:1)*dt);if(e.k===1)e.a=clamp(e.a+Math.cos(e.t*2.6+e.z)*1.7/Math.max(3,e.r)*dt,-EDGE,EDGE)}else if(!e.row){e.s=1;e.t=0}}
-    else if(e.s===1){if(e.t>=windOf(e.k,W.m)){e.s=2;e.t=0;e.b=0;if(T.bow)W.ev.push({t:'arrow',id:e.id});W.late.push({at:T.bow?1.2:.12,d:W.m&&e.k===5?8:W.m&&T.bow?2:T.dmg,a:e.a,id:T.bow?0:e.id})}}
+    else if(e.s===0){const stop=stopOf(W.m,e.k)+(e.row||0)*.85;if(e.r>stop){e.a*=1-.05*dt;if(W.m){const l=T.bow?EDGE:lane(1,e.r);e.a+=(clamp(e.a,-l,l)-e.a)*Math.min(1,dt*3)}e.r=Math.max(stop,e.r-(W.m?(1.9+T.v*.25)*(1+Math.min(W.wave,20)*.02)*(k5(e)?.6:1):T.v*PACE*speed(W.wave))*(T.jump?e.t%1<.5?2:0:1)*dt);if(e.k===1)e.a=clamp(e.a+Math.cos(e.t*2.6+e.z)*1.7/Math.max(3,e.r)*dt,-EDGE,EDGE)}else if(!e.row&&(!W.m||atGate(e,stop))){e.s=1;e.t=0}}
+    else if(W.m&&e.s<3&&(e.row||!atGate(e,stopOf(1,e.k)))){e.s=0;e.t=0}   // 밀려났거나 뒷줄이 되면 다시 걸어온다
+    else if(e.s===1){if(e.t>=windOf(e.k,W.m)){e.s=2;e.t=0;e.b=0;if(T.bow)W.ev.push({t:'arrow',id:e.id});W.late.push({at:T.bow?1.2:.12,d:W.m&&e.k===5?8:W.m?T.dmg*1.6:T.dmg,a:e.a,id:T.bow?0:e.id})}}
     else if(!W.m&&e.r>T.stop+.3){if(e.t>=.75){e.s=0;e.t=0}}   // 멀리서 기술을 쓴 뒤에는 다시 걷는다
     else if(e.t>=(T.bow?2.6:1.6)){e.s=1;e.t=0}}
   for(const b of W.bolts){if(b.at>0){b.at-=dt;continue}b.r-=BOLT[b.k].v*(1+hard(W.wave)*.012)*dt;if(b.r<.8){b.hp=0;W.late.push({at:0,a:b.a,id:0})}}W.bolts=W.bolts.filter(b=>b.hp>0);
   // 가까이에서 서로 겹치지 않게
-  for(const p of W.list)for(const q of W.list)if(p.id<q.id&&Math.abs(p.r-q.r)<1.2){const w=.6/Math.max(1.5,Math.min(p.r,q.r)),d=q.a-p.a;if(Math.abs(d)<w){const g=(d<0?-1:1)*(w-Math.abs(d))*dt*1.5;p.a=clamp(p.a-g,-EDGE,EDGE);q.a=clamp(q.a+g,-EDGE,EDGE)}}
-  for(const x of W.late){x.at-=dt;if(x.at<=0&&!W.over&&(!x.id||W.list.some(e=>e.id===x.id))){W.life=Math.max(0,W.life-(W.m?x.d*SOFT[many(W.n)-1]*(1+W.wave*.03):1));W.ev.push({t:'hurt',a:x.a});if(!W.life){W.down=W.m?2.4:WAIT;W.ev.push({t:'down'});break}}}
+  for(const p of W.list)for(const q of W.list)if(p.id<q.id&&Math.abs(p.r-q.r)<1.2){const w=.6/Math.max(1.5,Math.min(p.r,q.r)),d=q.a-p.a;if(Math.abs(d)<w){const g=(d<0?-1:1)*(w-Math.abs(d))*dt*1.5,l=lane(W.m,p.r),m=lane(W.m,q.r);p.a=clamp(p.a-g,-l,l);q.a=clamp(q.a+g,-m,m)}}
+  for(const x of W.late){x.at-=dt;if(x.at<=0&&!W.over&&(!x.id&&!W.m||W.list.some(e=>e.id===x.id&&(!W.m||atGate(e,stopOf(1,e.k)))))){W.life=Math.max(0,W.life-(W.m?x.d*SOFT[many(W.n)-1]*(1+W.wave*.03):1));W.ev.push({t:'hurt',a:x.a});if(!W.life){W.down=W.m?2.4:WAIT;W.ev.push({t:'down'});break}}}
   if(W.down){W.late=[];W.bolts=[];return}
   W.late=W.late.filter(x=>x.at>0);
   if(!W.over&&!W.queue.length&&!W.list.length&&!W.late.length&&!W.bolts.length){if(!W.m&&W.wave>=WAVES)W.over={win:true};else{W.gap=W.m?3:2;W.life=Math.min(fullOf(W.m),W.life+(W.m?FIX(W.wave):1));W.ev.push({t:'clear',n:W.wave})}}}
@@ -133,7 +135,7 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
     if(v.t==='down'){if(M){popText('성문 붕괴');wall?.open();snd.play('broke');snd.play('broke',{rate:.6,at:.12});snd.play('thud',{rate:.6,at:.5});for(let i=0;i<6;i++)fx.add(root.localToWorld(V((i-2.5)*.7,base+.4,-GATE_R+.6)),i%2?5:4,2.4,1.5,{delay:.35+i*.05,o:.7,tint:'#b09a80'})}snd.play('defeat',{gain:.55});snd.dip(.25,3);punch.hit(4);vib.go(5,[200,80,200])}
     if(v.t==='coin'){popText('부활!');snd.play('clear');snd.play('stinger');vib.go(2,[40,30,40])}
     if(v.t==='clear'){popText('막았습니다');snd.play('clear');snd.dip(.5,1.4)}
-    if(v.t==='hurt'&&M){wall?.hit(1);punch.hit(1);vib.go(1,[35]);if(Math.abs(turn(0))>half){hurtT=.5;hurtA=0}snd.play('thud',{gain:.9,rate:.8,pan:clamp(v.a*2,-1,1)});snd.play('block',{gain:.45,rate:.6});const p=root.localToWorld(V(clamp(Math.sin(v.a)*GATE_R,-1.7,1.7),base+.75,-GATE_R+.35));fx.add(p,5,1.3,.6,{o:.8,tint:'#c9a27a'});fx.add(p,7,.8,.3)}
+    if(v.t==='hurt'&&M){wall?.hit(1);punch.hit(1);vib.go(1,[35]);if(Math.abs(turn(0))>half){hurtT=.5;hurtA=0}snd.play('thud',{gain:.9,rate:.8,pan:clamp(v.a*2,-1,1)});snd.play('block',{gain:.45,rate:.6});const p=root.localToWorld(V(clamp(Math.sin(v.a)*GATE_R,-1.7,1.7),base+.6,-GATE_R+.35));fx.add(p,5,1.3,.6,{o:.8,tint:'#c9a27a'});fx.add(p,7,.8,.3)}
     else if(v.t==='hurt'){hurtT=1;hurtA=v.a;snd.play('hurt');snd.play('thump');punch.hit(3);vib.go(3,[120,40,120]);el.shake.classList.remove('shake');void el.shake.offsetWidth;el.shake.classList.add('shake')}
     if(v.t==='spawn'){if(v.k===5){popText(BOSSES[bossNo(st.w)]+' 등장');snd.play('boss',{gain:.8});snd.dip(.45,2)}if(M&&v.k!==5)return;const d=turn(v.a),off=Math.abs(d)>half*.9;pings.push({a:v.a,t:0,off});if(off){snd.play('warn',{pan:clamp(d,-1,1)});vib.go(1,[25,40,25])}if(f){const T=FOES[f.k];for(let i=0;i<2;i++)fx.add(world(f,.5+i*.7),4+i,2.1,1.1,{o:.5,grow:1.5,tint:'#8f8492'});if(CRY[f.k])snd.play(f.k===5?'laugh':CRY[f.k],from(f,{r:f.r*.5}))}}
     if(v.t==='bolt'){const b=bolts.get(v.id);if(b){const p=root.localToWorld(b.m.position.clone());spark(p,v.i,v.x);if(v.x){fx.add(p,0,1.5,.3,{tint:b.k?'#ff9a3c':'#ffd98a',grow:1.8});fx.add(p,7,1.3,.45,{grow:1.8});if(b.k)fx.add(p,4,1.6,.8,{o:.6,tint:'#6b5a52'});snd.play(b.k?'broke':'block',{r:b.r});bolts.delete(v.id);lose(b);if(v.i===meI){popPts(v.n);snd.play('thump',{gain:.6});punch.hit(2);vib.go(2,[35])}}}return}
