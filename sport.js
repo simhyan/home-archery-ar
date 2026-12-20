@@ -98,5 +98,5 @@ export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}
   function stop(keep){on=false;round=-1;hushed=false;root.visible=false;g2.clearRect(0,0,W,H);K.say('');K.bar('');snd.stop(.3);if(!keep)lights.forEach(l=>l.visible=true)}
   const live=()=>on&&!hushed;
   return{root,snd,use,load,ready,begin,update,stop,hush,onInput,onState,get round(){return round},get on(){return on},get game(){return cur},get dbg(){return{D,view,phase,T,A,R,seq,isHost,ended}},K,
-    down:(x,y)=>live()&&cur.down?.(x,y,{T,phase,a:A,d:view}),move:(x,y)=>live()&&cur.move?.(x,y),up:(x,y,c)=>live()&&cur.up?.(x,y,c,{T,phase,a:A,d:view}),press:k=>live()&&cur.press?.(k,{T,phase,a:A,d:view}),power:v=>live()&&cur.power?.(v),
+    down:(x,y)=>live()&&cur.down?.(x,y,{T,phase,a:A,d:view}),move:(x,y)=>live()&&cur.move?.(x,y),up:(x,y,c)=>live()&&cur.up?.(x,y,c,{T,phase,a:A,d:view}),press:k=>live()&&cur.press?.(k,{T,phase,a:A,d:view}),power:v=>live()&&cur.power?.(v,{T,phase,a:A,d:view}),
     over:w=>snd.play(w?'win':'lose'),leave(){if(!isHost)send({t:'qi',r:round,q:1});else if(on&&cur&&!ended)end()}}}
