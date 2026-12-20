@@ -5,6 +5,7 @@ const GW=3.66,GH=2.44,RB=.11,RUN=1.0,SAVE=.41;
 export const path=(a,s,u)=>{const L=mix(s.x,a.x,u),w=4*u*(1-u);return[L+a.c*w,mix(RB,a.y,u)+a.h*w,s.z*(1-u)]};
 // 골키퍼 손이 시간 안에 닿는 자리. t는 공을 찬 뒤 몸을 던진 때
 export function hand(d,T){const dx=d.x,dy=d.y-1,r=Math.hypot(dx,dy),need=.1+r/7.8,k=clamp((T-d.t)/need,0,1);return[dx*k,1+dy*k,k]}
+const BEND=[5,8.5];   // 공이 옆으로 휘는 힘의 한계(m/s²): 승부차기, 프리킥
 export function createSoccer(K){
   const{THREE}=K;let kick,keep,wall=[],ball,net,A=null,res=null,late=0,swipe=null,done=false,dive=null,clock=0,nt=0,np=[0,0],sp={x:0,z:11},base=null,landed=false,last='';
   const G={duel:true,shown:0},pts=[];
@@ -24,11 +25,13 @@ export function createSoccer(K){
   // ---------- 규칙(방장) ----------
   G.fresh=r=>({first:r%2,n:0,att:0,def:1,kicks:[[],[]],x:0,z:11,fk:false,over:false});
   G.turn=D=>{const n=D.n++,pair=n>>1;D.att=n%2?1-D.first:D.first;D.def=1-D.att;if(n%2===0){D.fk=pair<5&&pair%2===1;D.z=D.fk?r3(18+Math.random()*4):11;D.x=D.fk?r3((Math.random()<.5?-1:1)*(2+Math.random()*5)):0}};
-  G.clean=(D,v)=>{const p=clamp(num(v.p),0,1);let c=clamp(num(v.c),-2.6,2.6)*(D.fk?1:.55)*(1-.35*p),sd=.05+Math.max(0,p-.72)*1.1;const x=clamp(num(v.x),-6.5,6.5)+gauss(sd),y=clamp(num(v.y),RB,4.2)+Math.abs(gauss(sd*.8))*(p>.72?1:.4);
-    return{x:r3(x),y:r3(Math.max(RB,y)),c:r3(c),p:r3(p),h:r3((D.fk?.35:.1)+(1-p)*(D.fk?2.0:1.0)),T:r3((.98-.42*p)*(D.fk?1.45:1)*(K.net?1.04:[1.18,1.04,.94][K.level]))}};
-  const clear=(D,v)=>{const w=wallAt(D),p=path({...v,c:v.c*(1-.35*v.p),h:.35+(1-v.p)*2},{x:D.x,z:D.z},w.u);return Math.abs(p[0]-w.x)>1.3||p[1]>2.25};
+  const timeOf=(D,p)=>(.98-.42*p)*(D.fk?1.45:1)*(K.net?1.04:[1.18,1.04,.94][K.level]),most=(D,T)=>BEND[D.fk?1:0]*T*T/8;
+  // 공은 처음 찬 쪽으로 떠나 중력과 회전만큼만 휜다. 그보다 크게 휘게 그으면 덜 휘어서 그만큼 옆으로 벗어난다
+  G.clean=(D,v)=>{const p=clamp(num(v.p),0,1),T=timeOf(D,p),c0=clamp(num(v.c),-4,4),m=most(D,T),c=clamp(c0,-m,m),sd=.05+Math.max(0,p-.72)*1.1+clamp(num(v.w),0,1)*1.6;const x=clamp(num(v.x)+(c0-c)*4,-14,14)+gauss(sd),y=clamp(num(v.y),RB,4.6)+Math.abs(gauss(sd*.8))*(p>.72?1:.4);
+    return{x:r3(x),y:r3(Math.max(RB,y)),c:r3(c),p:r3(p),h:r3(9.8*T*T/8),T:r3(T)}};
+  const clear=(D,v)=>{const w=wallAt(D),T=timeOf(D,v.p),m=most(D,T),p=path({...v,c:clamp(v.c,-m,m),h:9.8*T*T/8},{x:D.x,z:D.z},w.u);return Math.abs(p[0]-w.x)>1.3||p[1]>2.25};
   G.auto=(D,L)=>{let v;for(let i=0;i<[2,4,9][L];i++){v=pick(D,L);if(!D.fk||clear(D,v))break}return v};
-  const pick=(D,L)=>{const s=Math.random()<.5?-1:1,p=.35+Math.random()*.4,e=[.75,.5,.32][L];let y=Math.random()<.5?.3+Math.random()*.5:1.3+Math.random()*.7,c=D.fk?gauss(1.1):gauss(.4);return{x:s*(2.5+Math.random()*.7)+gauss(e),y:Math.max(.12,y+gauss(e*.5)),c,p}};
+  const pick=(D,L)=>{const s=Math.random()<.5?-1:1,p=.35+Math.random()*.4,e=[.75,.5,.32][L];let y=Math.random()<.5?.3+Math.random()*.5:1.3+Math.random()*.7,c=D.fk?gauss(.8):gauss(.18),m=most(D,timeOf(D,p))*1.05;c=clamp(c,-m,m);return{x:s*(2.5+Math.random()*.7)+gauss(e),y:Math.max(.12,y+gauss(e*.5)),c,p}};
   G.len=a=>RUN+a.T;
   G.cpuDef=(D,a,L)=>{const know=Math.random()<[.42,.6,.75][L],e=[.6,.45,.32][L],far=Math.abs(a.x);let x,y,t;if(know){x=a.x+gauss(e);y=a.y+gauss(e);t=[.3,.23,.17][L]*(D.fk?1.6:1)+Math.random()*.1}else{x=(Math.random()<.5?-1:1)*(1.4+Math.random()*1.6);y=.4+Math.random()*1.2;t=-.12+Math.random()*.2}
     return{at:RUN+Math.max(0,t)+.02,d:{x:clamp(x,-3.6,3.6),y:clamp(y,.15,2.4),t:r3(t)}}};
@@ -49,13 +52,14 @@ export function createSoccer(K){
   G.onTurn=d=>{A=res=null;G.shown=0;swipe=null;done=false;dive=null;landed=false;late=0;sp={x:d.x,z:d.z};ball.reset();ball.put(sp.x,RB,sp.z);ball.seen=true;cam(1);pts.length=0;const w=wallAt(d);wall.forEach((a,i)=>{a.o.visible=d.fk;a.at(w.x+(i-1.5)*.5,w.z);a.cell(i)});kick.o.visible=true;K.snd.play('whistle',{gain:.7,at:.2});
     if(last!==(d.fk?'f':'p')+d.n){last=(d.fk?'f':'p')+d.n;const k=d.kicks[0].length+d.kicks[1].length;if(k===0||k>=10&&k%2===0||d.n%2===1)K.pop(k>=10?'서든데스':d.fk?'프리킥':'승부차기')}};
   G.onAct=a=>{A=a;done=isK(null)};
-  G.down=(x,y,s)=>{if(s.phase==='t'&&isK(s.d)&&!done){swipe=[[x,y,performance.now()]];return}
+  G.down=(x,y,s)=>{if(s.phase==='t'&&isK(s.d)&&!done){const q=K.px(sp.x,RB,sp.z);if(Math.hypot(x-q[0],y-q[1])>Math.max(90,innerHeight*.3))return;swipe=[[x,y,performance.now()]];return}
     if(s.phase==='a'&&isG(s.d)&&!dive&&A){const[a,b]=K.onPlane(x,y,0);dive={x:r3(clamp(a,-3.9,3.9)),y:r3(clamp(b,.1,2.7)),t:r3(s.T-RUN)};K.buzz(15);K.snd.play('whoosh',{gain:.6});K.reply(dive)}};
   G.move=(x,y)=>{if(swipe&&!done){const p=swipe.at(-1);if(Math.hypot(x-p[0],y-p[1])>3)swipe.push([x,y,performance.now()])}};
   G.up=(x,y,cancel)=>{const s=swipe;if(!s||done)return;if(cancel){swipe=null;return}G.move(x,y);const a=s[0],b=s.at(-1),L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<50||b[1]>a[1]-24){swipe=null;return}
     // 끝난 자리가 노리는 곳, 휘어진 만큼이 감아차기, 빠르기가 힘
     const[tx,ty]=K.onPlane(b[0],b[1],0);let m=0;for(const p of s){const k=((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/L;if(Math.abs(k)>Math.abs(m))m=k}
-    const sec=Math.max(.05,(b[2]-a[2])/1000),px=K.px(1,1,0)[0]-K.px(0,1,0)[0],p=clamp((L/innerHeight/sec-.7)/3.2,0,1);done=true;swipe.end=clock;K.act({x:r3(tx),y:r3(Math.max(RB,ty)),c:r3(-m/Math.max(20,px)*1.7),p:r3(p)})};
+    let len=0;for(let i=1;i<s.length;i++)len+=Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1]);const wild=clamp((len/L-1.3)*2,0,1);   // 구불구불하거나 되돌아온 선은 헛맞은 공이 된다
+    const sec=Math.max(.05,(b[2]-a[2])/1000),px=K.px(sp.x*.5+.5,1,sp.z*.5)[0]-K.px(sp.x*.5-.5,1,sp.z*.5)[0],p=clamp((L/innerHeight/sec-.7)/3.2,0,1)*(1-wild*.8);done=true;swipe.end=clock;K.act({x:r3(tx),y:r3(Math.max(RB,ty)),c:r3(-m/Math.max(20,px)*1.2),p:r3(p),w:r3(wild)})};
   function ripple(dt){if(nt<=0)return;nt-=dt;const p=net.geometry.attributes.position,k=nt>0?Math.sin((.9-nt)*15)*Math.exp(-(.9-nt)*4.2):0,push=nt>0?Math.exp(-(.9-nt)*3):0;for(let i=0;i<p.count;i++){const x=base[i*3],y=base[i*3+1],z=base[i*3+2],w=Math.exp(-((x-np[0])**2+(y-np[1])**2)/.9)*(z<-.4?1:.15);p.setXYZ(i,x,y,z-w*(.55*push+.18*k))}p.needsUpdate=true}
   const TX={goal:'골!',save:'막았다!',miss:'빗나갔다',post:'골대!',wall:'벽에 막혔다'};
   function start(r,d){res=r;G.shown=0;late=0;if(r.d&&!dive)dive=r.d;const me=isK(d)?1:isG(d)?-1:0;K.pop(TX[r.k]);

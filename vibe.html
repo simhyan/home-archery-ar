@@ -11,7 +11,7 @@ button{min-height:60px;border:0;border-radius:16px;background:#efecfd;color:inhe
 <h1>진동 고르기</h1><p>임진왜란에서 쓰는 진동입니다. 1, 2, 3을 눌러 보고<br>가장 마음에 드는 것을 마지막에 누르세요.</p>
 <p id="no" hidden>이 기기의 브라우저는 진동을 쓸 수 없습니다. 소리만 납니다.</p><div id="l"></div><a href="./">게임으로 가기</a></main>
 <script type="module">
-import {VIBES,picks,setPick,impactSounds} from './impact.js?v=38';
+import {VIBES,picks,setPick,impactSounds} from './impact.js?v=39';
 const $=i=>document.getElementById(i),SND=['puk','tok','thump','boom'],buf={};let ac=null;
 $('no').hidden=!!navigator.vibrate&&navigator.maxTouchPoints>0;
 const play=k=>{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();const go=()=>{const s=ac.createBufferSource();s.buffer=buf[k];s.connect(ac.destination);s.start()};if(buf[k])go();else impactSounds(ac,(n,b)=>{const first=!buf[n];buf[n]=b;if(n===k&&first)go()})};

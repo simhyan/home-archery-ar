@@ -232,3 +232,11 @@
 .gate #sgTop .lf span::before{display:none}
 @media(orientation:portrait){.sk #sg #sgBoss,.sk #sg:has(#sgScore.many) #sgBoss,.sk #sg:has(#sgScore.four) #sgBoss{left:auto;right:calc(env(safe-area-inset-right) + 14px);transform:none;width:48vw;top:calc(env(safe-area-inset-top) + 74px)}.sgw #pop{top:calc(env(safe-area-inset-top) + 128px)!important}.sgw #msg,.war.sgw #msg{top:calc(env(safe-area-inset-top) + 128px)}}
 @media(max-height:560px){.sk #eL,.sk #eR{top:30%}}
+/* 대포쏘기 탱크 룰렛 */
+#cnSpin{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,minmax(0,168px));gap:12px;place-content:center;padding:0 16px;background:#05070bb8;z-index:3}#cnSpin[hidden]{display:none}
+#cnSpin>div{display:grid;justify-items:center;gap:2px;padding:10px 8px 12px;background:linear-gradient(#262a31,#14171c);box-shadow:inset 0 0 0 2px #4a4f57,0 0 0 1px #000,0 8px 18px #000a;transition:transform .18s,box-shadow .18s}
+#cnSpin>div.me{box-shadow:inset 0 0 0 2.5px #e7bd62,0 0 0 1px #000,0 8px 18px #000a}#cnSpin>div.on.me{transform:scale(1.07);box-shadow:inset 0 0 0 3px #ffe3a0,0 0 26px #e7bd6288}
+#cnSpin b{font-size:15px;font-weight:700;color:#cfc7b4;line-height:24px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cnSpin .me b{color:#ffe3a0}
+#cnSpin i{display:block;width:100%;aspect-ratio:1;background-size:100% auto;background-repeat:repeat-y;background-color:#0a0c10;box-shadow:inset 0 12px 16px -8px #000,inset 0 -12px 16px -8px #000}
+#cnSpin span{font-family:"Song Myung",serif;font-size:24px;line-height:32px;color:#fff3d9}#cnSpin small{font-size:14px;line-height:20px;color:#cfc7b4}
+@media(max-aspect-ratio:1/1){#cnSpin{grid-template-columns:repeat(2,minmax(0,168px))}}
