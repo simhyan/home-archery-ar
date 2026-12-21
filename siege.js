@@ -16,9 +16,10 @@ const EDGE=60*Math.PI/180, FIRST=.5, FAR=13;      // 나오는 각도 한쪽(라
 const PACE=1.6, WAIT=10, CROWD=15;               // 다가오는 빠르기 배율, 쓰러진 뒤 코인을 기다리는 시간(초), 한꺼번에 나와 있는 적
 const GAP=.2, RELOAD=1.1;                        // 쇠뇌: 발사 간격, 장전 시간(초)
 // 창: 성안에서 적이 NEAR 안으로 들어오면 저절로 바꿔 쥔다. 조총: 맞은 적 둘레까지 쓸어낸다. 폭탄: BOMBS개까지 들고, 하나 채우는 데 REBOMB초
-const NEAR=3.5, REACH=4.3, JAB=.38, GUN={gap:.55,mag:6,re:1.5,area:1.25}, BOMBS=3, REBOMB=6, BLAST=3.1;
+const NEAR=3.5, REACH=4.3, JAB=.38, GUN={gap:.55,mag:6,re:1.5,area:1.25},AUTO={gap:.1,mag:30,re:1.6,area:.7}, BOMBS=3, REBOMB=6, BLAST=3.1;
+// 혼자 할 때 성벽의 조총은 누르고 있으면 연달아 나간다(AUTO). 한 발의 힘은 약하고 옆의 적 하나까지만 친다
 // 무기마다 몸, 머리, 옆에 있는 적에게 주는 힘(0 화살, 1 조총, 2 창)
-const FORCE=[[1,2,0],[3,5,2],[2,3,1]];
+const FORCE=[[1,2,0],[3,5,2],[2,3,1]],FAUTO=[1,2,1],auto=W=>W.m&&W.n===1;
 // 스테이지 50개. d는 어려운 정도(1~20)로, 앞에서 빨리 오르고 뒤로 갈수록 천천히 오른다
 const hard=n=>1+19*Math.pow((Math.min(n,WAVES)-1)/(WAVES-1),.7), bossAt=n=>n%5===0;
 // 적의 종류는 foes.js의 순서(0 칼잡이, 1 날쌘돌이, 2 활잡이, 3 방패병, 4 큰칼잡이, 5 왜장, 6 멧돼지, 7 두꺼비). 스테이지마다 많이 나오는 적이 돌아가며 바뀐다
@@ -36,8 +37,8 @@ const GLOWB=new THREE.Color(1.4,1.12,.9);   // 밤에도 왜장이 눈에 띄게
 const CAST=1.15, BOLT=[{v:5,hp:1,r:.5,pts:10},{v:2.8,hp:3,r:.62,pts:25}];   // 힘을 모으는 시간, 빠르기(m/s), 깨지는 데 필요한 힘, 크기(m), 점수
 const SKILL=[[[0,1]],[[0,2],[1,1]],[[0,2],[1,1],[0,2]],[[0,3],[1,1]],[[0,3],[1,2],[0,2]]];
 
-// 성벽 맵: 성문 힘, 무리를 막을 때 고치는 양, 나오는 거리, 성문 앞에 모이는 폭(라디안)
-export const GATE=100;const FIX=n=>n<=6?GATE:30,FAR2=21,LANE=.3,ROW=7;   // ROW: 성문 앞 한 줄에 서는 적. 뒷줄은 앞줄이 비기를 기다린다
+// 성벽 맵: 성문 힘(다 닳으면 진다), 무리를 막을 때 조금 고치는 양, 나오는 거리, 성문 앞에 모이는 폭(라디안)
+export const GATE=100;const FIX=n=>10,FAR2=21,LANE=.3,ROW=7;   // ROW: 성문 앞 한 줄에 서는 적. 뒷줄은 앞줄이 비기를 기다린다
 export const fullOf=m=>m?GATE:LIFE;
 const stopOf=(m,k)=>m?FOES[k].bow?14:GATE_R+1.45+(FOES[k].big?.25:0)+(FOES[k].beast?.55:0):FOES[k].stop;
 const atGate=(e,stop)=>Math.abs(e.a)<LANE+.05&&e.r<stop+.35;   // 성문 바로 앞, 눈에 보이는 자리에 선 적만 성문을 칠 수 있다
@@ -80,16 +81,16 @@ export function stepWar(W,dt){if(W.over)return;
 export function coinWar(W){if(W.over||!W.down||W.m)return;W.down=0;W.coins++;W.life=LIFE;W.late=[];for(const e of W.list){e.s=0;e.t=0;e.r=Math.min(FAR,Math.max(e.r,FOES[e.k].stop)+7)}W.ev.push({t:'coin'})}
 const gapOf=(p,q)=>Math.sqrt(Math.max(0,p.r*p.r+q.r*q.r-2*p.r*q.r*Math.cos(p.a-q.a)));
 // w: 0 화살, 1 조총, 2 창. 조총과 창은 바로 옆의 적까지 친다
-export function hitWar(W,i,id,head,w=0){const e=W.list.find(x=>x.id===id),p=W.ps[i],b=W.bolts.find(x=>x.id===id),F=FORCE[w]||FORCE[0];if(!p||W.over||W.down)return;
+export function hitWar(W,i,id,head,w=0){const e=W.list.find(x=>x.id===id),p=W.ps[i],b=W.bolts.find(x=>x.id===id),F=w===1&&auto(W)?FAUTO:FORCE[w]||FORCE[0],A=w===1&&auto(W);if(!p||W.over||W.down)return;
   if(b){b.hp-=w?3:1;if(b.hp<=0){W.bolts=W.bolts.filter(x=>x!==b);p.s+=BOLT[b.k].pts}W.ev.push({t:'bolt',id,i,x:b.hp<=0,n:BOLT[b.k].pts});return}
-  if(!e)return;const near=w?W.list.filter(x=>x!==e&&gapOf(x,e)<(w===1?GUN.area:.9)).slice(0,w===1?4:2):[];
+  if(!e)return;const near=w?W.list.filter(x=>x!==e&&gapOf(x,e)<(A?AUTO.area:w===1?GUN.area:.9)).slice(0,A?1:w===1?4:2):[];
   wound(W,i,e,F[head?1:0],head,w);for(const x of near)wound(W,i,x,F[2],false,w)}
 function wound(W,i,e,n,head,w){const p=W.ps[i],id=e.id,T=FOES[e.k];
   if(e.sh>0&&!head&&w!==3){e.sh=w===1?0:e.sh-1;W.ev.push({t:'block',id,i,b:e.sh<=0});if(w!==1)return;n--}
   e.hp-=n;if(head)p.h++;
   if(e.hp<=0){const n=Math.round(T.pts*(head?1.5:1));p.s+=n;p.k++;W.list=W.list.filter(x=>x!==e);W.bolts=W.bolts.filter(b=>b.by!==id);W.ev.push({t:'die',id,i,n,head,w})}
   else{if(W.m&&e.k===5&&e.s===1&&(e.b=(e.b||0)+n)>=STUN[many(W.n)-1]){e.b=0;e.s=4;e.t=0;W.ev.push({t:'stun',id})}   // 성벽 왜장: 치켜든 동안 맞히면 공격이 끊긴다
-    if(w===2&&!T.big)e.r+=.45;if(e.s===1&&!T.big)e.t=Math.max(0,e.t-.5);W.ev.push({t:'hit',id,i,head})}}
+    if(w===2&&!T.big)e.r+=.45;if(e.s===1&&!T.big&&!W.m)e.t=Math.max(0,e.t-.5);W.ev.push({t:'hit',id,i,head})}}
 // 폭탄: 떨어진 자리 둘레를 한꺼번에 날린다
 export function bombWar(W,i,a,r){if(!W.ps[i]||W.over||W.down)return;const c={a:clamp(a,-EDGE*1.2,EDGE*1.2),r:clamp(r,1,FAR2+6)};W.ev.push({t:'boom',a:+c.a.toFixed(3),r:+c.r.toFixed(2),i});
   for(const e of[...W.list]){const d=gapOf(e,c);if(d<BLAST){wound(W,i,e,d<BLAST*.6?9:5,false,3);if(e.hp>0&&!FOES[e.k].big){e.r+=1.4;e.s=0;e.t=0}}}}
@@ -113,7 +114,7 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
   const root=new THREE.Group(),gun=makeBow(),guide=makeGuide(),foes=new Map(),bolts=new Map(),dying=[],shots=[],arrows=[],fx=makeFx(scene),snd=createSound(getAc),punch=makePunch(el.shake),vib=makeVibe(buzz);let stages=[],stage=null,pano=null,M=0,risk=false,base=0,far=FAR,wall=null,stageM=-1,prime=[],primeT=0;scene.add(root,guide);root.visible=false;
   const trGeo=new THREE.PlaneGeometry(1,1),bombs=[],trMat=new THREE.ShaderMaterial({...GLOW,depthTest:false,side:2,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 u;void main(){float y=abs(u.y-.5)*2.,t=u.x;gl_FragColor=vec4(mix(vec3(.1,.75,1.),vec3(.9,1.,1.),smoothstep(.5,0.,y))*1.5,(1.-y)*(1.-y)*t*t*smoothstep(1.,.96,t));}'});
   const trGun=trMat.clone();trGun.fragmentShader=trMat.fragmentShader.replace('vec3(.1,.75,1.),vec3(.9,1.,1.)','vec3(1.,.42,.08),vec3(1.,.92,.7)');
-  let wp=0,bowT=0,left=BOMBS,fill=0,magN=MAG,reT=RELOAD;
+  let G1=null,wp=0,bowT=0,left=BOMBS,fill=0,magN=MAG,reT=RELOAD;
   let W=null,st=null,round=-1,on=false,hostMe=true,meI=0,tSend=0,ammo=MAG,re=0,cool=0,pings=[],hurtT=0,hurtA=0,heading=0,half=.45,sent=false,time=0,told=0,lastH=0,lastP=0,beat=0,eye0=V();
   const ctx=el.radar.getContext('2d'), pos=(a,r)=>V(Math.sin(a)*r,0,-Math.cos(a)*r);
   const turn=a=>a-heading;                       // 지금 보는 쪽에서 얼마나 돌아야 하나(오른쪽 +)
@@ -123,7 +124,7 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
   const lose=b=>{root.remove(b.m);b.m.material.dispose()};
   const clear=()=>{prime.forEach(m=>{root.remove(m.o);m.dispose()});prime=[];foes.forEach(gone);foes.clear();bolts.forEach(lose);bolts.clear();dying.forEach(gone);arrows.forEach(a=>root.remove(a.o));shots.forEach(s=>scene.remove(s.o));bombs.forEach(b=>root.remove(b.o));bombs.length=0;fx.clear();dying.length=shots.length=arrows.length=0;pings=[];hurtT=0;punch.clear();el.pts.textContent='';el.boss.textContent='';bars.clear();el.down.hidden=true};
   function setStage(){if(!artReady()||stageM===M)return;if(stage)root.remove(stage.g);stage=stages[M]??=makeStage(M);root.add(stage.g);stageM=M;if(M&&!wall)wall=makeRampart();if(wall){if(M)root.add(wall.g);else root.remove(wall.g)}}
-  function begin(rd,host,n,mi,map=0,from=1){clear();M=map?1:0;base=M?-HIGH:0;far=M?FAR2:FAR;el.shake.classList.toggle('gate',!!M);setStage();wall?.reset();risk=false;round=rd;hostMe=host;meI=mi;on=true;sent=false;told=0;W=host?newWar(n,M,from):null;st={w:0,l:fullOf(M),e:[],p:[...Array(4)].map(()=>[0,0,0])};magN=M?GUN.mag:MAG;reT=M?GUN.re:RELOAD;ammo=magN;re=cool=0;wp=M?1:0;gun.use(wp);left=BOMBS;fill=0;bowT=0;vib.reload();snd.start();snd.play('stinger');prime=artReady()?FOES.map((_,k)=>{const m=makeFoe(k);m.o.scale.setScalar(.0005);m.o.position.set(0,1.2,-2);root.add(m.o);return m}):[];primeT=1.5}
+  function begin(rd,host,n,mi,map=0,from=1){clear();M=map?1:0;base=M?-HIGH:0;far=M?FAR2:FAR;el.shake.classList.toggle('gate',!!M);setStage();wall?.reset();risk=false;round=rd;hostMe=host;meI=mi;on=true;sent=false;told=0;W=host?newWar(n,M,from):null;st={w:0,l:fullOf(M),e:[],p:[...Array(4)].map(()=>[0,0,0])};G1=M?n===1?AUTO:GUN:null;magN=M?G1.mag:MAG;reT=M?G1.re:RELOAD;ammo=magN;re=cool=0;wp=M?1:0;gun.use(wp);left=BOMBS;fill=0;bowT=0;vib.reload();snd.start();snd.play('stinger');prime=artReady()?FOES.map((_,k)=>{const m=makeFoe(k);m.o.scale.setScalar(.0005);m.o.position.set(0,1.2,-2);root.add(m.o);return m}):[];primeT=1.5}
   const spark=(p,i,head,z=1)=>{const t=i===meI?'#ffffff':COLORS[i%4];fx.add(p,0,(head?.75:.55)*z,.16,{tint:t,grow:1.5});fx.add(p,1,(head?1:.7)*z,.32,{tint:t,o:.9,delay:.03});if(head)fx.add(p,2,1.15*z,.42,{grow:1.6})};
   function popPts(n,head){const d=document.createElement('i');d.textContent=(head?'머리! ':'')+'+'+n;if(head)d.className='hd';el.pts.append(d);setTimeout(()=>d.remove(),800);while(el.pts.children.length>3)el.pts.firstChild.remove()}
   const CRY={4:'brute',5:'roar',6:'boar',7:'toad'},DIE={4:'brutedie',5:'roar',6:'boardie',7:'toaddie'};
@@ -179,11 +180,11 @@ export function createSiege({scene,confetti,getAc,buzz,send,popText,el}){
     const p=world(t.f,headY(t.f)*(t.head?1:.62),.3);shove(t.f,true);fx.add(p,3,.9,.16,{tint:'#ffffff',o:.6,grow:1.2,roll:.9});spark(p,meI,t.head,.42);confetti.burst(p,CHIP,6,.8);snd.play('slash',{gain:.6,rate:1.15});snd.play('puk',{gain:1.1,at:.03});snd.play('hit',{gain:.8,at:.03});if(t.head)snd.play('crit',{gain:.75,at:.03});punch.hit(2);vib.arm(1);hitMark(t.head);tell(t.f.id,t.head,2);return true}
   function fire(head,quat){if(!on||st?.c||sent||cool>0)return false;const d=V(0,0,-1).applyQuaternion(quat);
     if(wp===2){const h=aimAt(head,d);if(!h?.b||h.t<REACH)return stab(head,d,h);bowT=.9;wp=0;gun.use(0)}   // 멀리서 날아오는 검기와 불덩이는 화살로 없앤다
-    if(re>0||!ammo)return false;cool=M?GUN.gap:GAP;ammo--;if(!ammo)reload();
+    if(re>0||!ammo)return false;cool=M?G1.gap:GAP;ammo--;if(!ammo)reload();
     const h=aimAt(head,d),end=head.clone().addScaledVector(d,h?h.t-.25:M?34:26),tip=gun.tip.clone().applyQuaternion(quat).add(head);
-    tracer(tip,end);gun.shot();if(M){snd.play('boom',{gain:.55,rate:1.9});snd.play('shot',{gain:.5,rate:.6});snd.play('thump',{gain:.7});buzz(35);const q=head.clone().addScaledVector(tip.clone().sub(head).normalize(),1.5);fx.add(q,4,.55,.6,{o:.4,tint:'#b8aca0',v:d.clone().multiplyScalar(1.2)});if(h)fx.add(end,7,1.3,.35,{grow:1.7});else if(d.y<-.02){const t=Math.min(40,(root.position.y+base-head.y)/d.y);fx.add(head.clone().addScaledVector(d,t),5,1.6,.6,{o:.7,tint:'#b09a80'})}}else{snd.play('shot',{gain:.62});buzz(12)}
+    tracer(tip,end);gun.shot(G1===AUTO?.45:1);if(M&&G1===AUTO){snd.play('shot',{gain:.42,rate:.75+Math.random()*.15});snd.play('thump',{gain:.32,rate:1.3});buzz(9);if(h)fx.add(end,7,.8,.2,{grow:1.4})}else if(M){snd.play('boom',{gain:.55,rate:1.9});snd.play('shot',{gain:.5,rate:.6});snd.play('thump',{gain:.7});buzz(35);const q=head.clone().addScaledVector(tip.clone().sub(head).normalize(),1.5);fx.add(q,4,.55,.6,{o:.4,tint:'#b8aca0',v:d.clone().multiplyScalar(1.2)});if(h)fx.add(end,7,1.3,.35,{grow:1.7});else if(d.y<-.02){const t=Math.min(40,(root.position.y+base-head.y)/d.y);fx.add(head.clone().addScaledVector(d,t),5,1.6,.6,{o:.7,tint:'#b09a80'})}}else{snd.play('shot',{gain:.62});buzz(12)}
     if(h?.b){spark(end,meI,false);snd.play('puk',{at:.03});punch.hit(1);vib.arm(0);hitMark(false);tell(h.id,false,0);return true}
-    if(h){const blocked=!h.head&&FOES[h.f.k].img2&&(st.e.find(e=>e[0]===h.f.id)?.[5]>0);shove(h.f,h.head||M);if(M)foes.forEach(f=>{if(f!==h.f&&gapOf(f,h.f)<GUN.area)shove(f,false)});punch.hit(M||h.head?2:1);vib.arm(M||h.head?1:0);if(!blocked){spark(end,meI,h.head);confetti.burst(end,CHIP,M?10:h.head?8:5,.8);snd.play('puk',{gain:h.head?1.1:.9,at:.03});snd.play('hit',{gain:.6,at:.03});if(h.head)snd.play('crit',{gain:.75,at:.03})}hitMark(h.head);tell(h.f.id,h.head,M?1:0)}return true}
+    if(h){const blocked=!h.head&&FOES[h.f.k].img2&&(st.e.find(e=>e[0]===h.f.id)?.[5]>0);shove(h.f,h.head||M);const au=G1===AUTO;if(M)foes.forEach(f=>{if(f!==h.f&&gapOf(f,h.f)<G1.area)shove(f,false)});punch.hit(au?h.head?2:1:M||h.head?2:1);vib.arm(au&&!h.head?0:M||h.head?1:0);if(!blocked){spark(end,meI,h.head);confetti.burst(end,CHIP,au?4:M?10:h.head?8:5,.8);snd.play('puk',{gain:h.head?1.1:.9,at:.03});snd.play('hit',{gain:.6,at:.03});if(h.head)snd.play('crit',{gain:.75,at:.03})}hitMark(h.head);tell(h.f.id,h.head,M?1:0)}return true}
   // 폭탄: 보고 있는 땅으로 던지고, 떨어지는 순간 터진다
   function bomb(head,quat){if(!on||!M||st?.c||sent||!left||!st?.w)return false;left--;if(!fill)fill=REBOMB;const o=root.worldToLocal(head.clone()),d=V(0,0,-1).applyQuaternion(quat).applyQuaternion(root.quaternion.clone().invert()),h=aimAt(head,V(0,0,-1).applyQuaternion(quat));
     let r=h?.f?h.f.r:d.y<-.02?Math.hypot(d.x,d.z)*(base-o.y)/d.y:20;r=clamp(r,GATE_R+1.6,21);let a=clamp(Math.atan2(d.x,-d.z),-EDGE,EDGE),n=0,bf=null;const crowd=c=>{let k=0;foes.forEach(f=>{if(gapOf(f,c)<BLAST*.8)k++});return k};
