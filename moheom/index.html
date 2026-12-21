@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<title>모험</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="gl"></canvas>
+
+<div id="hud" hidden>
+  <div id="hearts"></div>
+  <div id="coins"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e9b93c" stroke="#8a6412" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#8a6412" stroke-width="1.5"/></svg><b id="coinN">0</b></div>
+  <button id="btnPause" class="mini" aria-label="멈춤"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+  <div id="bossBar" hidden><i></i></div>
+  <div id="hint"></div>
+  <div id="cross"><i></i></div>
+  <div id="arrL" class="warn">◀</div>
+  <div id="arrR" class="warn">▶</div>
+
+  <button id="btnShield" class="act left" aria-label="방패">
+    <svg viewBox="0 0 48 48"><path d="M24 5l15 5v12c0 10-6.5 17-15 21C15.500 39 9 32 9 22V10z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><circle cx="24" cy="23" r="5" fill="currentColor"/></svg>
+  </button>
+  <button id="btnBomb" class="act r3" aria-label="폭탄" hidden>
+    <svg viewBox="0 0 48 48"><circle cx="22" cy="29" r="13" fill="currentColor"/><path d="M29 18l5-6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M37 6l1 4 4 1-4 1-1 4-1-4-4-1 4-1z" fill="#ffb347"/></svg>
+  </button>
+  <button id="btnBow" class="act r2" aria-label="활" hidden>
+    <svg viewBox="0 0 48 48"><path d="M14 5c16 6 16 32 0 38" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"/><path d="M14 5v38" stroke="currentColor" stroke-width="1.500"/><path d="M8 24h32M40 24l-7-5M40 24l-7 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+  </button>
+  <button id="btnSword" class="act r1" aria-label="검">
+    <svg class="iSword" viewBox="0 0 48 48"><path d="M40 6L18 28l3 3L43 9l1-5z" fill="currentColor"/><path d="M12 24l12 12M17 31L7 41" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+    <svg class="iHand" viewBox="0 0 48 48"><path d="M15 26V11a3 3 0 016 0v10V8a3 3 0 016 0v13V10a3 3 0 016 0v13v-8a3 3 0 016 0v15c0 9-5 14-13 14-7 0-10-3-14-10l-4-7c-1.500-3 2-5 4-3z" fill="currentColor"/></svg>
+  </button>
+</div>
+
+<div id="flash"></div>
+<div id="fade"></div>
+<div id="banner"></div>
+<div id="toast" hidden><div id="toastIcon"></div><b id="toastName"></b><span id="toastHow"></span></div>
+
+<div id="menu" class="panel">
+  <div class="card">
+    <h1>모험</h1>
+    <p class="sub">검과 활로 여는 다섯 개의 방</p>
+    <label class="row"><input type="checkbox" id="optCam" checked><span>카메라로 우리 집을 배경으로</span></label>
+    <button id="btnStart" class="big">시작</button>
+    <button id="btnCont" class="big ghost" hidden>이어하기</button>
+    <p class="tip">폰을 가로로 들고, 몸을 돌려 둘러봐요.<br>PC에서는 마우스로 끌어 보고 스페이스(검)·F(활)·Shift(방패)·G(폭탄)</p>
+    <p class="ver">0.1.0</p>
+  </div>
+</div>
+
+<div id="pause" class="panel" hidden>
+  <div class="card">
+    <h2>잠깐 쉬기</h2>
+    <button id="btnResume" class="big">계속</button>
+    <button id="btnCenter" class="big ghost">지금 보는 곳을 앞으로</button>
+    <button id="btnSound" class="big ghost">소리 끄기</button>
+    <button id="btnQuit" class="big ghost">처음 화면</button>
+  </div>
+</div>
+
+<div id="dead" class="panel" hidden>
+  <div class="card">
+    <h2>쓰러졌어요</h2>
+    <button id="btnRetry" class="big">이 방 다시</button>
+  </div>
+</div>
+
+<div id="end" class="panel" hidden>
+  <div class="card">
+    <h2>보물을 찾았어요!</h2>
+    <p id="endStat" class="sub"></p>
+    <button id="btnAgain" class="big">처음부터 다시</button>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
