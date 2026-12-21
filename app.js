@@ -472,7 +472,7 @@ async function startAR(){
 // AR이 안 되는 폰(아이폰 등): 카메라 화면 위에 과녁을 띄우고 폰 기울기로만 조준
 async function startCam(){
   const still=S.rule==='omok'||S.rule==='cannon'||SPORTS.includes(S.rule)||flatOn(),ask=still?null:window.DeviceOrientationEvent?.requestPermission?.();if(ask&&await ask!=='granted')throw{name:'Motion'};
-  camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+  camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
   const v=$('cam');v.srcObject=camStream;await v.play();orient=null;addEventListener('deviceorientation',onOrient);
   enter('cam');S.head.set(0,1.4,0);if(flatOn()){target.position.set(0,0,0);target.rotation.set(0,0,0);S.tracked=true}}
 function onOrient(e){if(e.alpha==null||e.beta==null)return;const r=Math.PI/180,q=new THREE.Quaternion().setFromEuler(new THREE.Euler(e.beta*r,e.alpha*r,-e.gamma*r,'YXZ'));
