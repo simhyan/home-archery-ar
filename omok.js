@@ -1,14 +1,15 @@
 // 오목판과 돌. 규칙은 omok-rules.js, 차례는 rules.js가 맡는다.
+import {HK} from './hd.js';
 import * as THREE from 'three';
 import {N,boardOf,banned} from './omok-rules.js';
 const STEP=1/15.6, R=STEP*.47, TH=.075;                  // 판 너비를 1로 봤을 때 칸, 돌 반지름, 판 두께
-const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), at=i=>V((i%N-7)*STEP,0,(((i/N)|0)-7)*STEP), load=f=>{const t=new THREE.TextureLoader().load(f);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), at=i=>V((i%N-7)*STEP,0,(((i/N)|0)-7)*STEP), load=f=>{const t=new THREE.TextureLoader().load(f);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;return t};
 export function createOmok({imp,sound,buzz}){
   const g=new THREE.Group(),geo=new THREE.SphereGeometry(1,28,16),M=new THREE.Matrix4(),Q=new THREE.Quaternion();g.visible=false;
-  const face=document.createElement('canvas');face.width=face.height=1536;const tx=new THREE.CanvasTexture(face);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=8;
-  const draw=img=>{const c=face.getContext('2d'),S=1536,p=k=>S/2+(k-7)*STEP*S;if(img)c.drawImage(img,0,0,S,S);else{c.fillStyle='#d9a55c';c.fillRect(0,0,S,S)}
-    c.strokeStyle='#23150acc';c.lineCap='square';for(let k=0;k<N;k++){c.lineWidth=k%14?4:7;c.beginPath();c.moveTo(p(k),p(0));c.lineTo(p(k),p(14));c.moveTo(p(0),p(k));c.lineTo(p(14),p(k));c.stroke()}
-    c.fillStyle='#1c1008';for(const x of[3,7,11])for(const y of[3,7,11]){if((x===7)!==(y===7))continue;c.beginPath();c.arc(p(x),p(y),10,0,7);c.fill()}tx.needsUpdate=true};
+  const face=document.createElement('canvas');face.width=face.height=1536*HK>2048?2048:1536;const tx=new THREE.CanvasTexture(face);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=16;
+  const draw=img=>{const c=face.getContext('2d'),S=face.width,p=k=>S/2+(k-7)*STEP*S;if(img)c.drawImage(img,0,0,S,S);else{c.fillStyle='#d9a55c';c.fillRect(0,0,S,S)}
+    c.strokeStyle='#23150acc';c.lineCap='square';for(let k=0;k<N;k++){c.lineWidth=(k%14?4:7)*S/1536;c.beginPath();c.moveTo(p(k),p(0));c.lineTo(p(k),p(14));c.moveTo(p(0),p(k));c.lineTo(p(14),p(k));c.stroke()}
+    c.fillStyle='#1c1008';for(const x of[3,7,11])for(const y of[3,7,11]){if((x===7)!==(y===7))continue;c.beginPath();c.arc(p(x),p(y),10*S/1536,0,7);c.fill()}tx.needsUpdate=true};
   draw();const img=new Image();img.onload=()=>draw(img);img.src='art/wood.webp';
   const side=new THREE.MeshStandardMaterial({color:'#b07a3c',roughness:.6,map:load('art/wood.webp')}),top=new THREE.MeshStandardMaterial({map:tx,color:'#dccfbd',roughness:.6});
   const slab=new THREE.Mesh(new THREE.BoxGeometry(1,TH,1),[side,side,top,side,side,side]);slab.position.y=TH/2;

@@ -1,4 +1,5 @@
 // 과녁, 화살, 활, 연습장 모양
+import {hiCanvas} from './hd.js';
 import * as THREE from 'three';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 export const FACE_R=.4, BUTT_R=.46, FACE_Z=.062;        // 큰 과녁 기준(m). 과녁 원점 = 벽에 닿는 가운데
@@ -15,8 +16,8 @@ function bar(a,b,r,m){const d=b.clone().sub(a),o=new THREE.Mesh(new THREE.Cylind
 
 export function makeTarget(){
   const target=new THREE.Group(),stand=new THREE.Group();
-  let c=document.createElement('canvas');c.width=c.height=1024;drawFace(c.getContext('2d'),512,510);
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  let{c,g:fg}=hiCanvas(1024,1024,2048);drawFace(fg,512,510);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;
   const butt=new THREE.Mesh(new THREE.CylinderGeometry(BUTT_R,BUTT_R,.06,48),mat('#d9b777'));butt.rotation.x=Math.PI/2;butt.position.z=.03;
   const face=new THREE.Mesh(new THREE.CircleGeometry(FACE_R,64),mat('#ffffff',{map:t,roughness:.9}));face.position.z=FACE_Z;
   // 벽에 지는 그림자
@@ -54,9 +55,17 @@ export function makeBow(){
     const dir=V(.045,-.062,-.66).sub(n).normalize();nocked.quaternion.setFromUnitVectors(V(0,0,-1),dir);nocked.position.copy(n).addScaledVector(dir,.7);nocked.visible=show}
   return{bow,arch,poseBow,sight}}
 
+// 연습장 바탕: 실사풍 노을 하늘과 산(경마의 하늘 그림)을 빙 두르고, 잔디는 멀어질수록 안개에 묻힌다
 export function makeField(){
-  const field=new THREE.Group(),b=c=>new THREE.MeshBasicMaterial({color:c});
-  const grass=new THREE.Mesh(new THREE.PlaneGeometry(400,400),b('#6fa653'));grass.rotation.x=-Math.PI/2;grass.position.y=-.01;field.add(grass);
-  for(let i=0;i<16;i++){const l=new THREE.Mesh(new THREE.PlaneGeometry(40,.06),b('#e9f0df'));l.rotation.x=-Math.PI/2;l.position.z=-5*i;field.add(l)}
-  const tr=b('#3f7446');for(let i=0;i<34;i++){const s=2.5+((i*37)%10)/4,m=new THREE.Mesh(new THREE.SphereGeometry(s,12,8),tr);m.scale.setScalar(2.2);m.position.set(-88+i*5.5,s*1.1,-100-(i*13%7)*2);field.add(m)}
+  const field=new THREE.Group(),L=new THREE.TextureLoader(),R=180,H=120;
+  const sky=L.load('art/track/sky.webp');sky.colorSpace=THREE.SRGBColorSpace;sky.wrapS=THREE.MirroredRepeatWrapping;sky.repeat.set(2,1);sky.offset.x=.27;sky.anisotropy=16;
+  const wall=new THREE.Mesh(new THREE.CylinderGeometry(R,R,H,96,1,true),new THREE.MeshBasicMaterial({map:sky,side:THREE.BackSide,depthWrite:false,fog:false}));wall.position.y=1.5-H*.1+H/2;wall.renderOrder=-10;field.add(wall);
+  const turf=L.load('art/track/turf.webp');turf.colorSpace=THREE.SRGBColorSpace;turf.wrapS=turf.wrapT=THREE.RepeatWrapping;turf.repeat.set(140,140);turf.anisotropy=16;
+  // 잔디: 큰 얼룩으로 고르지 않게 하고, 멀어질수록 산 아래 안개 색에 묻힌다
+  const gm=new THREE.MeshBasicMaterial({map:turf,color:'#e4ecc4'});gm.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;');
+    q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vW;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}')
+      .replace('#include <map_fragment>','#include <map_fragment>\nfloat bl=ns(vW*.08)*.6+ns(vW*.31)*.4;diffuseColor.rgb*=mix(.78,1.16,bl);float d=length(vW);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.36,.17),pow(smoothstep(6.,110.,d),.6)*.9);')};
+  const grass=new THREE.Mesh(new THREE.CircleGeometry(R-2,96).rotateX(-Math.PI/2),gm);grass.position.y=-.01;grass.renderOrder=-9;field.add(grass);
+  // 사대에서 5m마다 그은 흰 선
+  const line=new THREE.MeshBasicMaterial({color:'#f2f2e6',transparent:true,opacity:.7,depthWrite:false});for(let i=0;i<16;i++){const l=new THREE.Mesh(new THREE.PlaneGeometry(40,.05),line);l.rotation.x=-Math.PI/2;l.position.set(0,.02+i*.004,-5*i);l.renderOrder=-7;field.add(l)}
   return field}

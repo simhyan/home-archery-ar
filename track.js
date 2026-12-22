@@ -10,7 +10,7 @@ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},r
 // ---------- 그림 불러오기 ----------
 const tex={};let want=null,got=0;const ART=[['sky',0],['turf',1],['sand',1],['bands',2],['cards',0]];
 export function loadTrack(onProgress=()=>{}){if(want){want.then(()=>onProgress(1),()=>{});return want}got=0;const L=new THREE.TextureLoader();
-  return want=Promise.all(ART.map(async([n,r])=>{const t=await L.loadAsync(`art/track/${n}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  return want=Promise.all(ART.map(async([n,r])=>{const t=await L.loadAsync(`art/track/${n}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;
     if(r){t.wrapS=THREE.RepeatWrapping;if(r===1)t.wrapT=THREE.RepeatWrapping}if(n==='sky'){t.wrapS=THREE.RepeatWrapping;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.anisotropy=1}
     tex[n]=t;onProgress(++got/ART.length)})).then(()=>{}).catch(e=>{want=null;throw e})}
 export const trackReady=()=>got>=ART.length&&!!want;
@@ -272,13 +272,13 @@ export function makeTrack(){
   x2.fillStyle='#fff';for(const[a,b,c,d,h]of shadowBox){const P=[[a,c],[b,c],[b,d],[a,d]],q=h*lx,w=h*lz;for(let i=0;i<4;i++){const[e,f]=P[i],[m,n]=P[(i+1)%4];x2.beginPath();x2.moveTo(px(e),pz(f));x2.lineTo(px(m),pz(n));x2.lineTo(px(m+q),pz(n+w));x2.lineTo(px(e+q),pz(f+w));x2.fill()}}
   for(const k of cards){if(k.c===9||k.y>0)continue;const w=k.w*K*.95,h=k.h*K,ox=px(k.x),oz=pz(k.z);x2.globalAlpha=k.c<6?.86:.7;x2.setTransform(-lz/ln*w/cw,lx/ln*w/cw,-lx*h/cw,-lz*h/cw,ox,oz);x2.drawImage(sil,(k.c%3)*cw,Math.floor(k.c/3)*cw,cw,cw,-cw/2,-cw,cw,cw);x2.setTransform(1,0,0,1,0,0);
     if(k.c<6){x2.globalAlpha=.5;const q=w*.3,r=x2.createRadialGradient(ox,oz,0,ox,oz,q);r.addColorStop(0,'#fff');r.addColorStop(1,'rgba(255,255,255,0)');x2.fillStyle=r;x2.fillRect(ox-q,oz-q,q*2,q*2)}}
-  const shade=new THREE.CanvasTexture(sc);shade.anisotropy=4;
+  const shade=new THREE.CanvasTexture(sc);shade.anisotropy=16;
 
   // ---------- 그리기 묶음 ----------
   const mesh=(ge,ma,n)=>{const m=new THREE.Mesh(ge,ma);m.frustumCulled=false;m.name=n;g.add(m);return m},attr=(a,n)=>new THREE.BufferAttribute(new Float32Array(a),n),ia=(a,n)=>new THREE.InstancedBufferAttribute(new Float32Array(a),n);
   mesh(S.make(),solid(),'solid');mesh(B.make(),bandMat(),'bands');mesh(new THREE.PlaneGeometry(1800,1800,24,24).rotateX(-PI/2),ground(shade),'ground').renderOrder=1;
   const cg=new THREE.BufferGeometry();cg.setAttribute('position',attr(cloth.p,3));cg.setAttribute('color',attr(cloth.c,3));cg.setAttribute('wave',attr(cloth.w,3));mesh(cg,clothMat(),'cloth');
-  const ng=new THREE.BufferGeometry();ng.setAttribute('position',attr(np,3));ng.setAttribute('uv',attr(nu,2));const nt=new THREE.CanvasTexture(num);nt.colorSpace=THREE.SRGBColorSpace;nt.anisotropy=8;mesh(ng,M(`varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,`uniform sampler2D map;varying vec2 vU;varying vec3 vW;void main(){gl_FragColor=vec4(haze(texture2D(map,vU).rgb*1.05,vW),1.);${OUT}}`,{side:THREE.DoubleSide},{map:{value:nt}}),'numbers');
+  const ng=new THREE.BufferGeometry();ng.setAttribute('position',attr(np,3));ng.setAttribute('uv',attr(nu,2));const nt=new THREE.CanvasTexture(num);nt.colorSpace=THREE.SRGBColorSpace;nt.anisotropy=16;mesh(ng,M(`varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,`uniform sampler2D map;varying vec2 vU;varying vec3 vW;void main(){gl_FragColor=vec4(haze(texture2D(map,vU).rgb*1.05,vW),1.);${OUT}}`,{side:THREE.DoubleSide},{map:{value:nt}}),'numbers');
   const q=new THREE.PlaneGeometry(1,1),ig=new THREE.InstancedBufferGeometry();ig.index=q.index;ig.setAttribute('position',q.attributes.position);ig.setAttribute('uv',q.attributes.uv);
   ig.setAttribute('iP',ia(cards.flatMap(k=>[k.x,k.y-k.h*.012,k.z]),3));ig.setAttribute('iA',ia(cards.flatMap(k=>[k.w,k.h,k.c%3,ROWS-1-Math.floor(k.c/3)]),4));ig.setAttribute('iT',ia(cards.flatMap(k=>k.t),3));ig.setAttribute('iK',ia(cards.map(k=>k.k),1));ig.instanceCount=cards.length;
   const tree=mesh(ig,cardMat(),'cards'),sky=mesh(new THREE.SphereGeometry(10,32,16),skyMat(),'sky');sky.renderOrder=5;tree.renderOrder=-1;

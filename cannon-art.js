@@ -19,7 +19,7 @@ async function models(){const r=await fetch('art/cannon/models.gz');if(!r.ok)thr
 // 전화망이 잠깐 끊겨도 한 번 더 받아 본다
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),twice=f=>f().catch(()=>wait(500).then(f)).catch(()=>wait(1500).then(f)).catch(e=>{throw e instanceof Error?e:new Error('대포 그림을 받지 못했습니다')});
 export function loadCannon(onProgress=()=>{}){if(want){want.then(()=>onProgress(1),()=>{});return want}let got=0;const step=()=>onProgress(++got/(ART.length+1)),L=new THREE.TextureLoader();
-  return want=Promise.all([twice(models).then(step),...ART.map(async n=>{const t=await twice(()=>L.loadAsync(`art/cannon/${n}.webp`));t.colorSpace=n==='relief'?THREE.NoColorSpace:THREE.SRGBColorSpace;t.anisotropy=4;
+  return want=Promise.all([twice(models).then(step),...ART.map(async n=>{const t=await twice(()=>L.loadAsync(`art/cannon/${n}.webp`));t.colorSpace=n==='relief'?THREE.NoColorSpace:THREE.SRGBColorSpace;t.anisotropy=16;
     if(n==='strata'||n==='turf'||n==='relief')t.wrapS=t.wrapT=THREE.RepeatWrapping;if(n==='strata')t.wrapT=THREE.MirroredRepeatWrapping;if(n==='sky')t.wrapS=THREE.MirroredRepeatWrapping;tex[n]=t;step()})]).then(()=>{ok=true}).catch(e=>{want=null;throw e})}
 export const cannonReady=()=>ok;
 

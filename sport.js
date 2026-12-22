@@ -1,5 +1,6 @@
 // 야구·축구·농구가 함께 쓰는 뼈대: 경기장에 선 선수 그림, 공, 화면 위 표시, 두 사람이 번갈아 하는 대결의 진행과 통신.
 // 방장 폰이 판정한다. 공격(던지기·차기)과 수비(치기·막기)는 각자 폰에서 시각을 재어 보내므로 통신이 조금 늦어도 공평하다.
+import {Q,hiCanvas} from './hd.js';
 import * as THREE from 'three';
 import {createSportSound} from './sport-sound.js';
 import {createBaseball} from './baseball.js';
@@ -27,7 +28,7 @@ export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}
       const a={o,m,sh,c:-1,w:1,cell(c){if(a.c===c)return;a.c=c;t.offset.set((c%4)*.25,c<4?.5:0)},at(x,z,y=0){o.position.set(x,0,z);m.position.y=y;return a},face(){m.rotation.y=Math.atan2(camera.position.x-o.position.x,camera.position.z-o.position.z)},
         look({sheet:n=name,team=null,skin=1,w=1,h=1}){t=ts[n]??=sheet(n);mt.map=t;u.uK.value=team?1:0;if(team)u.uJ.value.set(team);u.uS.value=skin;a.w=w;m.scale.set(w,h,1);a.c=-1;return a}};a.cell(0);actors.push(a);return a},
     blob(){if(tex._blob)return tex._blob;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,2,32,32,32);q.addColorStop(0,'#000');q.addColorStop(.5,'#0009');q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(0,0,64,64);return tex._blob=new THREE.CanvasTexture(c)},
-    canvas(w,h,f,rep){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep)}return t},
+    canvas(w,h,f,rep){const{c,g}=hiCanvas(w,h);f(g,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep)}return t},
     // 바닥: 그린 그림에 잔디나 나무 결을 겹쳐 가까이서도 흐리지 않다
     ground(t,w,h,grain,size){const m=new THREE.MeshBasicMaterial({map:t,transparent:true});if(grain){tex[grain].wrapS=tex[grain].wrapT=THREE.RepeatWrapping;m.onBeforeCompile=s=>{s.uniforms.uG={value:tex[grain]};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;varying float vD;').replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;vD=-mvPosition.z;');
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vW;varying float vD;uniform sampler2D uG;').replace('#include <map_fragment>',`#include <map_fragment>\nfloat q=dot(texture2D(uG,vW/${size.toFixed(2)}).rgb,vec3(.333));diffuseColor.rgb*=mix(1.,.5+q*10.,1.-smoothstep(14.,75.,vD))*1.12;`)}}
@@ -60,7 +61,7 @@ export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}
   const use=k=>{if(MAKE[k])key=k};
   const need=k=>MAKE[k].ART,ready=()=>!!games[key];
   function load(p=()=>{}){const k=key;if(games[k]){p(1);return Promise.resolve()}if(loads[k]){loads[k].tell=p;return loads[k].job}const L=loads[k]={tell:p},A=need(k);let n=0;
-    L.job=Promise.all([snd.load(),...A.map(async a=>{const t=await loader.loadAsync(a.includes('/')?`art/${a}.webp`:`art/sport/${a}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;tex[a]=t;L.tell(Math.min(.98,++n/A.length))})]).then(()=>{if(!fx)makeFx();const G=MAKE[k](K);G.root=new THREE.Group();G.build(G.root);G.root.visible=false;root.add(G.root);games[k]=G;L.tell(1)}).catch(e=>{delete loads[k];throw e});return L.job}
+    L.job=Promise.all([snd.load(),...A.map(async a=>{const t=await loader.loadAsync(a.includes('/')?`art/${a}.webp`:`art/sport/${a}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;tex[a]=t;L.tell(Math.min(.98,++n/A.length))})]).then(()=>{if(!fx)makeFx();const G=MAKE[k](K);G.root=new THREE.Group();G.build(G.root);G.root.visible=false;root.add(G.root);games[k]=G;L.tell(1)}).catch(e=>{delete loads[k];throw e});return L.job}
 
   // ---------- 대결 진행 ----------
   let D=null,view=null,seq=0,T=0,phase='',A=null,R=null,hostT=0,cpuD=null,cpuA=0,busy=false,ended=false;const gone=new Set();
@@ -86,7 +87,7 @@ export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}
     else if(phase==='a'&&R&&(cur.shown||0)>R.show){if(isHost)next()}}
 
   // ---------- 매 화면 ----------
-  function size(){W=innerWidth;H=innerHeight;const d=Math.min(2,devicePixelRatio||1);if(cvs.width!==Math.round(W*d)||cvs.height!==Math.round(H*d)){cvs.width=Math.round(W*d);cvs.height=Math.round(H*d)}g2.setTransform(d,0,0,d,0,0)}
+  function size(){W=innerWidth;H=innerHeight;const d=Math.min(3,Q.pr||devicePixelRatio||1);if(cvs.width!==Math.round(W*d)||cvs.height!==Math.round(H*d)){cvs.width=Math.round(W*d);cvs.height=Math.round(H*d)}g2.setTransform(d,0,0,d,0,0)}
   function update(dt,o){photo=o.photo;if(!on){if(root.visible&&!hushed)root.visible=false;return}lights.forEach(l=>l.visible=false);T+=dt;
     if(cur.duel&&isHost&&!hushed)hostStep(dt);if(cur.env)cur.env.visible=!photo;size();g2.clearRect(0,0,W,H);
     const p=R&&phase==='a'&&T>=cur.len(A)?R:null;cur.update(dt,{T,phase,a:A,r:p,pre:phase==='a'?R:null,d:view,host:isHost,commit(){if(R?.next)view=R.next},left:phase==='t'&&view&&view.att===me&&!isCpu(me)?CLOCK-T:99});

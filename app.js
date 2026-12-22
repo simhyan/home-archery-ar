@@ -1,3 +1,4 @@
+import {Q} from './hd.js';
 import * as THREE from 'three';
 import {createNet} from './net.js';
 import {V,FACE_R,BUTT_R,FACE_Z,COLORS,RING,drawFace,makeTarget,makeArrow,makeBow,makeField} from './models.js';
@@ -24,7 +25,14 @@ const SIZES={big:1,small:.5};
 
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.domElement.className='gl';$('ui').before(renderer.domElement);
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+// 4K 수준: 폰은 화면 본래 해상도, PC는 4K까지 그린다. 느려지면 스스로 낮추고 나아지면 다시 올린다
+const TOUCHY=matchMedia('(pointer:coarse)').matches,LV=[1,.87,.75,.65,.56,.48];let lv=0,fAcc=0,fN=0,fGood=0;
+const basePR=()=>{const dp=devicePixelRatio||1,w=innerWidth||1280,h=innerHeight||720;return Math.max(1,Math.min(TOUCHY?Math.min(dp,3.5):Math.max(dp,2),Math.sqrt(3840*2160/(w*h))))};
+const applyPR=()=>{const b=basePR(),p=Math.max(Math.min(b,2),b*LV[lv]);   // 아무리 느려도 예전 화질(2배) 아래로는 내리지 않는다
+  Q.pr=p;if(Math.abs(renderer.getPixelRatio()-p)>.01){renderer.setPixelRatio(p);if(!renderer.xr.isPresenting)renderer.setSize(innerWidth,innerHeight,false)}};
+const pace=dt=>{if(renderer.xr.isPresenting||document.hidden||!dt)return;fAcc+=dt;fN++;if(fAcc<1.5)return;const ms=fAcc/fN*1000;fAcc=fN=0;
+  if(ms>24&&lv<LV.length-1){lv++;fGood=0;applyPR()}else if(ms<17.5&&lv>0){if(++fGood>=3){lv--;fGood=0;applyPR()}}else fGood=0};
+renderer.setPixelRatio(basePR());
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(38,1,.02,260);
 const sky=new THREE.HemisphereLight(0xffffff,0x9a9a88,2.2);scene.add(sky);
@@ -48,7 +56,7 @@ const sport=createSport({imp,scene,camera,lights:[sky,sun],getAc:()=>ac,buzz:n=>
   send(m){if(m.t==='fin')send(G.tr?{t:'mfin',id:sport.round,r:m.r}:m);else if(!net.isHost)net.send(m);else if(m.t==='qs')net.all(m);else toJudge(myNo(),m)},
   el:{root:$('sp'),cv:$('spCv'),top:$('spTop'),say:$('spSay'),pow:$('spPow'),hit:$('spHit'),net:()=>S.kind==='net',bot:i=>isBot(G,i),off:i=>!!G.players[i]?.off,name:i=>G.players[i]?(mine(G.players[i])?'나':nm(G.players[i])):'컴퓨터'}});
 bow.add(siege.gun);scene.add(target,bow,field,confetti.mesh);
-function resize(){if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
+function resize(){if(renderer.xr.isPresenting)return;applyPR();renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
   camera.fov=S.mode==='cam'&&!flatOn()||S.mode&&sg()?(innerHeight>innerWidth?62:40):38;camera.updateProjectionMatrix()}
 
 // ---------- 상태 ----------
@@ -461,7 +469,7 @@ function wallFromDepth(frame,ps){const v=ps.views[0];let d;try{d=frame.getDepthI
 function enter(mode){S.mode=null;omok.reset();S.omEnd='';unplace();S.mode=mode;S.free=mode!=='ar';S.k=1;S.scope=0;S.view=null;S.tracked=false;press=null;
   S.m=0;S.floor=null;S.sure=false;S.lens='';if(S.kind!=='net'){S.me='me';G=newG();seen={round:-1,id:0};const n=names();addPlayer(G,'me',S.kind==='pass'?n[0]:'');if(S.kind==='pass')addPlayer(G,'me',n[1]);else if(om()){addPlayer(G,'cpu','컴퓨터');G.players[1].ready=true}}
   camera.far=sp()?500:cn()||mode==='practice'&&hr()?1600:260;camera.near=sp()?.1:cn()?1:mode==='practice'&&hr()?.15:.02; S.freeDist=first();S.kindNow=first();
-  view();field.visible=mode==='practice'&&!sg()&&!flatOn();scene.background=mode==='practice'?new THREE.Color(om()?'#2a1a10':sp()?'#050a18':'#bfe3f2'):null;$('cam').hidden=mode!=='cam';resize()}
+  view();field.visible=mode==='practice'&&!sg()&&!flatOn();scene.background=mode==='practice'?new THREE.Color(om()?'#2a1a10':sp()?'#050a18':'#76a9e5'):null;$('cam').hidden=mode!=='cam';resize()}
 async function startAR(){
   const s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local','hit-test','dom-overlay'],domOverlay:{root:ui},
     ...(S.lite?{optionalFeatures:['anchors']}:{optionalFeatures:['anchors','depth-sensing','camera-access'],depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}})});
@@ -517,7 +525,7 @@ function arFrame(frame){const ref=renderer.xr.getReferenceSpace(),ps=ref&&frame.
   if(anchor&&!flights.length){let q=null;try{q=frame.getPose(anchor.anchorSpace,ref)}catch{dropAnchor()}if(q){const a=q.transform.position;
     if(!anchorOff)anchorOff=target.position.clone().sub(a);else target.position.set(a.x+anchorOff.x,a.y+anchorOff.y,a.z+anchorOff.z)}}}
 let last=0,clock=0;
-function tick(time,frame){const dt=clamp((time-last)/1000,0,.05);last=time;clock+=dt;
+function tick(time,frame){const raw=(time-last)/1000,dt=clamp(raw,0,.05);last=time;clock+=dt;if(raw<.5)pace(raw);
   if(S.mode==='ar'&&frame)arFrame(frame);
   if(S.mode==='cam'&&!flatOn()){S.tracked=!!orient;if(orient)S.quat.slerp(orient,.5)}
   if(S.mode==='practice'||photo()){const w=S.screen==='aim'?.0035:0;
@@ -602,9 +610,9 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
 let brain=null,asked='';
 // 토너먼트에서는 컴퓨터와 겨루는 사람의 폰이 컴퓨터의 수를 생각한다
 function botTurn(q){const id=q.id+':'+q.o.m.length;if(!q.live||!isBot(G,q.p[q.t])||!q.p.includes(myNo())||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(G.tr&&asked===id)send({t:'put',i,cpu:1,id:q.id})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(q.o.m,G.lv,250));
-  try{brain??=new Worker('omok-ai.js?v=43',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:q.o.m,level:G.lv})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=44',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:q.o.m,level:G.lv})}catch{brain=null;alone()}}
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=43',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=44',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   const prac=S.mode==='practice',g=omok.g;
   { // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다

@@ -9,7 +9,7 @@ const NIGHT='#8d93ad';
 function stones(){const W=1024,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),im=art('props').image,k=im.width/1536;g.fillStyle='#15120f';g.fillRect(0,0,W,H);
   for(let r=0;r<5;r++){const h=H/5,y=r*h;let x=-(r%2)*70-Math.random()*40,first=x;while(x<first+W){let w=130+Math.random()*110;if(first+W-x-w<90)w=first+W-x;for(const o of[0,W]){const X=x+o+3,Y=y+3,ww=w-6,hh=h-6;g.save();g.beginPath();g.roundRect(X,Y,ww,hh,10);g.clip();
         g.drawImage(im,(462+Math.random()*70)*k,(770+Math.random()*80)*k,160*k,84*k,X,Y,ww,hh);const s=g.createLinearGradient(0,Y,0,Y+hh);s.addColorStop(0,'#ffffff2e');s.addColorStop(.25,'#ffffff00');s.addColorStop(.7,'#00000018');s.addColorStop(1,'#0000008c');g.fillStyle=s;g.fillRect(X,Y,ww,hh);g.restore()}x+=w}}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=16;return t}
 // 성문에 생기는 금. 단계가 오를수록 많아진다
 function cracks(){const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d'),t=new THREE.CanvasTexture(c);let step=-1;
   return{t,set(n){if(n===step)return;step=n;g.clearRect(0,0,512,256);let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;

@@ -1,5 +1,6 @@
 // 다가오는 적들. 적마다 여덟 자세가 든 그림(art/*.webp)을 세워 두고 자세를 바꿔 가며 움직인다.
 // 칸 순서: 0~3 걷기, 4 치켜들기, 5 내리치기, 6 맞음, 7 쓰러짐
+import {hiCanvas} from './hd.js';
 import * as THREE from 'three';
 const V2=(x,y)=>new THREE.Vector2(x,y);
 // 이름, 키(m), 체력, 방패가 막는 횟수, 빠르기(m/s), 멈추는 거리(m), 때리는 힘, 점수
@@ -29,7 +30,7 @@ const tex={},loader=new THREE.TextureLoader();let want=null,got=0,total=1;const 
 const ART=[...FOES.flatMap(f=>f.img2?[f.img,f.img2]:[f.img]),'crossbow','matchlock','spear','bomb','props','fx'];
 export const art=n=>tex[n];
 export function loadArt(tick){if(want)return want;total=ART.length;got=0;
-  want=Promise.all(ART.map(async n=>{const t=await loader.loadAsync(`art/${n}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;tex[n]=t;fresh.push(t);got++;tick?.(got/total)})).catch(e=>{want=null;throw e});return want}
+  want=Promise.all(ART.map(async n=>{const t=await loader.loadAsync(`art/${n}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;tex[n]=t;fresh.push(t);got++;tick?.(got/total)})).catch(e=>{want=null;throw e});return want}
 export const artReady=()=>got>=total&&!!want;
 export const warm=r=>{const t=fresh.pop();if(t)r.initTexture(t)};   // 화면이 멈추지 않게 한 장씩 올린다
 
@@ -58,7 +59,7 @@ export const blobMat=new THREE.MeshBasicMaterial({map:blob,transparent:true,dept
 export const flatGeo=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 const geo=k=>geos[k]??=(()=>{const s=FOES[k].h/FOES[k].px;return new THREE.PlaneGeometry(384*s,512*s,1,14).translate(0,(256-12)*s,0)})();
 const plane=new THREE.PlaneGeometry(1,1),flat=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,depthTest:false}),barBack=flat('#120b08'),barGood=flat('#c8372a'),barBig=flat('#e8a52c'),names=[];
-function nameMat(k){if(names[k])return names[k];const c=document.createElement('canvas');c.width=384;c.height=80;const g=c.getContext('2d');g.font='400 50px "Song Myung","Noto Serif KR",serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=9;g.strokeStyle='#120b08e0';g.strokeText(FOES[k].name,192,42);g.fillStyle=FOES[k].big?'#ffcf6b':'#f6ead6';g.fillText(FOES[k].name,192,42);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return names[k]=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,depthTest:false})}
+function nameMat(k){if(names[k])return names[k];const{c,g}=hiCanvas(384,80);g.font='400 50px "Song Myung","Noto Serif KR",serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=9;g.strokeStyle='#120b08e0';g.strokeText(FOES[k].name,192,42);g.fillStyle=FOES[k].big?'#ffcf6b':'#f6ead6';g.fillText(FOES[k].name,192,42);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return names[k]=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,depthTest:false})}
 
 export function makeFoe(k,tint){
   const T=FOES[k],u={map:{value:tex[T.img]},uA:{value:V2(0,1)},uB:{value:V2(0,1)},uMix:{value:1},uFlash:{value:0},uFlashC:{value:new THREE.Color('#bff6ff')},uWarn:{value:0},uDis:{value:1},uT:{value:Math.random()*9},uLean:{value:0},uSway:{value:T.beast?0:.006*T.h},uHaze:{value:0},uTint:{value:tint?light.tint.clone().multiply(tint):light.tint},uHazeC:{value:light.hazeC}};

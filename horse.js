@@ -16,7 +16,7 @@ const base=new URL('art/horse/',import.meta.url).href;
 export const horsesReady=()=>!!D;
 export async function loadHorses(onProgress=()=>{}){
   if(D){onProgress(1);return}
-  if(!wait)wait=(async()=>{let n=0;const L=new THREE.TextureLoader(),tick=x=>{onProgress(++n/4);return x},img=f=>L.loadAsync(base+f).catch(()=>L.loadAsync(base+f)).catch(()=>{throw Error(f+' 불러오기 실패')}).then(t=>{t.anisotropy=4;return tick(t)});
+  if(!wait)wait=(async()=>{let n=0;const L=new THREE.TextureLoader(),tick=x=>{onProgress(++n/4);return x},img=f=>L.loadAsync(base+f).catch(()=>L.loadAsync(base+f)).catch(()=>{throw Error(f+' 불러오기 실패')}).then(t=>{t.anisotropy=16;return tick(t)});
     const [b,coat,hair,cloth]=await Promise.all([fetch(base+'horse.bin?2').then(r=>{if(!r.ok)throw Error('horse.bin '+r.status);return r.arrayBuffer()}).then(tick),img('coat.webp?2'),img('hair.webp'),img('rider.webp')]);
     coat.wrapS=coat.wrapT=THREE.ClampToEdgeWrapping;hair.wrapS=THREE.RepeatWrapping;tex={coat,hair,cloth};D=parse(b)})().catch(e=>{wait=null;throw e});
   await wait}
