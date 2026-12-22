@@ -1,12 +1,12 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.4.1';
-import { createMatch, pack, blank, unpack } from './sim.js?v=0.4.1';
-import { TEAMS, teamById, kits, flagUrl, lineup } from './teams.js?v=0.4.1';
-import { CLUBS } from './clubs.js?v=0.4.1';
-import { createNet } from './net.js?v=0.4.1';
-import { createSound } from './snd.js?v=0.4.1';
+import { createLook } from './look.js?v=0.5.0';
+import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.5.0';
+import { TEAMS, teamById, kits, flagUrl, lineup } from './teams.js?v=0.5.0';
+import { CLUBS } from './clubs.js?v=0.5.0';
+import { createNet } from './net.js?v=0.5.0';
+import { createSound } from './snd.js?v=0.5.0';
 
-const VERSION = '0.4.1', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.5.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', team: 'KOR', kind: 'nat' }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
@@ -96,7 +96,7 @@ function events(list, scorer = S.scorer) {
   for (const [n, a] of list) {
     if (demoOn) continue;
     if (n === 'kick') snd.play('kick', clamp(a / 24, .35, 1.1), a > 22 ? .9 : 1.1); else if (n === 'bounce') snd.play('bounce', clamp(a / 10, .2, .7)); else if (n === 'post') { snd.play('post'); snd.play('ooh'); look.bump(.4); }
-    else if (n === 'save') { snd.play('save'); snd.play(Math.random() < .5 ? 'ooh' : 'clap', .8); } else if (n === 'whistle') snd.play('whistle', .7); else if (n === 'slide') snd.play('whoosh', .5); else if (n === 'tackle') snd.play('bounce', .6, .8); else if (n === 'push') snd.play('whoosh', .35, 1.3); else if (n === 'poke') snd.play('whoosh', .28, 1.6); else if (n === 'call') snd.play('small', .4, 1.7); else if (n === 'shot') snd.play('small', .5);
+    else if (n === 'save') { snd.play('save'); snd.play(Math.random() < .5 ? 'ooh' : 'clap', .8); } else if (n === 'whistle') snd.play('whistle', .7); else if (n === 'slide') snd.play('whoosh', .5); else if (n === 'tackle') snd.play('bounce', .6, .8); else if (n === 'push') snd.play('whoosh', .35, 1.3); else if (n === 'poke') snd.play('whoosh', .28, 1.6); else if (n === 'call') snd.play('small', .4, 1.7); else if (n === 'shot') snd.play('small', .5); else if (n === 'dive') snd.play('whoosh', .4, .9); else if (n === 'throw') snd.play('whoosh', .3, 1.25); else if (n === 'tip') snd.play('save', .6, 1.2);
     else if (n === 'goal') { snd.play('net'); snd.play('roar', 1.2); look.bump(.9); const b = S.ball; look.confetti(clamp(b.x, -40, 40) * .8, b.z, [kitsNow[a][0], '#ffffff', '#ffd94a']); const who = nameOf(scorer); banner('골!', who ? who[2] + ' · ' + teamById(ids[a]).name : teamById(ids[a]).name, 1.9); look.netHit(a ? -1 : 1, b.z, b.y); replayStart(a); }
     else if (n === 'out') { if (a !== 'in') banner('', a === 'corner' ? '코너킥' : '골킥', 1.2); }
     else if (n === 'half') { snd.play('whistle3'); banner('전반 끝', '', 3); } else if (n === 'extra') { snd.play('whistle3'); banner('골든골', '먼저 넣는 팀이 이깁니다', 3); }
@@ -188,7 +188,7 @@ function hud() {
 const rcSize = () => { const h = clamp(innerHeight * .15, 56, 120); rc.style.height = h + 'px'; rc.style.width = h * 1.6 + 'px'; }; addEventListener('resize', rcSize); rcSize();
 
 // ---- 다시 보기: 지나간 장면을 모아 두었다가 골 뒤에 느리게 보여 준다
-const hist = [], ACTS = ['', 'kick', 'tackle', 'down', 'stun', 'dive', 'cheer', 'push', 'poke']; let rp = null, playT = 0;
+const hist = []; let rp = null, playT = 0;
 function record(dt) {
   playT += dt; const n = S.P.length, a = new Float32Array(n * 6 + 5), b = S.ball; a[n * 6] = playT; a[n * 6 + 1] = b.x; a[n * 6 + 2] = b.y; a[n * 6 + 3] = b.z; a[n * 6 + 4] = b.owner;
   for (let i = 0; i < n; i++) { const p = S.P[i], o = i * 6; a[o] = p.x; a[o + 1] = p.z; a[o + 2] = p.dir; a[o + 3] = ACTS.indexOf(p.act); a[o + 4] = p.actT; a[o + 5] = p.side || 0; }
@@ -210,10 +210,25 @@ function replayTick(dt) { // 참을 돌려주면 이번 화면은 다시 보기�
   if (rp.t >= rp.end || skip) { rp = null; $('replay').classList.remove('on'); $('hud').classList.remove('rp'); look.cut(); }
   return true;
 }
-// ---- 되풀이
-let lastT = performance.now(), sendT = 0, tick = 0;
+// ---- 되풀이. 경기 계산은 1초에 60번이라 그보다 자주 그려도 달라지는 게 없다: 화면이 120Hz여도 60장만 그린다(두 번에 한 번).
+//      메뉴 뒤 시범 경기와 절약 화질은 30장, 일시정지·경기 끝 화면은 10장. 덜 그리는 만큼 폰이 덜 뜨거워진다
+//      (60Hz 60장, 75Hz 75장, 90Hz 45장, 120Hz 60장, 144Hz 72장: 화면이 바뀌는 박자에 맞춰 몇 번에 한 번씩 고르게 건너뛴다)
+/*pacer*/
+function makePacer() {
+  let per = 16.7, last = 0, drawn = -1e9;   // per: 화면이 바뀌는 간격(가장 짧게 잰 값 쪽으로 빨리 따라간다. 늦게 온 장면에 속지 않게)
+  return (now, want) => {
+    const d = now - last; last = now; if (d > 2.5 && d < 50) per += (d - per) * (d < per ? .08 : .002);
+    const hz = 1000 / per, k = want > 30 ? Math.max(1, Math.round(hz * want / 1000)) : hz < 82 ? 1 : hz < 155 ? 2 : hz < 200 ? 3 : Math.round(hz / 60);
+    if (now - drawn < (k - .5) * per) return false; drawn = now; return true;
+  };
+}
+/*pacer*/
+let lastT = performance.now(), sendT = 0, tick = 0; const pacer = makePacer();
 function loop(now) {
-  requestAnimationFrame(loop); const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; if (!running || !S) return;
+  requestAnimationFrame(loop);
+  const want = !running || !S ? 100 : paused || S.phase === 'end' ? 100 : demoOn || opt.quality === 'low' ? 33.4 : 16.7;
+  if (!pacer(now, want)) return;
+  const real = (now - lastT) / 1000, dt = Math.min(.05, real); lastT = now; if (!running || !S) return; look.pace(real, want / 1000);
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').classList.remove('on');
   if (mode === 'guest' && !demoOn) {
     gather(); if (now - sendT > 33) { sendT = now; const o = inp[1]; net.send({ t: 'i', x: +o.mx.toFixed(2), z: +o.mz.toFixed(2), a: o.pass ? 1 : 0, b: o.shoot ? 1 : 0, c: o.run ? 1 : 0, d: o.push ? 1 : 0, e: o.thru ? 1 : 0, f: o.mate ? 1 : 0 }); for (const k in tap) tap[k] = false; ktap.clear(); }

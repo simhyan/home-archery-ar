@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
+import { GK, diveOf, diveShape } from './sim.js?v=0.5.0';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, hyp = Math.hypot;
@@ -12,10 +13,12 @@ const BONES = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L_Clavicl
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
 
 export async function createLook(cv, onLoad = () => { }) {
-  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  // 손으로 누르는 기기(폰·태블릿)는 뜨거워지지 않게 덜 그린다: 가장자리 다듬기(MSAA)를 끄고, 아래 fit()에서 그리는 점의 수도 줄인다
+  const phone = matchMedia('(pointer:coarse)').matches;
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !phone, powerPreference: phone ? 'default' : 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .93;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 600), maxAni = renderer.capabilities.getMaxAnisotropy();
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 600), maxAni = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 4 : 16);
   const tl = new THREE.TextureLoader(), tex = async (u, rep) => { const t = await tl.loadAsync(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAni; if (rep) t.colorSpace = THREE.SRGBColorSpace; onLoad(); return t; };
   const [grassC, grassN, glb] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('a/man.glb').then(g => (onLoad(), g))]);
 
@@ -90,6 +93,7 @@ export async function createLook(cv, onLoad = () => { }) {
     man.traverse(o => { if (o.isMesh) { o.material = kitMat(o.material, U); mats.push(o.material); o.castShadow = true; o.frustumCulled = false; } });
     const root = man.getObjectByName('Bip01'), rig = { g, tilt, man, mats, bones: [], rest: [], par: [], base: root.quaternion.clone(), cq: BONES.map(() => new Q4()), ph: Math.random() * 6, v: 0, px: 0, pz: 0, kickU: 1 };
     for (const n of BONES) { const b = man.getObjectByName('Bip01_' + n); rig.bones.push(b); rig.rest.push(b.quaternion.clone()); rig.par.push(b.parent === root ? -1 : BI[b.parent.name.replace('Bip01_', '')]); }
+    rig.hands = [man.getObjectByName('Bip01_L_Hand'), man.getObjectByName('Bip01_R_Hand')]; rig.arms = ['L', 'R'].map(s => [man.getObjectByName('Bip01_' + s + '_UpperArm'), man.getObjectByName('Bip01_' + s + '_Forearm')]);
     return rig;
   }
   const R = BONES.map(() => new Q4()), use = BONES.map(() => false), q1 = new Q4(), q2 = new Q4(), q3 = new Q4();
@@ -117,7 +121,131 @@ export async function createLook(cv, onLoad = () => { }) {
     setArm('L_UpperArm', lowL, aL); setArm('R_UpperArm', lowR, aR); set('L_Forearm', el); set('R_Forearm', el);
     set('L_Thigh', thL); set('R_Thigh', thR); set('L_Calf', knL); set('R_Calf', knR); set('L_Foot', -.15 * A * Math.max(0, s)); set('R_Foot', -.15 * A * Math.max(0, -s));
     applyPose(rig);
-    rig.g.position.set(p.x, y * 1.15, p.z); rig.g.rotation.y = Math.PI / 2 - p.dir; rig.tilt.rotation.x = tx; rig.tilt.rotation.z = tz;
+    rig.g.position.set(p.x, y * 1.15, p.z); rig.g.rotation.y = Math.PI / 2 - p.dir; rig.tilt.rotation.x = tx; rig.tilt.rotation.z = tz; if (p.gk) rig.tilt.position.set(0, 0, 0);
+  }
+
+  // ---- 골키퍼 동작: 준비 자세·옆걸음·몸 던지기·일어나기·잡기·굴리기·던지기·차기.
+  //      자세를 숫자 묶음으로 만든 다음 뼈에 입힌다. 동작이 바뀌는 순간에는 0.12초 동안 앞 자세에서 이어 붙인다.
+  //      몸 던지기의 기울기·높이는 경기 계산(sim.js)과 같은 식(diveShape)을 써서 보이는 손과 실제로 막는 자리가 같다
+  const HIP = .895, SC = 1.15, KP = ['thL', 'thR', 'knL', 'knR', 'abL', 'abR', 'lowL', 'lowR', 'aL', 'aR', 'elL', 'elR', 'lean', 'bend', 'twist', 'head', 'roll', 'ph', 'ftL', 'ftR'];
+  const ez = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  // 시간표: kf(u, 때0, 값0, 때1, 값1, ...)
+  const kf = (u, ...k) => { if (u <= k[0]) return k[1]; for (let i = 2; i < k.length; i += 2) if (u <= k[i]) return lerp(k[i - 1], k[i + 1], ez((u - k[i - 2]) / (k[i] - k[i - 2]))); return k[k.length - 1]; };
+  const FIELD = { kick: 1, cheer: 1, stun: 1, down: 1, tackle: 1, push: 1, poke: 1 };
+  // ---- 팔을 손목 목표에 맞춘다(뼈 두 개). 공을 든 손, 땅 짚는 손에 쓴다
+  const ikS = new V3(), ikE = new V3(), ikW = new V3(), ikD = new V3(), ikN = new V3(), ikA = new V3(), ikB = new V3(), ikC = new V3(), ikT = new V3(), ikPole = new V3(), ikQ = new Q4(), ikP = new Q4(), ikU0 = new Q4(), ikF0 = new Q4();
+  function aim(bone, child, target) {   // 뼈가 child를 보던 방향을 target 쪽으로 돌린다
+    bone.getWorldPosition(ikA); child.getWorldPosition(ikB); ikB.sub(ikA).normalize(); ikC.subVectors(target, ikA).normalize();
+    ikQ.setFromUnitVectors(ikB, ikC); bone.getWorldQuaternion(ikP); ikQ.multiply(ikP); bone.parent.getWorldQuaternion(ikP); bone.quaternion.copy(ikP.invert().multiply(ikQ)); bone.updateMatrixWorld(true);
+  }
+  function armIK(rig, k, T, pole, w) {
+    const up = rig.arms[k][0], fo = rig.arms[k][1], hand = rig.hands[k]; ikU0.copy(up.quaternion); ikF0.copy(fo.quaternion);
+    up.getWorldPosition(ikS); if (!rig.L1) { fo.getWorldPosition(ikE); hand.getWorldPosition(ikW); rig.L1 = ikS.distanceTo(ikE); rig.L2 = ikE.distanceTo(ikW); }
+    const L1 = rig.L1, L2 = rig.L2; ikD.subVectors(T, ikS); const d = clamp(ikD.length(), Math.abs(L1 - L2) + .02, (L1 + L2) * .995); ikD.normalize();
+    const ca = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
+    ikN.copy(pole).addScaledVector(ikD, -pole.dot(ikD)); if (ikN.lengthSq() < 1e-6) ikN.set(0, -1, 0); ikN.normalize();
+    ikE.copy(ikS).addScaledVector(ikD, L1 * ca).addScaledVector(ikN, L1 * sa); ikW.copy(ikS).addScaledVector(ikD, d);
+    aim(up, fo, ikE); aim(fo, hand, ikW);
+    if (w < 1) { up.quaternion.slerpQuaternions(ikU0, ikQ.copy(up.quaternion), w); fo.quaternion.slerpQuaternions(ikF0, ikP.copy(fo.quaternion), w); up.updateMatrixWorld(true); }
+  }
+  const legPh = (th, kn) => (HIP - .399 * (1 - Math.cos(th)) - .397 * (1 - Math.cos(th + kn))) * SC;   // 무릎을 굽힌 만큼 낮아진 골반 높이
+  function animateKeeper(rig, p, dt, inHand, time, B) {
+    const K = rig.k || (rig.k = { vx: 0, vz: 0, sh: 0, act: null, t: 1, prev: {}, cur: {}, out: null, d: 1 }), o = K.cur, h = Math.max(dt, .001);
+    const ivx = (p.x - rig.px) / h, ivz = (p.z - rig.pz) / h, q = Math.min(1, 12 * dt); rig.px = p.x; rig.pz = p.z; if (hyp(ivx, ivz) < 14) { K.vx += (ivx - K.vx) * q; K.vz += (ivz - K.vz) * q; }
+    const cs = Math.cos(p.dir), sn = Math.sin(p.dir), vf = K.vx * cs + K.vz * sn, vr = K.vz * cs - K.vx * sn, v = hyp(vf, vr), act = p.act; rig.v = v;
+    if (inHand && !K.held) K.cy = lastB.y;
+    const dB = hyp(B.x - p.x, B.z - p.z); K.d += ((inHand ? .1 : clamp(1.3 - dB / 38, .45, 1)) - K.d) * Math.min(1, 4 * dt); const d = K.d;   // d: 공이 가까울수록 깊이 앉는다
+    K.sh += dt * 6.283 * (Math.abs(vr) * 1.05 + Math.abs(vf) * .85); rig.ph += dt * 6.283 * (1.15 + .17 * v) * (v > .25 ? 1 : 0);
+    // 기본: 무릎을 굽힌 준비 자세에 옆걸음·잔걸음
+    const sS = Math.sin(K.sh), cS = Math.cos(K.sh), side = clamp(Math.abs(vr) / 2.4, 0, 1), fw = clamp(Math.abs(vf) / 2.6, 0, 1), th0 = -.5 * d, w = .2 * d + side * .2 * sS;
+    o.thL = th0 + fw * .32 * sS; o.thR = th0 - fw * .32 * sS; o.knL = -2 * th0 + fw * .4 * Math.max(0, -cS); o.knR = -2 * th0 + fw * .4 * Math.max(0, cS); o.abL = w; o.abR = -w;
+    { const a = side * .45 * Math.max(0, cS), b = side * .45 * Math.max(0, -cS); if (vr > 0) { o.knR += a; o.knL += b; } else { o.knL += a; o.knR += b; } }   // 가는 쪽 발은 벌릴 때, 따라가는 발은 모을 때 살짝 든다
+    o.lowL = -.5 - .12 * d; o.lowR = -o.lowL; o.aL = o.aR = -.42 * d; o.elL = o.elR = -.35 - .8 * d; o.lean = .08 + .26 * d; o.bend = o.twist = o.roll = 0; o.head = -o.lean * .7;
+    o.ph = (HIP - .796 * (1 - Math.cos(th0)) - .8 * (1 - Math.cos(w))) * SC + (d > .8 ? Math.sin(time * 9 + rig.ph) * .016 : 0) + side * .012 * Math.abs(sS);
+    if (inHand) { o.lowL = -.75; o.lowR = .75; o.aL = o.aR = -.15; o.elL = o.elR = -1.2; }   // 공은 배 앞에 든다
+    const run = act ? 0 : ez((vf - 2.8) / 1.6);   // 달려 나갈 때는 보통 달리기로
+    if (run > 0) { const A = Math.min(1, v / 6.5), s = Math.sin(rig.ph), c = Math.cos(rig.ph), m = (k, x) => { o[k] = lerp(o[k], x, run); };
+      m('thL', A * (.85 * s - .12)); m('thR', A * (-.85 * s - .12)); m('knL', A * (.25 + 1.15 * Math.max(0, -c))); m('knR', A * (.25 + 1.15 * Math.max(0, c))); m('abL', 0); m('abR', 0); m('lean', .04 + .17 * A); m('ph', (HIP + .035 * A * Math.abs(c)) * SC);
+      if (!inHand) { m('lowL', -.6); m('lowR', .6); m('aL', -A * .8 * s); m('aR', A * .8 * s); m('elL', -(.22 + 1.05 * A)); m('elR', -(.22 + 1.05 * A)); } }
+    let point = 0;
+    if (act === 'dive') {   // 몸 던지기: 던진 쪽 다리로 차고 나가며 골반을 축으로 눕고, 두 팔을 몸의 축을 따라 머리 위로 뻗는다
+      const D = diveOf(p.side), sg = p.side < 0 ? -1 : 1, u = clamp(1 - p.actT / D.dT, 0, 1), sh = diveShape(u, D.lv), k = ez(u / .42), dn = ez((u - .62) / .26), rB = lerp(-.62, 2.46, ez(u / .34)), rT = lerp(-.62, 2.2, k);
+      o.roll = sg * sh.a; o.ph = sh.ph - (1 - k) * .13; if (sg > 0) { o.lowR = -rB; o.lowL = rT; } else { o.lowL = rB; o.lowR = -rT; }
+      o.aL = o.aR = lerp(-.42, -.1, k); o.elL = o.elR = lerp(-1.15, .12, k); o.lean = lerp(.34, -.08, k); o.bend = sg * .2 * k * (1 - dn); o.head = lerp(-.2, .1, k);
+      const push = lerp(-.5, .12, k), pk = lerp(1, .22, k), drive = lerp(-.5, -.95, k) + dn * .35, dk = lerp(1, 1.35, k) - dn * .3;
+      if (sg > 0) { o.thR = push; o.knR = pk; o.thL = drive; o.knL = dk; o.abR = -.06; o.abL = .2 + .25 * k; } else { o.thL = push; o.knL = pk; o.thR = drive; o.knR = dk; o.abL = .06; o.abR = -.2 - .25 * k; }
+      point = k;
+    } else if (act === 'up') {   // 일어나기: 옆으로 누운 데서 무릎을 끌어당겨 웅크렸다가 선다
+      const sg = p.side < 0 ? -1 : 1, u = clamp(1 - p.actT / GK.up, 0, 1), a = Math.PI / 2 * (1 - ez((u - .14) / .5)), t = u < .45 ? lerp(.35, 1.3, ez(u / .45)) : lerp(1.3, .5, ez((u - .45) / .55));
+      o.roll = sg * a; o.thL = o.thR = -t; o.knL = o.knR = 1.9 * t; o.abL = .12; o.abR = -.12; o.ph = Math.max(.27, .13 + .915 * Math.cos(t) * Math.cos(a)); o.lean = lerp(-.05, .34, ez(u)); o.head = lerp(.1, -.2, u);
+      if (!inHand) { const b = lerp(2.3, -.62, ez(u / .4)), c = lerp(2.1, -.62, ez(u / .4)); if (sg > 0) { o.lowR = -b; o.lowL = c; } else { o.lowL = b; o.lowR = -c; } o.aL = o.aR = kf(u, 0, -.1, .3, -1.15, .6, -.9, 1, -.42); o.elL = o.elR = kf(u, 0, .12, .3, -1.2, 1, -1.15); }   // 팔은 몸 앞으로 내려 땅을 짚는다
+      point = 1 - ez(u / .4);
+    } else if (act === 'jump') {   // 머리 위로 오는 공: 제자리에서 뛰어 두 손을 뻗는다
+      const u = clamp(1 - p.actT / GK.jump, 0, 1), k = ez(u / .3), dn = ez((u - .72) / .28), t = lerp(-.5, .06, k) - dn * .3;
+      o.lowL = -.55; o.lowR = .55; o.aL = o.aR = lerp(-.42, -2.95, k); o.elL = o.elR = lerp(-1.15, .1, k); o.thL = o.thR = t;   // 팔은 몸 앞으로 들어 올린다 o.knL = o.knR = -2 * Math.min(0, t) + .12; o.abL = .08; o.abR = -.08; o.lean = lerp(.34, -.1, k);
+      o.ph = (HIP - .796 * (1 - Math.cos(t))) * SC + .55 * Math.sin(Math.PI * u); point = Math.sin(Math.PI * u);
+    } else if (act === 'catch') {   // 잡기: 내민 두 손을 배 앞으로 당긴다
+      const u = clamp(1 - p.actT / GK.catch, 0, 1), k = ez(u / .6), low = clamp((.95 - (K.cy ?? 1)) / .8, 0, 1) * Math.sin(Math.PI * clamp(u * 1.15, 0, 1)), th = lerp(th0, -1.2, low), kn = lerp(-2 * th0, 2.1, low);   // low: 낮은 공은 앉으며 주워 올린다
+      o.lowL = lerp(-.62, -.75, k); o.lowR = -o.lowL; o.aL = o.aR = lerp(-.75, -.15, k); o.elL = o.elR = lerp(-.8, -1.2, k); o.lean = lerp(lerp(.3, .12, k), 1, low); o.thL = o.thR = th; o.knL = o.knR = kn; if (low > 0) o.ph = Math.min(o.ph, legPh(th, kn));
+    } else if (act === 'block') {   // 서서 쳐내기: 공 쪽 팔(낮은 공은 다리도)을 뻗는다
+      const sg = p.side < 0 ? -1 : 1, lv = clamp(Math.abs(p.side) - 1, 0, 1), u = clamp(1 - p.actT / .34, 0, 1), k = u < .3 ? ez(u / .3) : 1 - ez((u - .5) / .5), r = lerp(-.62, lerp(-.25, 1.5, lv), k), leg = k * clamp(1 - lv / .45, 0, 1);
+      o.roll = sg * .24 * k;
+      if (sg > 0) { o.lowR = -r; o.elR = lerp(o.elR, -.15, k); o.aR = lerp(o.aR, -.2, k); o.abR -= .5 * leg; o.knR = lerp(o.knR, .25, leg); o.thR = lerp(o.thR, -.1, leg); } else { o.lowL = r; o.elL = lerp(o.elL, -.15, k); o.aL = lerp(o.aL, -.2, k); o.abL += .5 * leg; o.knL = lerp(o.knL, .25, leg); o.thL = lerp(o.thL, -.1, leg); }
+    } else if (act === 'roll') {   // 굴려 주기: 한 발 내딛고 낮게 앉으며 팔을 뒤에서 앞으로
+      const u = clamp(1 - p.actT / GK.roll, 0, 1);
+      o.thL = kf(u, 0, 0, .35, -1, .62, -1.1, 1, -.25); o.knL = kf(u, 0, .1, .35, 1.3, .62, 1.5, 1, .4); o.thR = kf(u, 0, 0, .35, .35, .62, .6, 1, .1); o.knR = kf(u, 0, .1, .35, 1.1, .62, 1.3, 1, .35); o.abL = .06; o.abR = -.06;
+      o.ph = kf(u, 0, 1.01, .35, .82, .62, .75, 1, .98); o.lean = kf(u, 0, .1, .35, .5, .62, .78, 1, .2); o.head = -.35;
+      o.lowR = .78; o.aR = kf(u, 0, -.15, .32, 1.05, .61, -.85, .85, -1.5, 1, -.5); o.elR = kf(u, 0, -1.2, .3, -.15, .62, -.08, 1, -.6); o.lowL = -.55; o.aL = kf(u, 0, -.15, .4, -.4, 1, -.3); o.elL = kf(u, 0, -1.2, .4, -.9, 1, -.7);
+    } else if (act === 'throw') {   // 던지기: 몸을 뒤로 틀며 팔을 젖혔다가 머리 위로 넘긴다
+      const u = clamp(1 - p.actT / GK.throw, 0, 1);
+      o.lowR = -kf(u, 0, -.75, .3, 1.5, .54, 2.05, .8, -.2, 1, -.6); o.aR = kf(u, 0, -.15, .3, .95, .54, -.35, .8, -1.2, 1, -.4); o.elR = kf(u, 0, -1.2, .3, -.8, .54, .1, .8, -.3, 1, -.6);
+      o.lowL = kf(u, 0, -.75, .3, -.2, .6, -.55, 1, -.6); o.aL = kf(u, 0, -.15, .3, -1.25, .54, -.3, .8, .35, 1, 0); o.elL = kf(u, 0, -1.2, .3, -.35, 1, -.6);
+      o.twist = kf(u, 0, 0, .3, -.55, .54, .3, .8, .5, 1, 0); o.lean = kf(u, 0, .1, .3, -.12, .54, .25, .8, .42, 1, .1);
+      o.thL = kf(u, 0, 0, .3, -.55, .6, -.4, 1, -.1); o.knL = kf(u, 0, .1, .3, .5, .6, .55, 1, .2); o.thR = kf(u, 0, 0, .3, .15, .6, .5, 1, .1); o.knR = kf(u, 0, .1, .3, .3, .6, .75, 1, .2); o.abL = .05; o.abR = -.05; o.ph = kf(u, 0, 1.01, .3, .97, .6, .93, 1, 1);
+    } else if (act === 'punt') {   // 차기: 두 손으로 앞에 들었다가 떨어뜨리고, 한 발 딛고 크게 찬다
+      const u = clamp(1 - p.actT / GK.punt, 0, 1), hold = 1 - ez((u - .3) / .15);
+      o.thL = kf(u, 0, 0, .3, -.4, .5, -.1, .7, .15, 1, 0); o.knL = kf(u, 0, .1, .3, .5, .5, .3, .7, .2, 1, .15);
+      o.thR = kf(u, 0, 0, .25, .3, .45, .95, .6, -1.25, .75, -1.75, 1, -.1); o.knR = kf(u, 0, .1, .45, 1.5, .57, .5, .62, .08, .75, .15, 1, .2); o.abL = .04; o.abR = -.04;
+      o.lean = kf(u, 0, .1, .45, .2, .6, -.2, .75, -.3, 1, .05); o.ph = kf(u, 0, 1.01, .6, 1, .75, 1.09, 1, 1.01);
+      o.lowL = lerp(.35, -.8, hold); o.lowR = lerp(.9, .8, hold); o.aL = lerp(.1, -1.2, hold); o.aR = lerp(.7, -1.2, hold); o.elL = lerp(-.3, -.5, hold); o.elR = lerp(-.4, -.5, hold); point = u > .45 && u < .8 ? 1 : 0;
+    }
+    // 발바닥: 종아리가 기운 만큼 되돌려 땅에 붙인다(몸을 던지거나 찰 때는 발끝을 편다)
+    o.ftL = -(o.thL + o.knL) * .85 * (1 - point) + .45 * point; o.ftR = -(o.thR + o.knR) * .85 * (1 - point) + .45 * point;
+    if (K.act !== act) { K.act = act; K.t = 0; for (const k of KP) K.prev[k] = K.out ? K.out[k] : o[k]; }
+    K.t += dt; const out = K.out || (K.out = {}), b = ez(K.t / .12); for (const k of KP) out[k] = b >= 1 ? o[k] : lerp(K.prev[k], o[k], b);
+    set('Spine1', out.lean, out.bend, out.twist); set('Head', out.head);
+    setArm('L_UpperArm', out.lowL, out.aL); setArm('R_UpperArm', out.lowR, out.aR); set('L_Forearm', out.elL); set('R_Forearm', out.elR);
+    set('L_Thigh', out.thL, out.abL); set('R_Thigh', out.thR, out.abR); set('L_Calf', out.knL); set('R_Calf', out.knR); set('L_Foot', out.ftL); set('R_Foot', out.ftR);
+    applyPose(rig);
+    // 골반을 축으로 눕힌다(발이 아니라): 기울인 만큼 자리를 옮겨 골반이 제자리에 있게 한다
+    const a = out.roll; rig.tilt.rotation.set(0, 0, a); rig.tilt.position.set(HIP * Math.sin(a), HIP * (1 - Math.cos(a)), 0);
+    rig.g.position.set(p.x, out.ph - HIP * SC, p.z); rig.g.rotation.y = Math.PI / 2 - p.dir;
+    // ---- 손: 든 공은 자리를 먼저 정하고 두 손을 거기에 맞춘다. 공 없이 일어날 때는 두 손으로 땅을 짚는다
+    rig.ball = null; const upU = act === 'up' ? clamp(1 - p.actT / GK.up, 0, 1) : 0, plant = act === 'up' && !inHand ? ez(upU / .18) * (1 - ez((upU - .42) / .2)) : 0;
+    if (!inHand && plant <= 0) { K.held = false; return; }
+    rig.g.updateMatrixWorld(true); const rx = -sn, rz = cs;   // (rx, rz): 골키퍼의 오른쪽
+    if (!inHand) {
+      const sg = p.side < 0 ? -1 : 1, dvx = rx * sg, dvz = rz * sg, top = sg > 0 ? 0 : 1;
+      ikT.set(p.x + dvx * .32 + cs * .4, .07, p.z + dvz * .32 + sn * .4); ikPole.set(-cs * .5, 1, -sn * .5); armIK(rig, top, ikT, ikPole, plant);
+      ikT.set(p.x + dvx * .98 + cs * .2, .07, p.z + dvz * .98 + sn * .2); ikPole.set(-cs, .4, -sn); armIK(rig, 1 - top, ikT, ikPole, plant);
+      K.held = false; return;
+    }
+    const hb = K.hb || (K.hb = new V3()), u = act && GK[act] ? clamp(1 - p.actT / GK[act], 0, 1) : 0, toLocal = v => { const dx = v.x - p.x, dz = v.z - p.z; hb.set(dx * rx + dz * rz, v.y, dx * cs + dz * sn); };   // hb: 공 자리(오른쪽, 높이, 앞)
+    let wL = 1, wR = 1, ty = out.ph + .2 * Math.cos(a), tf = .36, tr = Math.sin(a) * .42;
+    if (act === 'jump' && u < .62) { ty = out.ph + 1.34; tf = .1; } else if (act === 'punt') { ty = out.ph + .3; tf = .5; }
+    if (act === 'dive') { palm(rig.hands[0], hv1); palm(rig.hands[1], hv2); toLocal(hv1.add(hv2).multiplyScalar(.5)); wL = wR = 0; }
+    else {
+      if (!K.held) toLocal(lastB);   // 잡는 순간: 공이 있던 자리에서 시작해 몸 쪽으로 끌어온다
+      if (act === 'punt' && u > .32) { const f = clamp((u - .32) / (GK.relPunt / GK.punt - .32), 0, 1), h0 = K.h0 || hb; hb.set(lerp(h0.x, 0, f), lerp(h0.y, .42, f * f), lerp(h0.z, .62, f)); wL = wR = 1 - ez((u - .32) / .1); }
+      else { const q = 1 - Math.exp(-(act === 'catch' || act === 'jump' ? 9 : 12) * dt); hb.x += (tr - hb.x) * q; hb.y += (ty - hb.y) * q; hb.z += (tf - hb.z) * q; (K.h0 || (K.h0 = new V3())).copy(hb); }
+    }
+    K.held = true; const bw = K.bw || (K.bw = new V3()); bw.set(p.x + rx * hb.x + cs * hb.z, hb.y, p.z + rz * hb.x + sn * hb.z);
+    if (act === 'roll' || act === 'throw') { const s = ez(u / .22); palm(rig.hands[1], hv2); bw.lerp(hv2, s); wL = wR = 1 - s; }   // 한 손으로 옮겨 쥔다
+    const ca = Math.cos(a), sa = Math.sin(a);
+    for (let k = 0; k < 2; k++) { const w = k ? wR : wL, sd = k ? 1 : -1; if (w <= .01) continue;
+      ikT.set(bw.x + rx * sd * ca * .2 - cs * .08, bw.y - sd * sa * .2 - .02, bw.z + rz * sd * ca * .2 - sn * .08);
+      ikPole.set(rx * sd - cs * .4, rig.arms[k][0].getWorldPosition(ikS).y < bw.y - .1 ? .15 : -.8, rz * sd - sn * .4); armIK(rig, k, ikT, ikPole, w); }
+    rig.ball = bw;
   }
 
   // ---- 공
@@ -221,16 +349,22 @@ export async function createLook(cv, onLoad = () => { }) {
     camPos.set(0, 30, HW + 45); camAt.set(0, 0, 0); zoom = 0; conf.m.visible = false; conf.t = 0;
   }
 
-  // ---- 화질: 4K까지 그리고, 느리면 스스로 낮춘다
+  // ---- 화질. 자동: 폰은 긴 변 1600점까지(PC는 화면 그대로), 느리면 스스로 더 낮춘다. 4K: 3840점까지(폰은 화면 그대로). 절약: 1280점, 그림자는 발밑 둥근 것만
   let quality = 'auto', drop = 1, slow = 0, fast = 0, cssW = 1, cssH = 1;
   let fitW = 0, fitH = 0, fitP = 0;
-  function fit() { cssW = cv.clientWidth || innerWidth; cssH = cv.clientHeight || innerHeight; const dpr = devicePixelRatio || 1, cap = 3840 / Math.max(cssW, cssH * 16 / 9); let pr = quality === '4k' ? cap : quality === 'low' ? Math.min(dpr, 1) : Math.min(Math.max(dpr, 1), cap); pr = Math.max(.5, pr * drop); if (cssW !== fitW || cssH !== fitH || pr !== fitP) { fitW = cssW; fitH = cssH; fitP = pr; renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); cam.aspect = cssW / cssH; cam.updateProjectionMatrix(); } const sm = quality === 'low' || drop < .7 ? 2048 : 4096; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
+  function fit() {
+    cssW = cv.clientWidth || innerWidth; cssH = cv.clientHeight || innerHeight; const dpr = Math.max(devicePixelRatio || 1, 1), long = Math.max(cssW, cssH * 16 / 9), cap = 3840 / long;
+    let pr = quality === '4k' ? (phone ? Math.min(dpr, cap) : cap) : quality === 'low' ? Math.min(dpr, 1280 / long) : Math.min(dpr, phone ? 1600 / long : cap); pr = Math.max(.35, pr * drop);
+    if (cssW !== fitW || cssH !== fitH || pr !== fitP) { fitW = cssW; fitH = cssH; fitP = pr; renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); cam.aspect = cssW / cssH; cam.updateProjectionMatrix(); }
+    const sm = quality === 'low' ? 0 : (quality === '4k' || !phone) && drop >= .7 ? 4096 : 2048;
+    if (!sm) { if (sun.castShadow) { sun.castShadow = false; sun.shadow.map?.dispose(); sun.shadow.map = null; } } else { sun.castShadow = true; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
+  }
   function setQuality(q) { quality = q; drop = 1; slow = fast = 0; locked = false; check = 0; fit(); }
   // 낮춰도 빨라지지 않으면(화면이 원래 느린 기기) 도로 올리고 더 낮추지 않는다
   let avg = .016, before = 0, check = 0, locked = false;
-  function pace(dt) { if (quality !== 'auto' || locked || dt <= 0) return; avg += (dt - avg) * .05;
+  function pace(dt, want = 1 / 60) { if (quality !== 'auto' || locked || dt <= 0 || want > .02) return; avg += (dt - avg) * .05;
     if (check > 0) { if (--check === 0 && avg > before * .85) { drop = Math.min(1, drop / .8); locked = true; fit(); } return; }
-    if (dt > .024) { if (++slow > 50 && drop > .5) { before = avg; drop = Math.max(.5, drop * .8); slow = 0; check = 90; fit(); } } else slow = Math.max(0, slow - 2); }
+    if (dt > Math.max(.024, want * 1.45)) { if (++slow > 50 && drop > .5) { before = avg; drop = Math.max(.5, drop * .8); slow = 0; check = 90; fit(); } } else slow = Math.max(0, slow - 2); }
 
   // ---- 카메라: 옆줄 위 중계 화면
   const camPos = new V3(0, 30, 60), camAt = new V3(), want = new V3(), wantAt = new V3(), tmp = new V3(); let zoom = 0, shake = 0, time = 0, spin = 0, jump = false, rpZ = 0;
@@ -245,12 +379,21 @@ export async function createLook(cv, onLoad = () => { }) {
     if (Math.abs(cam.fov - fov) > .01) { cam.fov += (fov - cam.fov) * Math.min(1, 3 * dt); cam.updateProjectionMatrix(); }
     cam.position.copy(camPos); if (shake > 0) { shake -= dt; cam.position.x += (Math.random() - .5) * shake * .8; cam.position.y += (Math.random() - .5) * shake * .8; } cam.lookAt(camAt);
   }
-  const brot = new Q4(), bax = new V3(); let lbx = 0, lbz = 0;
+  const brot = new Q4(), bax = new V3(), hv1 = new V3(), hv2 = new V3(), bo = new V3(), lastB = new V3(); let lbx = 0, lbz = 0, shN = 0, wasHeld = false;
+  const palm = (hand, v) => v.set(.1, 0, 0).applyMatrix4(hand.matrixWorld);   // 손목에서 손바닥 가운데까지
+  // 화면 밖 선수는 그리지 않는다(그림자가 화면 안으로 드리울 수 있어 3m쯤 여유를 둔다)
+  const seen = new THREE.Frustum(), seenM = new THREE.Matrix4(), seenS = new THREE.Sphere(new V3(), 3.4);
+  function cull(S) { cam.updateMatrixWorld(); seenM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); seen.setFromProjectionMatrix(seenM); for (const p of S.P) { seenS.center.set(p.x, 1, p.z); rigs[p.i].g.visible = seen.intersectsSphere(seenS); } }
   function frame(S, dt, me = [0], local = [true, false]) {
     time += dt; const B = S.ball;
-    for (const p of S.P) { const r = rigs[p.i]; animate(r, p, dt, B.owner === p.i, time); r.blob.position.x = p.x; r.blob.position.z = p.z; }
-    let bx = B.x, bz = B.z, by = B.y;
-    if (B.owner >= 0) { const p = S.P[B.owner], r = rigs[p.i]; if (!p.gk) { const o = .12 * Math.min(1, r.v / 4) * (1 + Math.sin(r.ph * 2)); bx += Math.cos(p.dir) * o; bz += Math.sin(p.dir) * o; } else { by = 1.05; bx = p.x + Math.cos(p.dir) * .38; bz = p.z + Math.sin(p.dir) * .38; } }
+    for (const p of S.P) { const r = rigs[p.i]; if (p.gk && !FIELD[p.act]) animateKeeper(r, p, dt, B.owner === p.i && (B.y > .5 || p.act === 'dive'), time, B); else { r.ball = null; animate(r, p, dt, B.owner === p.i, time); } r.blob.position.x = p.x; r.blob.position.z = p.z; }
+    let bx = B.x, bz = B.z, by = B.y, held = false;
+    if (B.owner >= 0) { const p = S.P[B.owner], r = rigs[p.i];
+      if (r.ball) { held = true; bx = r.ball.x; bz = r.ball.z; by = Math.max(.11, r.ball.y - .045); }   // 골키퍼가 손에 든 공
+      else { const o = .12 * Math.min(1, r.v / 4) * (1 + Math.sin(r.ph * 2)); bx += Math.cos(p.dir) * o; bz += Math.sin(p.dir) * o; } }
+    // 손을 떠나는 순간 공이 튀어 보이지 않게 잠깐 이어 붙인다(잡는 순간은 골키퍼 손이 공 자리에서부터 끌어온다)
+    if (held !== wasHeld) { wasHeld = held; if (!held) { bo.set(lastB.x - bx, lastB.y - .045 - by, lastB.z - bz); if (bo.length() > 2.5) bo.set(0, 0, 0); } }
+    bo.multiplyScalar(Math.exp(-16 * dt)); bx += bo.x; by += bo.y; bz += bo.z; lastB.set(bx, by + .045, bz);
     const dx = bx - lbx, dz = bz - lbz, d = hyp(dx, dz); if (d > .0005 && d < 3) { bax.set(dz, 0, -dx).normalize(); ball.quaternion.premultiply(brot.setFromAxisAngle(bax, d / .155)); } lbx = bx; lbz = bz;
     ball.position.set(bx, by + .045, bz); bshadow.position.x = bx; bshadow.position.z = bz; const hs = clamp(1 - by / 9, .25, 1); bshadow.scale.setScalar(.8 + by * .12); bshadow.material.opacity = hs * .8;
     for (let t = 0; t < 2; t++) { const c = S.ctrl[t], show = c >= 0 && local[t] && S.phase !== 'goal'; rings[t].visible = show; if (show) { rings[t].position.x = S.P[c].x; rings[t].position.z = S.P[c].z; rings[t].material.color.set(me.includes(t) && me[0] === t ? 0xffe24a : 0x52d6ff); } }
@@ -259,11 +402,13 @@ export async function createLook(cv, onLoad = () => { }) {
     recvRing.visible = S.recv >= 0 && B.owner < 0 && local[S.P[S.recv].team]; if (recvRing.visible) { recvRing.position.x = S.P[S.recv].x; recvRing.position.z = S.P[S.recv].z; }
     if (conf.t > 0) { conf.t -= dt; for (let i = 0; i < CN; i++) { const o = i * 3; conf.pos[o] += (conf.vel[o] + Math.sin(time * 3 + i) * .8) * dt; conf.pos[o + 1] += conf.vel[o + 1] * dt; conf.pos[o + 2] += conf.vel[o + 2] * dt; if (conf.pos[o + 1] < .05) conf.pos[o + 1] = .05; } conf.m.geometry.attributes.position.needsUpdate = true; conf.m.material.opacity = Math.min(1, conf.t); if (conf.t <= 0) conf.m.visible = false; } if (conf.t > 0) conf.m.visible = !S.rp;
     netTick(dt); for (const t of leds) t.offset.x += dt * .012;
-    if (api.free) api.free(cam, S); else camera(S, dt, me); renderer.render(scene, cam); pace(dt);
+    if (api.free) api.free(cam, S); else camera(S, dt, me); cull(S);
+    const lazy = phone && quality === 'auto'; renderer.shadowMap.autoUpdate = !lazy; if (lazy && (++shN & 1)) renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, cam);
   }
   // 화면 위 점(게이지를 선수 머리 위에 띄울 때)
   function toScreen(x, y, z) { tmp.set(x, y, z).project(cam); return [(tmp.x * .5 + .5) * cssW, (-tmp.y * .5 + .5) * cssH]; }
   addEventListener('resize', fit); fit();
-  const api = { build, frame, fit, setQuality, toScreen, confetti, netHit, cut: () => { jump = true; }, bump: (v = .5) => { shake = v; }, get pixels() { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); return [s.x, s.y]; }, renderer, free: null };
+  const api = { build, frame, fit, pace, setQuality, toScreen, get quality() { return quality; }, get phone() { return phone; }, confetti, netHit, cut: () => { jump = true; }, bump: (v = .5) => { shake = v; }, get pixels() { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); return [s.x, s.y]; }, renderer, free: null };
   return api;
 }
