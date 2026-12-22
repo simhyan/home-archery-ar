@@ -5,7 +5,7 @@ export const SHOTS=3, ENDS=3, SET_ENDS=5, SET_WIN=6, TIME=30, ARROWS=10, CORKS=3
 export const timed=G=>G.rule==='time'||G.rule==='prize'||G.rule==='balloon'&&!G.ffa, cleared=G=>G.rule==='prize'&&G.hp.length>0&&G.hp.every(h=>h<=0);
 export const RULE_NAMES={classic:'기본',balloon:'풍선',time:'30초',prize:'인형쏘기',siege:'임진왜란',omok:'오목',horse:'경마',cannon:'대포쏘기',baseball:'야구',soccer:'축구',basket:'농구'};
 // 상품: 점수, 버티는 힘, 크기(m)
-export const PRIZES=[{name:'음료수',pts:1,hp:1,w:.13,h:.27},{name:'선물 상자',pts:2,hp:1,w:.2,h:.24},{name:'오리',pts:3,hp:1,w:.19,h:.28},{name:'로봇',pts:4,hp:2,w:.23,h:.37},{name:'토끼 인형',pts:5,hp:2,w:.2,h:.42},{name:'펭귄 인형',pts:5,hp:2,w:.26,h:.36},{name:'고양이 인형',pts:6,hp:2,w:.24,h:.37},{name:'왕곰 인형',pts:10,hp:3,w:.32,h:.5}];
+export const PRIZES=[{name:'음료수',pts:1,hp:1,w:.13,h:.27},{name:'선물 상자',pts:2,hp:1,w:.2,h:.24},{name:'오리',pts:3,hp:1,w:.19,h:.28},{name:'로봇',pts:4,hp:2,w:.23,h:.37},{name:'토끼 인형',pts:5,hp:2,w:.2,h:.42},{name:'펭귄 인형',pts:5,hp:2,w:.26,h:.36},{name:'고양이 인형',pts:6,hp:2,w:.24,h:.37},{name:'왕곰 인형',pts:10,hp:3,w:.32,h:.5},{name:'강아지 인형',pts:6,hp:2,w:.25,h:.38},{name:'판다 인형',pts:7,hp:2,w:.28,h:.42},{name:'여우 인형',pts:8,hp:3,w:.26,h:.41}];
 const KINDS={classic:1,balloon:1,time:1,prize:1,siege:1,omok:1,horse:1,cannon:1,baseball:1,soccer:1,basket:1};
 const RC={horse:1,cannon:1,baseball:1,soccer:1,basket:1};
 // 둘씩 겨루는 게임. 폰이 셋이나 넷이면 토너먼트로 한다
@@ -20,9 +20,9 @@ export function addPlayer(G,owner,name){const n=cleanName(name);G.players.push({
 
 // 같은 seed면 모든 폰에서 같은 순서가 나오는 난수
 function dice(seed){let a=(seed*2654435761)>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
-// 선반 3줄에 상품 3개씩. 위로 갈수록 좋은 상품
+// 선반 3줄에 상품 4개씩. 위로 갈수록 좋은 상품
 export function shelf(seed){const rnd=dice(seed),pick=a=>a[Math.floor(rnd()*a.length)],mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-  const rows=[mix([0,1,2]),mix([3,pick([4,5]),pick([1,2,3])]),mix([7,6,pick([4,5,6])])];return rows.flatMap((r,row)=>r.map((k,i)=>({k,row,x:(i-1)*.58})))}
+  const rows=[mix([0,1,2,pick([1,2,3])]),mix([3,8,pick([4,5]),pick([4,5,6])]),mix([7,6,9,10])];return rows.flatMap((r,row)=>r.map((k,i)=>({k,row,x:(i-1.5)*.47})))}
 // 풍선: 30초 동안 한 사람이 10발씩. 폰이 여러 대면(G.ffa) 다 같이 동시에 쏜다. 작은 풍선일수록 점수가 높고 빠르다
 export const rush=G=>G.rule==='balloon';
 export function balloons(seed){const rnd=dice(seed),kinds=[...Array(8).fill([.2,5]),...Array(7).fill([.155,7]),...Array(5).fill([.11,10])];

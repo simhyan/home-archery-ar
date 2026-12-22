@@ -2,18 +2,23 @@
 // 치수는 머리 반지름이 1쯤인 단위로 적고, 끝에서 rules.js의 높이(m)에 맞춘다.
 import * as THREE from 'three';
 import {PRIZES} from './rules.js';
+import {HK} from './hd.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), Z=V(0,0,1);
 
-const fuzz=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#808080';g.fillRect(0,0,256,256);g.lineWidth=1.3;
-  for(let i=0;i<5200;i++){const x=Math.random()*256,y=Math.random()*256,a=Math.random()*6.3,v=Math.random()<.5?40:225;g.strokeStyle=`rgba(${v},${v},${v},.4)`;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*4,y+Math.sin(a)*4);g.stroke()}
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,3);return t})();
+// 털 결. 화면이 촘촘한 기기에서는 네 배 크기로 그려 가까이서도 올이 보인다
+const fuzz=(()=>{const N=HK>1?1024:512,q=N/256,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');g.fillStyle='#808080';g.fillRect(0,0,N,N);g.lineCap='round';
+  for(let i=0;i<5200*q*q;i++){const x=Math.random()*N,y=Math.random()*N,a=Math.random()*6.3,v=Math.random()<.5?40:225,l=3+Math.random()*4;g.lineWidth=.9+Math.random()*.8;g.strokeStyle=`rgba(${v},${v},${v},.4)`;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5*q/2,3*q/2);t.anisotropy=16;return t})();
 const MATS={
   plush:new THREE.MeshPhysicalMaterial({vertexColors:true,color:new THREE.Color().setScalar(1.12),roughness:1,sheen:.45,sheenRoughness:.45,sheenColor:new THREE.Color('#fff0e6'),bumpMap:fuzz,bumpScale:.7}),
   gloss:new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.32,clearcoat:.8,clearcoatRoughness:.15}),
   glow:new THREE.MeshBasicMaterial({vertexColors:true})};
+// 둘레 빛(반사). 유광 조각에 비치고 털에는 은은하게 감돈다
+export function setEnv(t){MATS.plush.envMap=MATS.gloss.envMap=t;MATS.plush.envMapIntensity=.45;MATS.gloss.envMapIntensity=1;MATS.plush.needsUpdate=MATS.gloss.needsUpdate=true}
+export const getEnv=()=>MATS.gloss.envMap;
 
 // 밑그림 도형
-const big=new THREE.SphereGeometry(1,30,22), small=new THREE.SphereGeometry(1,14,10), mid=new THREE.SphereGeometry(1,20,14);
+const big=new THREE.SphereGeometry(1,44,30), small=new THREE.SphereGeometry(1,18,12), mid=new THREE.SphereGeometry(1,26,18);
 const bend=(g,f)=>{const o=g.clone(),p=o.attributes.position,v=V();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);f(v);p.setXYZ(i,v.x,v.y,v.z)}o.computeVertexNormals();return o};
 const pear=bend(big,v=>{const k=1-.24*v.y;v.x*=k;v.z*=k});
 const lobe=bend(new THREE.SphereGeometry(1,20,16),v=>{const t=(v.x+1)/2,k=.3+.85*Math.sin(Math.min(1,t*1.15)*Math.PI/2);v.y*=k;v.z*=.5+.5*t;v.x=v.x*.5+.5});
@@ -118,6 +123,30 @@ const MAKE=[
       K.ball(c,[s*.86,1.22,.5],[.28,.56,.28],[-.85,0,s*.12]);K.ball(c,[s*.66,.3,.82],[.4,.4,.5]);K.ball(l,[s*.66,.32,1.24],[.28,.28,.1]);K.ball('#ffa9a0',[s*.66,.26,1.32],[.13,.11,.05]);for(const i of[-1,0,1])K.ball('#ffa9a0',[s*.66+i*.13,.45-Math.abs(i)*.05,1.31],[.05,.05,.035])});
     K.put(heart,'#ff5c78',[0,1.06,1.06],[.46,.44,.5],[-.1,0,0]);
     K.eyes(h,.48,.06,.23,'#8a4f24');K.blush(h,.78,-.26,.18,'#ee9184');K.bow('#ff5c78',[0,1.78,.82],.66,[-.1,0,0])},
+  // 강아지
+  K=>{const c='#f6e0bd',d='#b4733c',w='#fffaf0',h=[0,2.4,.05,1.12,.95,.96];K.put(pear,c,[0,.98,0],[.78,.9,.72]);K.ball(w,[0,.95,.28],[.5,.62,.52]);K.ball(c,h.slice(0,3),h.slice(3));
+    const m=[0,2.12,.56,.52,.38,.52];K.ball(w,m.slice(0,3),m.slice(3));K.stick(m,0,.17,small,'#3b2620',[.16,.11,.09],'gloss');K.ball('#ffffff',[-.05,2.36,1.1],[.04,.026,.02],undefined,'glow');K.mouth(m,.02,.2);K.ball('#ff8fa0',[0,1.86,.98],[.11,.15,.06],undefined,'gloss');
+    K.two(s=>{K.ball(d,[s*1.06,2.42,.02],[.3,.74,.44],[0,0,s*.2]);K.ball(c,[s*.62,1.1,.44],[.2,.46,.2],[-.6,0,s*.3]);K.ball(w,[s*.52,.8,.72],[.2,.17,.2]);K.ball(w,[s*.44,.17,.56],[.29,.2,.43]);K.ball('#ffb3ba',[s*.44,.18,.96],[.13,.1,.05])});
+    K.stick(h,-.47,-.02,small,d,[.36,.4,.035]);K.ball(d,[.2,1.2,-.55],[.34,.3,.2]);
+    K.tube([V(0,.55,-.6),V(.12,1.1,-.9),V(0,1.55,-.82)],.13,d);
+    K.eyes(h,.47,-.04,.25,'#6b4226');K.blush(h,.78,-.38,.15);
+    K.put(new THREE.TorusGeometry(.58,.1,12,40),'#3f8fe0',[0,1.6,.06],1,[Math.PI/2,0,0],'gloss');K.put(new THREE.CylinderGeometry(.19,.19,.06,28),'#ffd45c',[0,1.42,.72],1,[Math.PI/2,0,0],'gloss');K.put(heart,'#ff7f9c',[0,1.42,.76],[.08,.08,.04],undefined,'gloss')},
+  // 판다
+  K=>{const w='#fbf8f2',b='#34303a',h=[0,2.55,.02,1.16,1,1];K.put(pear,w,[0,1.02,0],[.94,.98,.86]);K.ball(w,h.slice(0,3),h.slice(3));K.ball(b,[0,1.6,-.02],[.84,.3,.74]);
+    K.two(s=>{K.ball(b,[s*.86,3.36,-.02],[.37,.37,.24]);K.stick(h,s*.47,.0,small,b,[.3,.37,.03],'plush',[0,0,0],s*.45);
+      K.ball(b,[s*.9,1.22,.44],[.27,.56,.27],[-.8,0,s*.15]);K.ball(b,[s*.62,.3,.78],[.38,.38,.48]);K.ball('#ffb7c0',[s*.62,.3,1.24],[.15,.14,.05]);for(const i of[-1,0,1])K.ball('#ffb7c0',[s*.62+i*.13,.5-Math.abs(i)*.05,1.2],[.05,.05,.035])});
+    const m=[0,2.26,.62,.44,.32,.46];K.ball(w,m.slice(0,3),m.slice(3));K.stick(m,0,.14,small,b,[.14,.1,.08],'gloss');K.ball('#ffffff',[-.04,2.46,1.1],[.036,.024,.02],undefined,'glow');K.mouth(m,.02,.18,'#34303a');
+    K.eyes(h,.47,.0,.2,'#9a7650');K.blush(h,.82,-.36,.16);
+    K.put(new THREE.CylinderGeometry(.085,.085,1.7,14),'#86cf6c',[.5,1.25,1.02],1,[0,0,.5],'gloss');for(const y of[-.4,.15,.6])K.put(new THREE.TorusGeometry(.09,.022,6,16),'#5aa84a',[.5-Math.sin(.5)*y,1.25+Math.cos(.5)*y,1.02],1,[Math.PI/2,.5,0],'gloss');
+    K.put(lobe,'#5fb04f',[.1,2.0,1.04],[.6,.2,.06],[0,0,2.2],'gloss');K.put(lobe,'#74c25e',[.1,2.0,1.04],[.5,.18,.06],[0,0,1.2],'gloss')},
+  // 여우
+  K=>{const o='#f58a3c',w='#fff6ec',d='#4a2a20',h=[0,2.4,.05,1.14,.94,.96];K.put(pear,o,[0,.98,0],[.74,.9,.7]);K.ball(w,[0,.98,.26],[.48,.66,.52]);K.ball(o,h.slice(0,3),h.slice(3));
+    K.two(s=>{K.ball(w,[s*.5,2.0,.3],[.52,.34,.66]);K.put(earTip,o,[s*.66,3.26,0],[.38,.6,.22],[0,0,-s*.28]);K.put(earTip,d,[s*.66,3.24,.12],[.2,.42,.13],[0,0,-s*.28]);
+      K.ball(o,[s*.6,1.1,.42],[.2,.46,.2],[-.6,0,s*.3]);K.ball(d,[s*.5,.8,.7],[.2,.17,.2]);K.ball(d,[s*.42,.17,.56],[.28,.2,.42])});
+    const m=[0,2.06,.56,.4,.3,.56];K.ball(w,m.slice(0,3),m.slice(3));K.stick(m,0,.15,small,'#2b1a18',[.12,.085,.08],'gloss');K.mouth(m,.02,.17);
+    K.tube([V(.4,.5,-.5),V(1.05,.7,-.6),V(1.35,1.35,-.5),V(1.22,2.0,-.4)],.3,o);K.ball(w,[1.2,2.12,-.4],.34);
+    K.eyes(h,.5,.02,.25,'#d08a22',true);K.blush(h,.8,-.3,.14);
+    K.put(new THREE.TorusGeometry(.6,.17,14,40),'#2f9d6b',[0,1.6,.04],1,[Math.PI/2,0,0]);K.ball('#2f9d6b',[-.4,1.15,.8],[.19,.42,.1],[-.15,-.3,-.12]);for(const y of[.86,1.0])K.ball('#fff3ea',[-.43,y,.86],[.195,.045,.1],[-.15,-.3,-.12])},
 ];
 const cache=[];
 const parts=k=>{if(!cache[k]){const K=kit();MAKE[k](K);cache[k]=K.done(PRIZES[k].h)}return cache[k]};

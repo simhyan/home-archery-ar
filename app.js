@@ -4,7 +4,7 @@ import {createNet} from './net.js';
 import {V,FACE_R,BUTT_R,FACE_Z,COLORS,RING,drawFace,makeTarget,makeArrow,makeBow,makeField} from './models.js';
 import {makeScope} from './scope.js';
 import {makeBalloons,makeConfetti} from './fx.js';
-import {makeBooth,makeGun,makeCork,prizePics} from './booth.js';
+import {makeBooth,makeGun,makeCork,prizePics,lightDolls} from './booth.js';
 import {createSiege,WAVES} from './siege.js';
 import {createImpact} from './impact.js';
 import {createOmok} from './omok.js';
@@ -41,7 +41,7 @@ const imp=createImpact({getAc:()=>ac,buzz:n=>rawBuzz(n),host:$('ui'),renderer});
 const{target,mover,disc,stand,shade}=makeTarget(),{bow,arch,poseBow,sight}=makeBow(),{gun,pose:poseGun}=makeGun(),field=makeField(),scope=makeScope();
 const confetti=makeConfetti(),bal=makeBalloons((o,c)=>{confetti.burst(o.getWorldPosition(V()),[c,'#ffffff'],26,target.scale.x);sound('pop');imp.play('burst');imp.hit(2,{p:S.kind!=='net'?[45]:null})});
 const booth=makeBooth((o,k)=>{confetti.burst(o.getWorldPosition(V()),['#ffd92e','#e8382f','#41b7e6','#ffffff'],50,target.scale.x);sound('cheer');imp.play('thump',{at:.04});imp.hit(3,{light:.15,p:[50,40,90]});popText(`${PRIZES[k].name.replace(' 인형','')} +${PRIZES[k].pts}`)});
-mover.add(bal.group,booth.group);bow.add(scope.group,gun);
+lightDolls(renderer);mover.add(bal.group,booth.group);bow.add(scope.group,gun);
 const siege=createSiege({scene,confetti,getAc:()=>ac,buzz:n=>rawBuzz(n),popText:t=>popText(t),
   send(m){if(m.t==='over')send(m);else if(m.t==='sg'){if(S.kind==='net')net.all(m)}else net.send(m)},
   el:{radar:$('radar'),wave:$('sgWave'),life:$('sgLife'),lifeN:$('sgLifeN'),score:$('sgScore'),ammo:$('ammo'),atk:$('atk'),bomb:$('bomb'),left:$('eL'),right:$('eR'),hurt:$('hurt'),mark:$('mark'),pts:$('sgPts'),boss:$('sgBoss'),down:$('down'),downN:$('downN'),giveUp:$('giveUp'),shake:$('sg'),renderer,names:()=>G.players.map(nm)}});
@@ -610,9 +610,9 @@ function omAim(e){const P=S.mode==='ar'&&S.view?S.view.projectionMatrix:camera.p
 let brain=null,asked='';
 // 토너먼트에서는 컴퓨터와 겨루는 사람의 폰이 컴퓨터의 수를 생각한다
 function botTurn(q){const id=q.id+':'+q.o.m.length;if(!q.live||!isBot(G,q.p[q.t])||!q.p.includes(myNo())||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(G.tr&&asked===id)send({t:'put',i,cpu:1,id:q.id})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(q.o.m,G.lv,250));
-  try{brain??=new Worker('omok-ai.js?v=44',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:q.o.m,level:G.lv})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=45',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:q.o.m,level:G.lv})}catch{brain=null;alone()}}
 function cpuTurn(){const c=cur(),id=G.round+':'+G.om.m.length;if(c?.owner!=='cpu'||asked===id)return;asked=id;const t0=performance.now(),done=i=>setTimeout(()=>{if(om()&&G.phase==='play'&&G.om&&asked===id&&G.round+':'+G.om.m.length===id)act('cpu',{t:'put',i})},Math.max(0,650-performance.now()+t0)),alone=()=>done(think(G.om.m,S.level,250));
-  try{brain??=new Worker('omok-ai.js?v=44',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
+  try{brain??=new Worker('omok-ai.js?v=45',{type:'module'});brain.onmessage=e=>{if(e.data.id===id)done(e.data.i)};brain.onerror=()=>{brain=null;alone()};brain.postMessage({id,m:G.om.m,level:S.level})}catch{brain=null;alone()}}
 function updateOmok(dt){siege.guide.visible=field.visible=target.visible=bow.visible=false;confetti.update(dt);if(S.hold>0)S.hold-=dt;
   const prac=S.mode==='practice',g=omok.g;
   { // 판이 화면에 꽉 차도록 위에서 비스듬히 내려다본다
