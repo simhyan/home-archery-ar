@@ -38,9 +38,9 @@ export async function createLook(cv, onLoad = () => { }) {
     }
     g.setAttribute('kA', new THREE.BufferAttribute(a, 4)); g.setAttribute('kB', new THREE.BufferAttribute(b, 4)); g.setAttribute('kC', new THREE.BufferAttribute(c, 1));
   });
-  // 등번호 묶음(1~16)
-  const [numC, ng] = canvas(1024, 1024); ng.fillStyle = '#000'; ng.fillRect(0, 0, 1024, 1024); ng.fillStyle = '#fff'; ng.font = '900 215px Arial, sans-serif'; ng.textAlign = 'center'; ng.textBaseline = 'middle';
-  for (let i = 0; i < 16; i++) ng.fillText(String(i + 1), 128 + 256 * (i % 4), 136 + 256 * (i / 4 | 0), 230);
+  // 등번호 묶음(0~99)
+  const [numC, ng] = canvas(2048, 2048); ng.fillStyle = '#000'; ng.fillRect(0, 0, 2048, 2048); ng.fillStyle = '#fff'; ng.font = '900 172px Arial, sans-serif'; ng.textAlign = 'center'; ng.textBaseline = 'middle';
+  for (let i = 0; i < 100; i++) ng.fillText(String(i), 102.4 + 204.8 * (i % 10), 109 + 204.8 * (i / 10 | 0), 186);
   const numT = new THREE.CanvasTexture(numC); numT.anisotropy = maxAni; numT.flipY = false;
   function kitMat(base, U) {
     const m = base.clone(); m.roughness = .8; m.metalness = 0; m.side = THREE.FrontSide; if (m.normalScale) m.normalScale.set(.6, .6);
@@ -73,7 +73,7 @@ export async function createLook(cv, onLoad = () => { }) {
               if(uPat>.5&&uPat<1.5) col=mix(uC1,uC2,step(.5,fract(vB.x/.13+.25)));
               else if(uPat>1.5&&uPat<2.5) col=mix(uC1,uC2,abs(step(.5,fract(vB.x/.2))-step(.5,fract(y/.2))));
               else if(uPat>2.5){ float b=y-uWaist; if(b>.27&&b<.34) col=uC2; }
-              if(vB.z<-.02){ vec2 uv=vec2(.5-vB.x/.25,1.-(y-uWaist-.1)/.25); if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ float id=uNum-1.; uv=(clamp(uv,.02,.98)+vec2(mod(id,4.),floor(id/4.)))/4.; col=mix(col,uNumC,texture2D(uNums,uv).r); } }
+              if(vB.z<-.02){ vec2 uv=vec2(.5-vB.x/.25,1.-(y-uWaist-.1)/.25); if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ float row=floor((uNum+.5)/10.); uv=(clamp(uv,.02,.98)+vec2(uNum-row*10.,row))/10.; col=mix(col,uNumC,texture2D(uNums,uv).r); } }
             } else col=uShort;
           }
           diffuseColor.rgb=col; }`);

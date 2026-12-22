@@ -1,13 +1,14 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
 import { createLook } from './look.js';
 import { createMatch, pack, blank, unpack } from './sim.js';
-import { TEAMS, teamById, kits, flagUrl } from './teams.js';
+import { TEAMS, teamById, kits, flagUrl, lineup } from './teams.js';
+import { CLUBS } from './clubs.js';
 import { createNet } from './net.js';
 import { createSound } from './snd.js';
 
-const VERSION = '0.1.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.2.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', team: 'KOR' }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
+const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', team: 'KOR', kind: 'nat' }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
 const snd = createSound();
 let loaded = 0; const look = await createLook($('cv'), () => { $('loadBar').style.width = Math.min(100, ++loaded * 34) + '%'; });
@@ -16,7 +17,7 @@ look.setQuality(opt.quality); $('load').remove(); window.__look = look;
 // ---- 화면 바꾸기
 const screens = ['home', 'teams', 'lobby', 'paused', 'end'];
 function show(id) { for (const s of screens) $(s).classList.toggle('on', s === id); }
-for (const seg of document.querySelectorAll('.seg')) { const k = seg.dataset.opt, mark = () => { for (const b of seg.children) b.classList.toggle('on', String(opt[k]) === b.dataset.v); }; mark(); seg.onclick = e => { const v = e.target.dataset.v; if (v === undefined) return; opt[k] = isNaN(v) ? v : +v; save(); mark(); if (k === 'quality') look.setQuality(v); if (k === 'size') demo(); }; }
+for (const seg of document.querySelectorAll('.seg')) { const k = seg.dataset.opt, mark = () => { for (const b of seg.children) b.classList.toggle('on', String(opt[k]) === b.dataset.v); }; mark(); seg.onclick = e => { const v = e.target.dataset.v; if (v === undefined) return; opt[k] = isNaN(v) ? v : +v; save(); mark(); if (k === 'quality') look.setQuality(v); if (k === 'size') demo(); if (k === 'kind') { gridFill(); pickSel = pool().find(t => !(pickStep === 1 && t.id === ids[0])).id; pickDraw(); } }; }
 if (touch) $('localBtn').style.display = 'none';
 
 // ---- 경기 상태
@@ -24,14 +25,16 @@ let mode = 'solo', match = null, S = null, ids = ['KOR', 'BRA'], me = [0], local
 const inp = [{ mx: 0, mz: 0, pass: false, shoot: false }, { mx: 0, mz: 0, pass: false, shoot: false }];
 const kitOf = (k, id, i) => ({ k, gk: ['#27c06a', '#f0a020', '#b05ad8', '#22262e'].find(c => far(c, k[0]) > 140 && far(c, kitsNow[1 - i][0]) > 140) || '#22262e', seed: id.charCodeAt(0) + id.charCodeAt(2) });
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), far = (a, b) => { const x = rgb(a), y = rgb(b); return hyp(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
-let kitsNow = [];
+let kitsNow = [], roster = [null, null], whoNow = '';
+const pool = () => opt.kind === 'club' ? CLUBS : TEAMS, nameOf = i => i >= 0 && S.P[i] ? roster[S.P[i].team]?.[S.P[i].slot] : null;
 function stage(size, len) { // 경기장과 선수 옷을 새로 짓는다
+  roster = ids.map(id => lineup(id, S.P.length / 2)); for (const p of S.P) { const r = roster[p.team]?.[p.slot]; if (r) p.num = r[0]; } whoNow = ''; $('who').style.display = 'none';
   kitsNow = kits(ids[0], ids[1]); look.build(S, kitsNow.map((k, i) => kitOf(k, ids[i], i)), ids.map(i => teamById(i).name));
   for (const i of [0, 1]) { $('f' + i).src = flagUrl(ids[i]); $('n' + i).textContent = ids[i]; $('n' + i).className = me.includes(i) && mode !== 'local' ? 'me' : ''; }
   radarCol = kitsNow.map(k => k[0]);
 }
 function demo() { // 메뉴 뒤에서 컴퓨터끼리 경기를 보여 준다
-  ids = [opt.team, TEAMS[(TEAMS.findIndex(t => t.id === opt.team) + 2) % TEAMS.length].id]; mode = 'demo'; me = [0]; local = [false, false];
+  { const L = CLUBS.some(t => t.id === opt.team) ? CLUBS : TEAMS; ids = [teamById(opt.team).id, L[(L.findIndex(t => t.id === opt.team) + 2) % L.length].id]; } mode = 'demo'; me = [0]; local = [false, false];
   match = createMatch({ size: opt.size, teams: ids.map(teamById), human: [false, false], minutes: 30, diff: 1, seed: Date.now() % 1e6 }); S = match.S; stage(); running = true; paused = false; demoOn = true; $('hud').classList.remove('on');
 }
 function start(seed = Date.now() % 1e6) {
@@ -70,12 +73,12 @@ function gather() {
 addEventListener('pointerdown', () => { snd.unlock(); if (touch && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch(() => { }); }, { passive: true });
 
 // ---- 경기에서 일어난 일 → 소리와 글자
-function events(list) {
+function events(list, scorer = S.scorer) {
   for (const [n, a] of list) {
     if (demoOn) continue;
     if (n === 'kick') snd.play('kick', clamp(a / 24, .35, 1.1), a > 22 ? .9 : 1.1); else if (n === 'bounce') snd.play('bounce', clamp(a / 10, .2, .7)); else if (n === 'post') { snd.play('post'); snd.play('ooh'); look.bump(.4); }
     else if (n === 'save') { snd.play('save'); snd.play(Math.random() < .5 ? 'ooh' : 'clap', .8); } else if (n === 'whistle') snd.play('whistle', .7); else if (n === 'slide') snd.play('whoosh', .5); else if (n === 'tackle') snd.play('bounce', .6, .8); else if (n === 'shot') snd.play('small', .5);
-    else if (n === 'goal') { snd.play('net'); snd.play('roar', 1.2); look.bump(.9); const b = S.ball; look.confetti(clamp(b.x, -40, 40) * .8, b.z, [kitsNow[a][0], '#ffffff', '#ffd94a']); banner('골!', teamById(ids[a]).name, 3.2); }
+    else if (n === 'goal') { snd.play('net'); snd.play('roar', 1.2); look.bump(.9); const b = S.ball; look.confetti(clamp(b.x, -40, 40) * .8, b.z, [kitsNow[a][0], '#ffffff', '#ffd94a']); const who = nameOf(scorer); banner('골!', who ? who[2] + ' · ' + teamById(ids[a]).name : teamById(ids[a]).name, 3.2); }
     else if (n === 'out') { if (a !== 'in') banner('', a === 'corner' ? '코너킥' : '골킥', 1.2); }
     else if (n === 'half') { snd.play('whistle3'); banner('전반 끝', '', 3); } else if (n === 'extra') { snd.play('whistle3'); banner('골든골', '먼저 넣는 팀이 이깁니다', 3); }
     else if (n === 'end') { snd.play('whistle3'); snd.play('cheer'); setTimeout(finish, 1600); }
@@ -95,16 +98,19 @@ $('again').onclick = () => { if (mode === 'host') { const seed = Date.now() % 1e
 
 // ---- 팀 고르기
 let pickStep = 0, pickSel = opt.team;
-const grid = $('grid'); for (const t of TEAMS) { const b = document.createElement('button'); b.className = 'team'; b.dataset.id = t.id; b.innerHTML = `<img src="${flagUrl(t.id)}" alt=""><span>${t.name}</span>`; grid.append(b); }
+const grid = $('grid'), flags = {}, flagOf = id => flags[id] || (flags[id] = flagUrl(id));
+function gridFill() { grid.textContent = ''; grid.classList.toggle('club', opt.kind === 'club'); for (const t of pool()) { const b = document.createElement('button'); b.className = 'team'; b.dataset.id = t.id; b.innerHTML = `<img src="${flagOf(t.id)}" alt=""><span>${t.name}</span>`; grid.append(b); } }
+gridFill();
 grid.onclick = e => { const b = e.target.closest('.team'); if (!b || b.classList.contains('taken')) return; pickSel = b.dataset.id; pickDraw(); };
 function pickDraw() {
   const second = pickStep === 1; $('pickTitle').textContent = mode === 'local' ? (second ? '오른쪽 팀 고르기 (방향키)' : '왼쪽 팀 고르기 (WASD)') : second ? '상대 팀 고르기' : '내 팀 고르기'; $('pickAny').style.display = second && mode === 'solo' ? '' : 'none';
   for (const b of grid.children) { b.classList.toggle('on', b.dataset.id === pickSel); b.classList.toggle('taken', second && b.dataset.id === ids[0]); }
-  const t = teamById(pickSel), bar = (n, v) => `<span>${n}</span><i><b style="width:${(v - 70) * 4}%"></b></i>`; $('pickInfo').innerHTML = `<img src="${flagUrl(t.id)}"><b style="font-size:20px">${t.name}</b><div class="bars">${bar('공격', t.att)}${bar('수비', t.def)}${bar('속도', t.spd)}</div>`;
+  const t = teamById(pickSel), bar = (n, v) => `<span>${n}</span><i><b style="width:${(v - 70) * 4}%"></b></i>`; $('pickInfo').innerHTML = `<img src="${flagOf(t.id)}"><b style="font-size:20px">${t.name}</b><div class="bars">${bar('공격', t.att)}${bar('수비', t.def)}${bar('속도', t.spd)}</div>`;
+  const xi = lineup(t.id, opt.size); $('squad').innerHTML = xi ? xi.map(p => `<span><b>${p[0]}</b> ${p[2]}</span>`).join('') : ''; $('src').style.display = xi ? '' : 'none';
 }
-function pickOpen(step) { pickStep = step; if (step === 1 && pickSel === ids[0]) pickSel = TEAMS.find(t => t.id !== ids[0]).id; pickDraw(); show('teams'); }
+function pickOpen(step) { pickStep = step; const k = CLUBS.some(t => t.id === pickSel) ? 'club' : 'nat'; if (k !== opt.kind) { opt.kind = k; for (const b of $('kind').children) b.classList.toggle('on', b.dataset.v === k); gridFill(); } if (step === 1 && pickSel === ids[0]) pickSel = pool().find(t => t.id !== ids[0]).id; pickDraw(); show('teams'); }
 $('pickBack').onclick = () => { if (pickStep === 1) { pickSel = ids[0]; pickOpen(0); } else { net.close(); show('home'); } };
-$('pickAny').onclick = () => { const l = TEAMS.filter(t => t.id !== ids[0]); pickSel = l[Math.random() * l.length | 0].id; $('pickOk').onclick(); };
+$('pickAny').onclick = () => { const l = pool().filter(t => t.id !== ids[0]); pickSel = l[Math.random() * l.length | 0].id; $('pickOk').onclick(); };
 $('pickOk').onclick = () => {
   if (pickStep === 0) { ids[0] = pickSel; opt.team = pickSel; save(); if (mode === 'solo' || mode === 'local') return pickOpen(1); if (mode === 'host') return hostOpen(); return guestJoin(); }
   ids[1] = pickSel; cfg = { size: opt.size, minutes: opt.minutes }; start();
@@ -119,11 +125,11 @@ const net = createNet({
   onOpen: code => { if (net.isHost) { $('code').textContent = code; $('lobbyNote').textContent = '친구가 이 번호로 들어오기를 기다립니다'; } else $('lobbyNote').textContent = '방에 들어왔습니다. 시작을 기다립니다'; },
   onMsg: (id, m) => {
     if (net.isHost) {
-      if (m.t === 'join') { if (guestId && guestId !== id) return net.to(id, { t: 'full' }); guestId = id; guestTeam = m.team; $('lobbyNote').innerHTML = `친구가 들어왔습니다 · <b>${teamById(m.team).name}</b>`; $('lobbyGo').style.display = ''; if (running && !demoOn && mode === 'host') net.to(id, { t: 'start', size: cfg.size, minutes: cfg.minutes, ids, seed: 1 }); }
+      if (m.t === 'join') { if (guestId && guestId !== id) return net.to(id, { t: 'full' }); guestId = id; guestTeam = teamById(m.team).id; $('lobbyNote').innerHTML = `친구가 들어왔습니다 · <b>${teamById(guestTeam).name}</b>`; $('lobbyGo').style.display = ''; if (running && !demoOn && mode === 'host') net.to(id, { t: 'start', size: cfg.size, minutes: cfg.minutes, ids, seed: 1 }); }
       else if (m.t === 'i' && id === guestId) { const o = inp[1]; o.mx = clamp(+m.x || 0, -1, 1); o.mz = clamp(+m.z || 0, -1, 1); o.pass = !!m.a; o.shoot = !!m.b; }
     } else {
       if (m.t === 'start') { ids = m.ids; cfg = { size: m.size, minutes: m.minutes }; mode = 'guest'; start(); }
-      else if (m.t === 's') { snaps.push({ at: performance.now(), d: m.d }); if (snaps.length > 30) snaps.shift(); events(m.d.e); }
+      else if (m.t === 's') { snaps.push({ at: performance.now(), d: m.d }); if (snaps.length > 30) snaps.shift(); events(m.d.e, m.d.s[9]); }
       else if (m.t === 'full') { net.close(); $('lobbyNote').textContent = '이미 두 사람이 하고 있는 방입니다'; }
     }
   },
@@ -151,6 +157,7 @@ function hud() {
   // 누르고 있는 힘
   const t = me[0], hm = S.hum[t], g = $('gauge'), v = hm.sT >= 0 ? clamp(.3 + hm.sT / .75, .3, 1) : hm.pT >= .22 ? clamp((hm.pT - .22) / .6, .05, 1) : 0, c = S.ctrl[t];
   if (v > 0 && c >= 0) { const [x, y] = look.toScreen(S.P[c].x, 2.6, S.P[c].z); g.style.display = 'block'; g.style.left = x + 'px'; g.style.top = y + 'px'; g.firstChild.style.width = v * 100 + '%'; } else g.style.display = 'none';
+  if (mode !== 'local') { const w = nameOf(c), s = w ? w[0] + ' ' + w[2] : ''; if (s !== whoNow) { whoNow = s; const e = $('who'); e.textContent = s; e.style.display = s ? 'block' : 'none'; } }
   if (touch) { const own = S.ball.owner >= 0 ? S.P[S.ball.owner].team : -1, att = own === t || (own < 0 && S.recv >= 0 && S.P[S.recv].team === t); if (hud.att !== att) { hud.att = att; $('bPass').innerHTML = att ? '패스' : '선수<br>바꾸기'; $('bShoot').textContent = att ? '슛' : '태클'; } }
 }
 const rcSize = () => { const h = clamp(innerHeight * .15, 56, 120); rc.style.height = h + 'px'; rc.style.width = h * 1.6 + 'px'; }; addEventListener('resize', rcSize); rcSize();

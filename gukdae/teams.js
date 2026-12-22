@@ -1,3 +1,4 @@
+import { CLUBS } from './clubs.js';
 // 국가대표 팀: 이름, 유니폼 색, 능력치(공격·수비·속도), 국기 그리기
 // kit: [윗옷, 무늬색, 바지, 양말, 무늬(0 민무늬, 1 세로줄, 2 바둑판, 3 가로띠)]
 export const TEAMS = [
@@ -26,7 +27,15 @@ export const TEAMS = [
   { id: 'KSA', name: '사우디', att: 79, def: 79, spd: 84, home: ['#0b7a48', '#f4f5f7', '#0b7a48', '#0b7a48', 0], away: ['#f4f5f7', '#0b7a48', '#f4f5f7', '#f4f5f7', 0] },
   { id: 'DEN', name: '덴마크', att: 84, def: 85, spd: 85, home: ['#c8102e', '#f4f5f7', '#f4f5f7', '#c8102e', 0], away: ['#f4f5f7', '#c8102e', '#c8102e', '#f4f5f7', 0] },
 ];
-export const teamById = id => TEAMS.find(t => t.id === id) || TEAMS[0];
+export const ALL = [...TEAMS, ...CLUBS];
+export const teamById = id => ALL.find(t => t.id === id) || TEAMS[0];
+// 클럽의 선발 명단: 자리마다 [등번호, 자리, 이름]. 국가대표는 실명이 없어 null
+// 실제 선발 기록이 아니라, 이름난 선수 먼저·번호 낮은 순으로 고른 어림이다
+export function lineup(id, n) {
+  const c = CLUBS.find(t => t.id === id); if (!c) return null;
+  const need = n === 7 ? [0, 1, 1, 2, 2, 2, 3] : [0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3], used = new Set(), by = [...c.squad].sort((a, b) => b[3] - a[3] || a[0] - b[0]);
+  return need.map(pos => { const p = by.find(q => q[1] === pos && !used.has(q)) || by.find(q => q[1] !== 0 && !used.has(q)); used.add(p); return p; });
+}
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const far = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
 // 두 팀 옷 색이 비슷하면 뒤 팀이 원정 옷을 입는다
@@ -65,5 +74,12 @@ const FLAG = {
   KSA(g, w, h) { g.fillStyle = '#006c35'; g.fillRect(0, 0, w, h); g.fillStyle = W; g.fillRect(w * .28, h * .66, w * .44, h * .05); g.fillRect(w * .3, h * .3, w * .4, h * .06); g.fillRect(w * .34, h * .42, w * .32, h * .06); },
   DEN(g, w, h) { g.fillStyle = '#c8102e'; g.fillRect(0, 0, w, h); cross(g, w, h, W, h * .14, .36); },
 };
-export function drawFlag(g, id, w, h) { g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); (FLAG[id] || FLAG.KOR)(g, w, h); g.restore(); }
+// 클럽은 실제 문장 대신 옷 색과 약자로 만든 표지
+function badge(g, c, w, h) {
+  const [a, b, , , pat] = c.home; g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b;
+  if (pat === 1) for (let i = 0; i < 6; i += 2) g.fillRect(w * (i + 1) / 7, 0, w / 7, h); else if (pat === 3) g.fillRect(0, h * .36, w, h * .28); else g.fillRect(0, h * .84, w, h * .16);
+  const dark = rgb(a).reduce((x, y) => x + y) < 380; g.font = `900 ${h * .5}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = h * .1; g.strokeStyle = dark ? '#0c1220' : '#ffffff'; g.fillStyle = dark ? '#ffffff' : '#12151c';
+  g.strokeText(c.id, w / 2, h * .46, w * .86); g.fillText(c.id, w / 2, h * .46, w * .86);
+}
+export function drawFlag(g, id, w, h) { g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); const c = CLUBS.find(t => t.id === id); if (c) badge(g, c, w, h); else (FLAG[id] || FLAG.KOR)(g, w, h); g.restore(); }
 export function flagUrl(id, w = 180, h = 120) { const c = document.createElement('canvas'); c.width = w; c.height = h; drawFlag(c.getContext('2d'), id, w, h); return c.toDataURL(); }

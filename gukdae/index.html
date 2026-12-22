@@ -24,6 +24,11 @@ h2{margin:0;font-size:clamp(20px,4.4vh,30px);font-weight:800}
 .seg{display:flex;background:#18223a;border-radius:10px;padding:3px}
 .seg button{padding:8px 13px;border-radius:8px;background:none;font-size:15px;font-weight:700;color:#9fb0c8}
 .seg button.on{background:#f3f5f8;color:#0c1220}
+#grid.club{grid-template-columns:repeat(9,1fr)}#grid.club .team{font-size:12px;line-height:1.2;word-break:keep-all}#grid.club .team img{width:min(100%,66px,10.5vh)}
+#squad{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;max-width:980px;font-size:12.5px;color:#c8d3e3}#squad b{color:#ffe24a;font-variant-numeric:tabular-nums}
+#src{font-size:11px;color:#7f90aa}
+#who{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 48px);left:max(12px,env(safe-area-inset-left));background:rgba(9,14,26,.82);border-radius:8px;padding:4px 10px;font-weight:800;font-size:15px;color:#ffe24a;display:none}
+@media (max-height:520px){#grid.club{grid-template-columns:repeat(12,1fr);gap:4px}#grid.club .team{padding:4px 2px;font-size:10.5px;gap:2px;border-radius:8px}#grid.club .team img{width:min(100%,42px)}#src{display:none!important}#squad{font-size:11px;gap:1px 9px}#teams{gap:6px}#teams h2{font-size:18px;margin:0}#teams{justify-content:flex-start}#teams>.row:last-child{order:-1}#teams .big{padding:7px 22px;font-size:16px;min-width:0}#pickInfo{gap:12px;font-size:13px}#pickInfo b{font-size:16px!important}}
 #grid{display:grid;grid-template-columns:repeat(8,1fr);gap:min(8px,1.4vh);width:min(100%,980px)}
 @media (max-aspect-ratio:1/1){#grid{grid-template-columns:repeat(4,1fr)}}
 .team{display:flex;flex-direction:column;align-items:center;gap:min(5px,1vh);padding:min(8px,1.4vh) 4px;border-radius:10px;background:#18223a;font-size:13px;font-weight:700;border:2px solid transparent}
@@ -83,10 +88,11 @@ input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:ce
   <button class="pad" id="bPass">패스</button>
   <button class="pad" id="bShoot">슛</button>
   <div id="keys"></div>
+  <div id="who"></div>
 </div>
 
 <div class="screen" id="home">
-  <h1>국대축구<small>버튼 두 개로 하는 국가대표 축구</small></h1>
+  <h1>국대축구<small>버튼 두 개로 하는 국가대표 · 클럽 축구</small></h1>
   <div class="row">
     <button class="big" data-mode="solo">혼자 하기<small>컴퓨터와 겨루기</small></button>
     <button class="big alt" data-mode="host">친구와 · 방 만들기<small>각자 폰이나 PC로</small></button>
@@ -104,8 +110,11 @@ input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:ce
 
 <div class="screen" id="teams">
   <h2 id="pickTitle">내 팀 고르기</h2>
+  <div class="seg" data-opt="kind" id="kind"><button data-v="nat">국가대표</button><button data-v="club">클럽</button></div>
   <div id="grid"></div>
   <div id="pickInfo"></div>
+  <div id="squad"></div>
+  <div id="src" style="display:none">2026–27 챔피언스리그 본선 · 명단 위키백과 2026-12-22 · 선발은 어림</div>
   <div class="row"><button class="big alt" id="pickBack">뒤로</button><button class="big alt" id="pickAny" style="display:none">아무 팀</button><button class="big" id="pickOk">이 팀으로</button></div>
 </div>
 
