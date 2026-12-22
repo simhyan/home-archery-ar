@@ -1,6 +1,7 @@
 // 야구·축구·농구가 함께 쓰는 뼈대: 경기장에 선 선수 그림, 공, 화면 위 표시, 두 사람이 번갈아 하는 대결의 진행과 통신.
 // 방장 폰이 판정한다. 공격(던지기·차기)과 수비(치기·막기)는 각자 폰에서 시각을 재어 보내므로 통신이 조금 늦어도 공평하다.
 import * as THREE from 'three';
+import {capPR} from './gq.js';
 import {createSportSound} from './sport-sound.js';
 import {createBaseball} from './baseball.js';
 import {createSoccer} from './soccer.js';
@@ -86,7 +87,7 @@ export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}
     else if(phase==='a'&&R&&(cur.shown||0)>R.show){if(isHost)next()}}
 
   // ---------- 매 화면 ----------
-  function size(){W=innerWidth;H=innerHeight;const d=Math.min(2,devicePixelRatio||1);if(cvs.width!==Math.round(W*d)||cvs.height!==Math.round(H*d)){cvs.width=Math.round(W*d);cvs.height=Math.round(H*d)}g2.setTransform(d,0,0,d,0,0)}
+  function size(){W=innerWidth;H=innerHeight;const d=Math.max(.4,Math.min(2,devicePixelRatio||1,capPR(W,H)));if(cvs.width!==Math.round(W*d)||cvs.height!==Math.round(H*d)){cvs.width=Math.round(W*d);cvs.height=Math.round(H*d)}g2.setTransform(d,0,0,d,0,0)}
   function update(dt,o){photo=o.photo;if(!on){if(root.visible&&!hushed)root.visible=false;return}lights.forEach(l=>l.visible=false);T+=dt;
     if(cur.duel&&isHost&&!hushed)hostStep(dt);if(cur.env)cur.env.visible=!photo;size();g2.clearRect(0,0,W,H);
     const p=R&&phase==='a'&&T>=cur.len(A)?R:null;cur.update(dt,{T,phase,a:A,r:p,pre:phase==='a'?R:null,d:view,host:isHost,commit(){if(R?.next)view=R.next},left:phase==='t'&&view&&view.att===me&&!isCpu(me)?CLOCK-T:99});

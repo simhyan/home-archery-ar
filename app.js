@@ -28,7 +28,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.domElement.className='gl';$('ui').before(renderer.domElement);
 // 4K 수준: 폰은 화면 본래 해상도, PC는 4K까지 그린다. 느려지면 스스로 낮추고 나아지면 다시 올린다
 const TOUCHY=matchMedia('(pointer:coarse)').matches,LV=[1,.87,.75,.65,.56,.48];let lv=0,fAcc=0,fN=0,fGood=0;
-const basePR=()=>{const dp=devicePixelRatio||1,w=innerWidth||1280,h=innerHeight||720;return Math.max(1,Math.min(TOUCHY?Math.min(dp,3.5):Math.max(dp,2),capPR(w,h)))};   // 고른 화질(1080·2K·4K)만큼만 그린다
+const basePR=()=>{const dp=devicePixelRatio||1,w=innerWidth||1280,h=innerHeight||720;return Math.max(.4,Math.min(TOUCHY?Math.min(dp,3.5):Math.max(dp,2),capPR(w,h)))};   // 고른 화질(1080·2K·4K)만큼만 그린다
 const applyPR=()=>{const b=basePR(),p=Math.max(Math.min(b,2),b*LV[lv]);   // 아무리 느려도 예전 화질(2배) 아래로는 내리지 않는다
   Q.pr=p;if(Math.abs(renderer.getPixelRatio()-p)>.01){renderer.setPixelRatio(p);if(!renderer.xr.isPresenting)renderer.setSize(innerWidth,innerHeight,false)}};
 const pace=dt=>{if(renderer.xr.isPresenting||document.hidden||!dt)return;fAcc+=dt;fN++;if(fAcc<1.5)return;const ms=fAcc/fN*1000;fAcc=fN=0;

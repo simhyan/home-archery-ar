@@ -1,7 +1,7 @@
 // 모험 0.2.0 — 걸어 다니며 찾고, 도구를 얻어 막힌 길을 여는 작은 세계
 import * as THREE from 'three';
-import { mountBar } from './gq.js';
-mountBar(document.getElementById('gqBar'), { pick: false });
+import { capPR, onQuality, mountBar } from './gq.js';
+mountBar(document.getElementById('gqBar'), { max: '1080' });
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as M from './models.js';
 import * as N from './models2.js';
@@ -17,8 +17,9 @@ const SAVE = 'moheom-save-2';
 // ───────── 그리기 바탕
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-let pixelRatio = Math.min(devicePixelRatio, 2);
+let pixelRatio = Math.min(devicePixelRatio, 2, capPR());   // 고른 화질만큼만 그린다
 renderer.setPixelRatio(pixelRatio);
+onQuality(() => { pixelRatio = Math.min(devicePixelRatio, 2, capPR()); renderer.setPixelRatio(pixelRatio); resize(); });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = .95;
@@ -948,7 +949,7 @@ function frame(now) {
   if (hero.mesh) tick(dt);
   renderer.render(scene, camera);
   // 폰이 버거워하면 그림자와 해상도를 낮춘다
-  if (G.mode === 'play' && raw < .2) { slowT += raw; slowN++; if (slowN >= 90) { const avg = slowT / slowN; slowT = slowN = 0; if (avg > .03) { if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - .5); renderer.setPixelRatio(pixelRatio); resize(); } else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sun.castShadow = false; } } } }
+  if (G.mode === 'play' && raw < .2) { slowT += raw; slowN++; if (slowN >= 90) { const avg = slowT / slowN; slowT = slowN = 0; if (avg > .03) { if (pixelRatio > 1) { pixelRatio = Math.max(Math.min(1, capPR()), pixelRatio - .5); renderer.setPixelRatio(pixelRatio); resize(); } else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sun.castShadow = false; } } } }
 }
 requestAnimationFrame(frame);
 setInterval(() => { if (G.mode === 'play') save(); }, 15000);

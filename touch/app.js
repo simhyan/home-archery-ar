@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {mountBar} from './gq.js';
+import {capPR,onQuality,mountBar} from './gq.js';
 import {createNet} from './net.js';
 import {V,FACE_R,BUTT_R,FACE_Z,COLORS,RING,drawFace,makeTarget,makeArrow,makeBow} from './models.js';
 import {makeScope} from './scope.js';
@@ -27,7 +27,8 @@ const SIZES={big:1,small:.5};
 
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.domElement.className='gl';$('ui').before(renderer.domElement);
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const basePR=()=>Math.max(.4,Math.min(devicePixelRatio||1,2,capPR()));   // 고른 화질만큼만 그린다
+renderer.setPixelRatio(basePR());
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(38,1,.02,260);
 const sky=new THREE.HemisphereLight(0xffffff,0x9a9a88,2.2);scene.add(sky);
 const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(2,6,4);scene.add(sun);
@@ -50,7 +51,7 @@ const sport=createSport({imp,scene,camera,lights:[sky,sun],getAc:()=>ac,buzz:n=>
   send(m){if(m.t==='fin')send(G.tr?{t:'mfin',id:sport.round,r:m.r}:m);else if(!net.isHost)net.send(m);else if(m.t==='qs')net.all(m);else toJudge(myNo(),m)},
   el:{root:$('sp'),cv:$('spCv'),top:$('spTop'),say:$('spSay'),pow:$('spPow'),hit:$('spHit'),net:()=>S.kind==='net',bot:i=>isBot(G,i),off:i=>!!G.players[i]?.off,name:i=>G.players[i]?(mine(G.players[i])?'나':nm(G.players[i])):'컴퓨터'}});
 bow.add(siege.gun);scene.add(target,bow,range.g,fair.g,confetti.mesh);
-function resize(){arch.position.x=innerHeight>innerWidth?-.03:0;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
+function resize(){arch.position.x=innerHeight>innerWidth?-.03:0;renderer.setPixelRatio(basePR());renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
   camera.fov=S.mode&&sg()?(innerHeight>innerWidth?62:40):S.mode&&!flatOn()?innerHeight>innerWidth?44:30:38;camera.updateProjectionMatrix()}
 
 // ---------- 상태 ----------
@@ -568,6 +569,6 @@ function timer(dt,s){if(G.phase==='play'&&ffa()){ // 동시에 쏠 때는 방장
     if(S.tl<=0&&!flights.length&&!S.up){S.up=true;S.pull=null;S.draw=0;sound('win');send({t:'timeup'})}}
   const t=String(Math.ceil(S.tl)),e=$('clock');if(e.textContent!==t)e.textContent=t;e.classList.toggle('low',S.tl<=5&&!cleared(G))}
 
-addEventListener('resize',resize);mountBar($('gqBar'),{pick:false});range.g.visible=fair.g.visible=false;resize();renderer.setAnimationLoop(tick);
+addEventListener('resize',resize);mountBar($('gqBar'),{max:'1080'});onQuality(resize);range.g.visible=fair.g.visible=false;resize();renderer.setAnimationLoop(tick);
 window.game={tc,set,range,fair,look,siege,omok,race,cannon,sport,think,S,mover,bal,booth,get G(){return G},get flights(){return flights},get stuck(){return stuck},target,faceCenter,net,shoot,THREE};
 {const r=new URLSearchParams(location.search).get('room')||'';if(/^\d{5}$/.test(r)){S.kind='net';S.list=false;$('code').value=r;lobby();if($('n1').value)$('jn').click();else $('roomMsg').textContent='이름을 넣고 들어가기를 누르세요. 안 넣어도 됩니다.'}else lobby()}
