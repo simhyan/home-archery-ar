@@ -14,10 +14,10 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
   const F = FORMATS[size], HL = F.L / 2, HW = F.W / 2;
   let rs = seed >>> 0 || 1; const rnd = () => { rs = (rs * 1664525 + 1013904223) >>> 0; return rs / 4294967296; }, gauss = () => (rnd() + rnd() + rnd() - 1.5) * 1.15;
   const P = [];
-  for (let t = 0; t < 2; t++) for (let s = 0; s < F.n; s++) P.push({ i: P.length, team: t, slot: s, gk: s === 0, num: F.nums[s], hx: F.form[s][0], hz: F.form[s][1] * (t ? -1 : 1), x: 0, z: 0, vx: 0, vz: 0, dir: t ? Math.PI : 0, act: '', actT: 0, cd: 0, tcd: 0, think: rnd() * .3, held: 0, tx: 0, tz: 0, side: 0 });
+  for (let t = 0; t < 2; t++) for (let s = 0; s < F.n; s++) P.push({ i: P.length, team: t, slot: s, gk: s === 0, num: F.nums[s], hx: F.form[s][0], hz: F.form[s][1] * (t ? -1 : 1), x: 0, z: 0, vx: 0, vz: 0, dir: t ? Math.PI : 0, act: '', actT: 0, cd: 0, tcd: 0, think: rnd() * .3, held: 0, tx: 0, tz: 0, side: 0, pcd: 0, run: false });
   const S = { F, P, size, human, t: 0, len: minutes * 30, half: 1, phase: 'kickoff', phT: 1.8, score: [0, 0], scorer: -1,
     ball: { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, owner: -1, last: -1, lastTeam: 0, shot: 0 }, ctrl: [-1, -1], recv: -1, land: null, ev: [],
-    hum: [0, 1].map(() => ({ pT: -1, sT: -1, pass: false, shoot: false, buf: null, sw: 0 })), restart: null, clock: 0 };
+    hum: [0, 1].map(() => ({ pT: -1, sT: -1, pass: false, shoot: false, push: false, shield: false, st: 1, tired: false, buf: null, sw: 0 })), restart: null, clock: 0 };
   const B = S.ball, sg = t => t ? -1 : 1, k = t => { const r = teams[t]; return { att: (r.att - 70) / 25, def: (r.def - 70) / 25, spd: 1 + (r.spd - 82) * .004 }; }, K = [k(0), k(1)];
   const ai = t => human[t] ? DIFF[1] : DIFF[diff];
   const ev = (n, a) => S.ev.push(a === undefined ? [n] : [n, a]);
@@ -76,6 +76,18 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     if (p.tcd > 0 || p.act) return; const dx = B.x - p.x, dz = B.z - p.z, d = hyp(dx, dz); if (d < 5 && d > .01) p.dir = Math.atan2(dz, dx);
     p.act = 'tackle'; p.actT = .42; p.tcd = 1; ev('slide');
   }
+  // 몸싸움: 어깨로 밀어 공을 떨어뜨린다. 수비력과 상대 공격력으로 이길 확률이 정해진다
+  function charge(p) {
+    if (p.pcd > 0 || p.act || p.gk) return; let o = null, bd = 1.7;
+    for (const q of team(1 - p.team)) { if (q.gk || q.act === 'down') continue; const d = hyp(q.x - p.x, q.z - p.z) - (B.owner === q.i ? .5 : 0); if (d < bd) { bd = d; o = q; } }
+    p.act = 'push'; p.actT = .32; p.pcd = .9; ev('push');
+    if (!o) { p.vx += Math.cos(p.dir) * 2.5; p.vz += Math.sin(p.dir) * 2.5; return; }
+    let dx = o.x - p.x, dz = o.z - p.z; const d = hyp(dx, dz) || 1; dx /= d; dz /= d; p.dir = Math.atan2(dz, dx); p.vx += dx * 3; p.vz += dz * 3;
+    const has = B.owner === o.i, sh = has && human[o.team] && S.ctrl[o.team] === o.i && S.hum[o.team].shield;
+    const win = .52 + (K[p.team].def - K[o.team].att) * .25 + (has ? 0 : .2) - (sh ? .27 : 0) + (o.run ? .1 : 0);
+    if (rnd() < win) { o.act = 'stun'; o.actT = .45; o.cd = .55; o.vx += dx * 3.5; o.vz += dz * 3.5; if (has) { B.owner = -1; B.vx = o.vx * .4 + dx * 2.5 + (rnd() - .5) * 2; B.vz = o.vz * .4 + dz * 2.5 + (rnd() - .5) * 2; B.vy = 0; p.cd = .12; S.recv = -1; S.land = null; } ev('tackle'); }
+    else { p.act = 'stun'; p.actT = .38; p.vx -= dx * 2.5; p.vz -= dz * 2.5; }
+  }
   function switchTo(t) {
     const c = P[S.ctrl[t]], h = S.hum[t]; let m = nearest(t, B.x + B.vx * .3, B.z + B.vz * .3, -1);
     if (m === c) { const o = nearest(t, B.x - sg(t) * 6, B.z, c.i); if (o && hyp(o.x - B.x, o.z - B.z) < 22) m = o; }
@@ -98,12 +110,18 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     if (I.shoot && !h.shoot) { if (attack || !live) h.sT = 0; else if (own < 0 && hyp(B.x - P[S.ctrl[t]].x, B.z - P[S.ctrl[t]].z) < 1.9 && B.y < 2.1) h.sT = 0; else { tackle(P[S.ctrl[t]]); h.sT = -1; } }
     if (h.pT >= 0) { if (I.pass) h.pT += dt; if (!I.pass || h.pT > .95) { act(t, h.pT < .22 ? 'g' : 'l', clamp((h.pT - .22) / .6, 0, 1), mx, mz); h.pT = -1; } }
     if (h.sT >= 0) { if (I.shoot) h.sT += dt; if (!I.shoot || h.sT > .85) { act(t, 's', clamp(.3 + h.sT / .75, .3, 1), mx, mz); h.sT = -1; } }
-    h.pass = !!I.pass; h.shoot = !!I.shoot; if (h.sw > 0) h.sw -= dt;
+    const cp = P[S.ctrl[t]], mine = B.owner === cp.i;
+    if (I.push && !h.push && live && !mine) charge(cp); h.shield = !!I.push && mine;
+    const moving = hyp(mx, mz) > .3, run = !!I.run && moving && !h.tired && !h.shield && live; cp.run = run;
+    h.st = clamp(h.st + (run ? -.2 : moving ? .09 : .16) * dt, 0, 1); if (h.st <= 0) h.tired = true; else if (h.st > .3) h.tired = false;
+    for (const q of team(t)) if (q !== cp) q.run = false;
+    h.pass = !!I.pass; h.shoot = !!I.shoot; h.push = !!I.push; if (h.sw > 0) h.sw -= dt;
     if (h.buf) { h.buf.t -= dt; const p = P[S.ctrl[t]]; if (h.buf.t <= 0) h.buf = null; else if (B.owner === p.i && live) { const b = h.buf; h.buf = null; act(t, b.kind, b.pow, mx || b.mx, mz || b.mz); } }
   }
 
   function seek(p, x, z, sp, slow = 1.2) { const dx = x - p.x, dz = z - p.z, d = hyp(dx, dz); if (d < .15) { p.tx = p.tz = 0; return; } const v = sp * Math.min(1, d / slow); p.tx = dx / d * v; p.tz = dz / d * v; }
-  const maxSp = p => RUN * K[p.team].spd * (human[p.team] ? 1 : ai(p.team).sp) * (B.owner === p.i ? .94 : 1) * (p.gk ? .8 : 1);
+  const isCtrl = p => human[p.team] && S.ctrl[p.team] === p.i;
+  const maxSp = p => RUN * K[p.team].spd * (human[p.team] ? 1 : ai(p.team).sp) * (B.owner === p.i ? .94 : 1) * (p.gk ? .8 : 1) * (isCtrl(p) ? (p.run ? 1.13 : S.hum[p.team].shield ? .66 : .9) : 1);
   function ballAt(t) { return { x: B.x + B.vx * t, z: B.z + B.vz * t }; }
 
   function brainCarrier(p, dt) {
@@ -162,7 +180,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
               const gx = -s * HL, ex = gx - B.x, ez = -B.z, e = hyp(ex, ez) || 1; seek(p, B.x + ex / e * 3.2, B.z + ez / e * 3.2, sp * .93); continue;
             }
             const d = hyp(B.x - p.x, B.z - p.z); seek(p, bp.x, bp.z, sp, .3);
-            p.think -= dt; if (d < 1.9 && p.think <= 0) { p.think = .4; if (own >= 0 && rnd() < A.tk) tackle(p); } continue;
+            p.think -= dt; if (d < 1.9 && p.think <= 0) { p.think = .4; if (own >= 0 && rnd() < A.tk) tackle(p); else if (own >= 0 && d < 1.4 && rnd() < A.tk * .6) charge(p); } continue;
           } else if (rank === 1) { const gx = -s * HL, ex = gx - B.x, ez = -B.z, e = hyp(ex, ez) || 1; seek(p, B.x + ex / e * 7, B.z + ez / e * 7, sp * .9); continue; }
         }
         if (S.restart && S.phase === 'dead' && p.team !== S.restart.team) { const d = hyp(p.x - B.x, p.z - B.z); if (d < 7) { fx = (p.x + (p.x - B.x) / (d || 1) * 4) * s; fz = p.z + (p.z - B.z) / (d || 1) * 4; } }
@@ -173,7 +191,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
 
   function movePlayers(dt, inp) {
     for (const p of P) {
-      if (p.cd > 0) p.cd -= dt; if (p.tcd > 0) p.tcd -= dt; if (B.owner === p.i) p.held += dt;
+      if (p.cd > 0) p.cd -= dt; if (p.tcd > 0) p.tcd -= dt; if (p.pcd > 0) p.pcd -= dt; if (B.owner === p.i) p.held += dt;
       const hum = human[p.team] && S.ctrl[p.team] === p.i && !p.gk, I = hum ? inp[p.team] || {} : null;
       if (hum && S.phase !== 'goal') { const m = hyp(I.mx || 0, I.mz || 0), sp = maxSp(p); if (m > .12) { const k = Math.min(1, m) / m; p.tx = I.mx * k * sp; p.tz = I.mz * k * sp; } else if (S.recv === p.i && B.owner < 0) { const q = S.land && B.y > .5 ? S.land : ballAt(.25); seek(p, q.x, q.z, sp, .4); } else p.tx = p.tz = 0; }
       else if (hum) p.tx = p.tz = 0;
@@ -192,7 +210,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     S.restart = { kind, team: t, x, z, taker: taker.i }; S.phase = 'dead'; S.phT = kind === 'in' ? 1.3 : 1.9; S.recv = -1; S.land = null; ev('whistle'); ev('out', kind);
     for (const h of S.hum) h.buf = null;
   }
-  function goal(t) { S.score[t]++; S.scorer = B.lastTeam === t ? B.last : -1; S.phase = 'goal'; S.phT = 5.2; S.kickTeam = 1 - t; ev('goal', t); for (const p of P) if (p.team === t && !p.gk) { p.act = 'cheer'; p.actT = 5; } }
+  function goal(t) { S.score[t]++; S.scorer = B.lastTeam === t ? B.last : -1; S.phase = 'goal'; S.phT = 3.6; S.kickTeam = 1 - t; ev('goal', t); for (const p of P) if (p.team === t && !p.gk) { p.act = 'cheer'; p.actT = 5; } }
   function overLine(s, zc, yc) {
     const def = s > 0 ? 1 : 0;
     if (Math.abs(zc) < F.gw / 2 - BR && yc < F.gh - BR) { goal(1 - def); return; }
@@ -242,7 +260,8 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     for (const q of team(1 - o.team)) {
       if (q.cd > 0 || q.act === 'down' || q.act === 'stun' || q.gk) continue; const d = hyp(q.x - B.x, q.z - B.z), tk = q.act === 'tackle';
       if (d > (tk ? 1.1 : .75)) continue; const hq = human[q.team] && S.ctrl[q.team] === q.i;
-      if (!tk && rnd() > (hq ? 4.5 : human[q.team] ? 1 : human[o.team] ? ai(q.team).st : 2.3) * dt) continue;
+      const guard = isCtrl(o) ? (S.hum[o.team].shield ? .3 : o.run ? 1.35 : 1) : 1;
+      if (!tk && rnd() > (hq ? 4.5 : human[q.team] ? 1 : human[o.team] ? ai(q.team).st : 2.3) * guard * dt) continue;
       o.act = 'stun'; o.actT = .5; o.cd = .6; own(q); ev('tackle'); return;
     }
   }
@@ -277,16 +296,16 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
 }
 
 // 다른 폰으로 보낼 만큼만 줄인 모습
-const ACT = ['', 'kick', 'tackle', 'down', 'stun', 'dive', 'cheer'], PH = ['kickoff', 'play', 'goal', 'dead', 'half', 'end'];
+const ACT = ['', 'kick', 'tackle', 'down', 'stun', 'dive', 'cheer', 'push'], PH = ['kickoff', 'play', 'goal', 'dead', 'half', 'end'];
 const r2 = v => Math.round(v * 100) / 100;
 export function pack(S) {
   const a = []; for (const p of S.P) a.push(r2(p.x), r2(p.z), r2(p.dir), ACT.indexOf(p.act) + (p.side < 0 ? 10 : 0), r2(p.actT));
-  const b = S.ball; return { p: a, b: [r2(b.x), r2(b.y), r2(b.z), b.owner], s: [S.score[0], S.score[1], r2(S.t), S.half, PH.indexOf(S.phase), r2(S.phT), S.ctrl[0], S.ctrl[1], S.recv, S.scorer], h: S.hum.map(h => [r2(h.pT), r2(h.sT)]), e: S.ev.slice() };
+  const b = S.ball; return { p: a, b: [r2(b.x), r2(b.y), r2(b.z), b.owner], s: [S.score[0], S.score[1], r2(S.t), S.half, PH.indexOf(S.phase), r2(S.phT), S.ctrl[0], S.ctrl[1], S.recv, S.scorer], h: S.hum.map(h => [r2(h.pT), r2(h.sT), r2(h.st)]), e: S.ev.slice() };
 }
-export function blank(size, len) { const F = FORMATS[size], P = []; for (let t = 0; t < 2; t++) for (let s = 0; s < F.n; s++) P.push({ i: P.length, team: t, slot: s, gk: s === 0, num: F.nums[s], x: 0, z: 0, vx: 0, vz: 0, dir: 0, act: '', actT: 0, side: 0 }); return { F, P, size, len, t: 0, half: 1, phase: 'kickoff', phT: 1, score: [0, 0], scorer: -1, ball: { x: 0, y: .11, z: 0, owner: -1 }, ctrl: [-1, -1], recv: -1, hum: [{ pT: -1, sT: -1 }, { pT: -1, sT: -1 }], ev: [], clock: 0 }; }
+export function blank(size, len) { const F = FORMATS[size], P = []; for (let t = 0; t < 2; t++) for (let s = 0; s < F.n; s++) P.push({ i: P.length, team: t, slot: s, gk: s === 0, num: F.nums[s], x: 0, z: 0, vx: 0, vz: 0, dir: 0, act: '', actT: 0, side: 0 }); return { F, P, size, len, t: 0, half: 1, phase: 'kickoff', phT: 1, score: [0, 0], scorer: -1, ball: { x: 0, y: .11, z: 0, owner: -1 }, ctrl: [-1, -1], recv: -1, hum: [{ pT: -1, sT: -1, st: 1 }, { pT: -1, sT: -1, st: 1 }], ev: [], clock: 0 }; }
 const mix = (a, b, u) => a + (b - a) * u;
 export function unpack(S, A, Bn, u) { // 두 모습 사이를 부드럽게 잇는다
   const n = S.P.length; for (let i = 0; i < n; i++) { const p = S.P[i], o = i * 5, x = mix(A.p[o], Bn.p[o], u), z = mix(A.p[o + 1], Bn.p[o + 1], u); let d = Bn.p[o + 2] - A.p[o + 2]; d = Math.atan2(Math.sin(d), Math.cos(d)); p.x = x; p.z = z; p.dir = A.p[o + 2] + d * u; const c = Bn.p[o + 3]; p.act = ACT[c % 10]; p.side = c >= 10 ? -1 : 1; p.actT = Bn.p[o + 4]; }
   const b = S.ball; b.x = mix(A.b[0], Bn.b[0], u); b.y = mix(A.b[1], Bn.b[1], u); b.z = mix(A.b[2], Bn.b[2], u); b.owner = Bn.b[3];
-  const s = Bn.s; S.score[0] = s[0]; S.score[1] = s[1]; S.t = s[2]; S.half = s[3]; S.phase = PH[s[4]]; S.phT = s[5]; S.ctrl[0] = s[6]; S.ctrl[1] = s[7]; S.recv = s[8]; S.scorer = s[9]; for (let t = 0; t < 2; t++) { S.hum[t].pT = Bn.h[t][0]; S.hum[t].sT = Bn.h[t][1]; }
+  const s = Bn.s; S.score[0] = s[0]; S.score[1] = s[1]; S.t = s[2]; S.half = s[3]; S.phase = PH[s[4]]; S.phT = s[5]; S.ctrl[0] = s[6]; S.ctrl[1] = s[7]; S.recv = s[8]; S.scorer = s[9]; for (let t = 0; t < 2; t++) { S.hum[t].pT = Bn.h[t][0]; S.hum[t].sT = Bn.h[t][1]; S.hum[t].st = Bn.h[t][2] ?? 1; }
 }

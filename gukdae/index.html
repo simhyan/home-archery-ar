@@ -27,7 +27,7 @@ h2{margin:0;font-size:clamp(20px,4.4vh,30px);font-weight:800}
 #grid.club{grid-template-columns:repeat(9,1fr)}#grid.club .team{font-size:12px;line-height:1.2;word-break:keep-all}#grid.club .team img{width:min(100%,66px,10.5vh)}
 #squad{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;max-width:980px;font-size:12.5px;color:#c8d3e3}#squad b{color:#ffe24a;font-variant-numeric:tabular-nums}
 #src{font-size:11px;color:#7f90aa}
-#who{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 48px);left:max(12px,env(safe-area-inset-left));background:rgba(9,14,26,.82);border-radius:8px;padding:4px 10px;font-weight:800;font-size:15px;color:#ffe24a;display:none}
+#who{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);display:none}
 @media (max-height:520px){#grid.club{grid-template-columns:repeat(12,1fr);gap:4px}#grid.club .team{padding:4px 2px;font-size:10.5px;gap:2px;border-radius:8px}#grid.club .team img{width:min(100%,42px)}#src{display:none!important}#squad{font-size:11px;gap:1px 9px}#teams{gap:6px}#teams h2{font-size:18px;margin:0}#teams{justify-content:flex-start}#teams>.row:last-child{order:-1}#teams .big{padding:7px 22px;font-size:16px;min-width:0}#pickInfo{gap:12px;font-size:13px}#pickInfo b{font-size:16px!important}}
 #grid{display:grid;grid-template-columns:repeat(8,1fr);gap:min(8px,1.4vh);width:min(100%,980px)}
 @media (max-aspect-ratio:1/1){#grid{grid-template-columns:repeat(4,1fr)}}
@@ -43,6 +43,7 @@ h2{margin:0;font-size:clamp(20px,4.4vh,30px);font-weight:800}
 #code{font-size:clamp(40px,10vh,72px);font-weight:900;letter-spacing:.12em}
 input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:center;padding:10px;border-radius:12px;border:2px solid #3a4a6b;background:#101828;color:#fff;letter-spacing:.1em;user-select:text;-webkit-user-select:text}
 .note{font-size:14px;color:#9fb0c8;text-align:center;line-height:1.5}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.34) 100%)}
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 #hud.on{display:block}
 #score{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;background:rgba(9,14,26,.82);border-radius:10px;padding:6px 10px;font-weight:800;font-size:18px}
@@ -62,6 +63,11 @@ input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:ce
 #base{width:128px;height:128px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3)}
 #knob{width:58px;height:58px;background:rgba(255,255,255,.55)}
 .pad{position:absolute;border-radius:50%;pointer-events:auto;display:none;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:#fff;border:3px solid rgba(255,255,255,.55);text-shadow:0 1px 3px rgba(0,0,0,.5);line-height:1.1;text-align:center}
+#bRun{right:max(150px,calc(env(safe-area-inset-right) + 134px));bottom:max(132px,calc(env(safe-area-inset-bottom) + 124px));width:78px;height:78px;background:rgba(40,110,220,.72);font-size:15px}
+#bPush{right:max(30px,calc(env(safe-area-inset-right) + 14px));bottom:max(212px,calc(env(safe-area-inset-bottom) + 204px));width:78px;height:78px;background:rgba(232,150,30,.74);font-size:15px}
+#stam{position:absolute;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + min(15vh,120px) + 14px);width:120px;height:6px;margin-left:-60px;border-radius:3px;background:rgba(9,14,26,.7);overflow:hidden;transition:opacity .4s}#stam b{display:block;height:100%;background:#4fb3ff}#stam.low b{background:#ff6a4a}
+#hud.rp #who,#hud.rp #radar,#hud.rp #keys,#hud.rp #gauge,#hud.rp #stam,#hud.rp .pad,#hud.rp #stick{display:none!important}
+#replay{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(66px,calc(env(safe-area-inset-right) + 66px));padding:5px 12px;border-radius:6px;background:#e23e30;font-weight:900;font-size:15px;letter-spacing:.04em;display:none}#replay.on{display:block}
 #bShoot{right:max(22px,env(safe-area-inset-right));bottom:max(96px,calc(env(safe-area-inset-bottom) + 88px));width:104px;height:104px;background:rgba(226,62,48,.72)}
 #bPass{right:max(134px,calc(env(safe-area-inset-right) + 118px));bottom:max(24px,env(safe-area-inset-bottom));width:96px;height:96px;background:rgba(31,143,77,.72)}
 .pad.dn{filter:brightness(1.35);transform:scale(.94)}
@@ -78,6 +84,7 @@ input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:ce
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="vig"></div>
 <div id="hud">
   <div id="score"><img id="f0"><span id="n0"></span><span class="n" id="s0">0</span><span>:</span><span class="n" id="s1">0</span><span id="n1"></span><img id="f1"><span id="clock"></span></div>
   <button id="pause" aria-label="멈춤">Ⅱ</button>
@@ -87,12 +94,16 @@ input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:ce
   <div id="stick"><div id="base"></div><div id="knob"></div></div>
   <button class="pad" id="bPass">패스</button>
   <button class="pad" id="bShoot">슛</button>
+  <button class="pad" id="bRun">달리기</button>
+  <button class="pad" id="bPush">몸싸움</button>
+  <div id="stam"><b></b></div>
+  <div id="replay">다시 보기</div>
   <div id="keys"></div>
   <div id="who"></div>
 </div>
 
 <div class="screen" id="home">
-  <h1>국대축구<small>버튼 두 개로 하는 국가대표 · 클럽 축구</small></h1>
+  <h1>국대축구<small>쉬운 조작으로 하는 국가대표 · 클럽 축구</small></h1>
   <div class="row">
     <button class="big" data-mode="solo">혼자 하기<small>컴퓨터와 겨루기</small></button>
     <button class="big alt" data-mode="host">친구와 · 방 만들기<small>각자 폰이나 PC로</small></button>
@@ -105,7 +116,7 @@ input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:ce
     <div class="opt">상대 실력<div class="seg" data-opt="diff"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div></div>
     <div class="opt">화질<div class="seg" data-opt="quality"><button data-v="auto">자동</button><button data-v="4k">4K</button><button data-v="low">절약</button></div></div>
   </div>
-  <div class="note">패스 짧게 = 땅볼 패스 · 패스 길게 = 롱패스 · 슛은 오래 누를수록 세게<br>수비할 때는 패스 버튼 = 선수 바꾸기, 슛 버튼 = 태클</div>
+  <div class="note">패스 짧게 = 땅볼 패스 · 패스 길게 = 롱패스 · 슛은 오래 누를수록 세게<br>수비할 때는 패스 버튼 = 선수 바꾸기, 슛 버튼 = 태클<br>달리기는 누르는 동안 빨라지고 힘이 닳음 · 몸싸움은 어깨로 밀기, 공을 가졌을 때는 버티기</div>
 </div>
 
 <div class="screen" id="teams">
