@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<title>퀴즈월드 AR</title>
+<script>/* 카톡 안에서는 카메라가 안 될 수 있어 휴대폰 브라우저로 넘긴다 */if(/KAKAOTALK/i.test(navigator.userAgent))location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href)</script>
+<meta name="theme-color" content="#a9a5ea">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+<style>
+:root{--h:1vh;--ink:#232946;--gold:#ffc93c;--fogA:#c9c5f4;--fogB:#8f8ad9}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#8f8ad9;font-family:"Pretendard Variable",Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:var(--ink);letter-spacing:-.015em;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer}
+[hidden]{display:none!important}
+#stage{position:fixed;inset:0;overflow:hidden;background:linear-gradient(var(--fogA),var(--fogB))}
+#cam,#sim{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none}
+#fog,#fx,#fx0{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#ui{position:absolute;inset:0}
+
+/* 토리가 말하는 칸(문제) */
+#qbar{position:absolute;display:flex;align-items:center;gap:calc(var(--h)*1.2);background:#fffffff5;border-radius:calc(var(--h)*4.2);box-shadow:0 calc(var(--h)*.9) calc(var(--h)*3) #1b1f4b40;padding:0 calc(var(--h)*17) 0 calc(var(--h)*1.5);cursor:pointer;transform:translateY(-130%);opacity:0;transition:transform .42s cubic-bezier(.22,1.2,.36,1),opacity .25s}
+#qbar.on{transform:none;opacity:1}
+#tori{flex:none;height:calc(var(--h)*19);margin:calc(var(--h)*-.5) 0 calc(var(--h)*-4.5) calc(var(--h)*-1);filter:drop-shadow(0 calc(var(--h)*.5) calc(var(--h)*.8) #0003);transform-origin:50% 90%}
+#tori.yay{animation:hop .5s}
+#qtext{flex:1;min-width:0;max-height:100%;font-size:calc(var(--h)*5.6);font-weight:800;line-height:1.24;word-break:keep-all;text-align:center;text-wrap:balance}
+#qpic{font-size:2.7em;line-height:1.12;letter-spacing:.1em;padding-left:.1em;white-space:nowrap}#qpic:empty{display:none}
+#qtext.two{display:flex;align-items:center;justify-content:center;gap:.5em}/* 세는 그림이 여섯 개부터: 다섯 개씩 두 줄, 글은 옆에 */
+#qtext.two #qpic{flex:none;font-size:1.95em;line-height:1.18;letter-spacing:.14em;padding-left:.14em;white-space:pre;text-align:left}
+#qtext.two #qmain{min-width:0;max-width:8.5em}
+
+/* 보기 카드 */
+.card{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:calc(var(--h)*3.4);background:#fff;border:calc(var(--h)*.95) solid var(--c);box-shadow:0 calc(var(--h)*.9) calc(var(--h)*2.6) #1b1f4b59;overflow:hidden;padding:0 calc(var(--h)*1.4);font-weight:800;line-height:1.15;text-align:center;word-break:keep-all;transform:scale(.2);opacity:0;pointer-events:none;transition:transform .34s cubic-bezier(.34,1.56,.64,1),opacity .18s,filter .3s,box-shadow .15s}
+.card.on{transform:scale(1);opacity:1;pointer-events:auto}
+.card .fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--p,0)*100%);background:linear-gradient(#fff3b0e6,#ffd166f2 45%,#ffb703f2)}
+.card .fill::before{content:"";position:absolute;left:0;right:0;top:calc(var(--h)*-1.2);height:calc(var(--h)*2.4);background:radial-gradient(closest-side,#fffbe0,#fffbe000);opacity:calc(var(--p,0)*4)}
+.card .txt{position:relative}
+.card .ico{display:block;font-size:1.5em;line-height:1.05;font-weight:400}
+.card.on.hot{transform:scale(1.07);box-shadow:0 0 0 calc(var(--h)*.7) #fffbe0cc,0 0 calc(var(--h)*7) calc(var(--h)*1.6) #ffd166}
+.card.on.read{transform:scale(1.07);box-shadow:0 0 0 calc(var(--h)*.7) #fffc,0 0 calc(var(--h)*4) calc(var(--h)*1) var(--c)}
+.card.on.off{filter:grayscale(1) brightness(.95);opacity:.34;transform:scale(.88);pointer-events:none}
+.card.shake{animation:shake .5s}
+.card.on.right{animation:right .75s forwards;background:#fff7d6;border-color:#ffb703;box-shadow:0 0 0 calc(var(--h)*1) #fffbe0,0 0 calc(var(--h)*10) calc(var(--h)*3) #ffd166}
+.card.on.gone{transform:scale(.5);opacity:0;pointer-events:none}
+@keyframes shake{0%,100%{translate:0}15%{translate:calc(var(--h)*-1.6)}35%{translate:calc(var(--h)*1.4)}55%{translate:calc(var(--h)*-1)}75%{translate:calc(var(--h)*.6)}}
+@keyframes right{0%{transform:scale(1.07)}35%{transform:scale(1.24) rotate(-2deg)}70%{transform:scale(1.14) rotate(1deg)}100%{transform:scale(1.16)}}
+@keyframes hop{0%,100%{transform:none}30%{transform:translateY(calc(var(--h)*-4)) scale(1.06,.96)}60%{transform:translateY(0) scale(.96,1.05)}}
+
+/* 꼬미와 안개에서 나온 친구들 */
+#kkomi{position:absolute;bottom:calc(var(--h)*1.2);height:calc(var(--h)*24);filter:drop-shadow(0 calc(var(--h)*.6) calc(var(--h)*1) #0004);transform-origin:50% 90%;transition:opacity .3s,transform .3s}
+#kkomi.hop{animation:hop .55s}
+#kkomi.away{opacity:0;transform:translateY(40%) scale(.6)}
+.friend{position:absolute;bottom:calc(var(--h)*1.5);height:calc(var(--h)*19);filter:drop-shadow(0 calc(var(--h)*.6) calc(var(--h)*1) #0004);transform-origin:50% 100%;animation:pop .55s cubic-bezier(.34,1.56,.64,1) both,bob 2.4s ease-in-out .6s infinite}
+@keyframes pop{from{transform:translateY(60%) scale(.2);opacity:0}}
+@keyframes bob{50%{transform:translateY(calc(var(--h)*-1.4)) rotate(2deg)}}
+
+/* 아래쪽 한 줄 말, 큰 글씨 */
+#say{position:absolute;left:50%;bottom:calc(var(--h)*13.5);/* 내린 손의 별을 가리지 않는 높이 */max-width:min(78vw,calc(var(--h)*118));transform:translate(-50%,40%);background:#232946f2;color:#fff;border-radius:calc(var(--h)*4);padding:.5em 1.15em;font-size:calc(var(--h)*4.4);font-weight:700;line-height:1.3;text-align:center;word-break:keep-all;text-wrap:balance;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s cubic-bezier(.22,1.2,.36,1)}
+#say.on{opacity:1;transform:translate(-50%,0)}
+#big{position:absolute;left:0;right:0;top:calc(var(--h)*5);text-align:center;font-size:calc(var(--h)*10.5);font-weight:900;letter-spacing:-.03em;color:#fff;text-shadow:0 .05em 0 #f59f00,0 .1em 0 #d9480f,0 .16em .35em #0007;transform:scale(.3);opacity:0;pointer-events:none;transition:transform .5s cubic-bezier(.34,1.56,.64,1),opacity .3s;word-break:keep-all;padding:0 4vw}
+#big.on{transform:none;opacity:1}
+
+#hud{position:absolute;right:calc(var(--h)*2.2);top:calc(var(--h)*3.6);display:flex;gap:calc(var(--h)*1.2)}
+#hud button{width:max(40px,calc(var(--h)*6.2));height:max(40px,calc(var(--h)*6.2));border-radius:50%;background:#eef0fbd9;display:grid;place-items:center;box-shadow:0 calc(var(--h)*.3) calc(var(--h)*1) #1b1f4b33}
+#hud button:active{transform:scale(.94)}
+#hud svg{width:52%;height:52%;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#snd.mute .wave{display:none}#snd:not(.mute) .x{display:none}
+
+/* 첫 화면 */
+#home{--h:min(1vh,.68vw);position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:calc(var(--h)*6);padding:calc(var(--h)*4) max(4vw,env(safe-area-inset-right)) calc(var(--h)*4) max(4vw,env(safe-area-inset-left));background:radial-gradient(120% 90% at 50% 105%,#fff4cf 0,#fff4cf00 60%),linear-gradient(#cfd3ff,#b3a9f2 55%,#9d8fe8)}
+#home .pals{position:relative;flex:none;width:calc(var(--h)*50);height:calc(var(--h)*52)}
+#home .pals img{position:absolute;filter:drop-shadow(0 calc(var(--h)*1) calc(var(--h)*1.6) #1b1f4b40)}
+#home .pals .t{left:0;bottom:calc(var(--h)*6);height:calc(var(--h)*38);animation:bob 3s ease-in-out infinite}
+#home .pals .k{right:0;bottom:0;height:calc(var(--h)*27);animation:bob 2.6s ease-in-out .4s infinite}
+#home .pals::before{content:"";position:absolute;left:8%;right:4%;bottom:calc(var(--h)*-1);height:calc(var(--h)*6);border-radius:50%;background:#1b1f4b26;filter:blur(calc(var(--h)*1.2))}
+#home h1{margin:0;white-space:nowrap;font-size:calc(var(--h)*11.5);line-height:1.05;font-weight:900;letter-spacing:-.045em;color:#232946}
+#home h1 small{display:inline-block;vertical-align:.5em;margin-left:.3em;font-size:.26em;font-weight:800;letter-spacing:0;background:#232946;color:#fff;border-radius:99em;padding:.35em .8em}
+#home p{margin:calc(var(--h)*1.6) 0 calc(var(--h)*3.4);font-size:calc(var(--h)*4.4);line-height:1.4;font-weight:600;color:#3b3f6b;word-break:keep-all}
+.seg{display:inline-flex;background:#ffffff80;border-radius:calc(var(--h)*2.4);padding:calc(var(--h)*.5);margin-bottom:calc(var(--h)*2.6)}
+.seg button{min-width:calc(var(--h)*17);height:max(38px,calc(var(--h)*7.6));border-radius:calc(var(--h)*2);font-size:calc(var(--h)*3.6);font-weight:700;color:#4a4e7a}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:800;box-shadow:0 1px 5px #1b1f4b2e}
+#go{display:block;background:#232946;color:#fff;font-size:calc(var(--h)*5.4);font-weight:800;border-radius:99em;padding:.62em 1.9em;box-shadow:0 calc(var(--h)*.9) 0 #0f1230,0 calc(var(--h)*2) calc(var(--h)*3) #1b1f4b55;transition:transform .1s,box-shadow .1s}
+#go:active{transform:translateY(calc(var(--h)*.6));box-shadow:0 calc(var(--h)*.3) 0 #0f1230}
+#go:disabled{opacity:.6}
+#touch{display:block;margin-top:calc(var(--h)*2.2);font-size:calc(var(--h)*3.4);font-weight:700;color:#232946;text-decoration:underline;text-underline-offset:.2em}
+#gqBar{margin-top:calc(var(--h)*2.2)}#gqBar .gq-bar{justify-content:flex-start}
+#gqBar .gq-bar button{min-height:max(40px,calc(var(--h)*7.4));line-height:max(40px,calc(var(--h)*7.4));padding:0 calc(var(--h)*2.6);border-radius:99em;border:0;background:#ffffff8c;color:#232946;font-size:calc(var(--h)*3.4);font-weight:700}
+#note{margin-top:calc(var(--h)*2.6);font-size:calc(var(--h)*2.9);font-weight:600;color:#4a4e7a;max-width:30em;line-height:1.45;word-break:keep-all}
+#note.err{color:#b42318;font-weight:700}
+#turn{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1rem;background:#232946;color:#fff;font-size:1.4rem;font-weight:800;text-align:center;padding:2rem}
+#turn svg{width:5rem;height:5rem;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (orientation:portrait){#turn{display:flex}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="sim" hidden></canvas>
+  <canvas id="fog"></canvas>
+  <canvas id="fx0" hidden></canvas>
+  <div id="ui">
+    <div id="qbar"><img id="tori" src="img/tori_point.webp" alt=""><div id="qtext" role="status"><div id="qpic"></div><div id="qmain"></div></div></div>
+    <button class="card" data-i="0" style="--c:#ff6b6b"><i class="fill"></i><span class="txt"></span></button>
+    <button class="card" data-i="1" style="--c:#4d96ff"><i class="fill"></i><span class="txt"></span></button>
+    <button class="card" data-i="2" style="--c:#ffb703"><i class="fill"></i><span class="txt"></span></button>
+    <button class="card" data-i="3" style="--c:#2ec4b6"><i class="fill"></i><span class="txt"></span></button>
+    <img id="kkomi" class="away" src="img/k_idle.webp" alt="">
+    <div id="friends"></div>
+    <div id="big"></div>
+    <div id="say" role="status"></div>
+  </div>
+  <canvas id="fx"></canvas>
+  <div id="hud" hidden>
+    <button id="snd" aria-label="소리 켜고 끄기"><svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 5.500v13L7.500 14.500H4z"/><path class="wave" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+    <button id="quit" aria-label="그만하기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+</div>
+<div id="home">
+  <div class="pals"><img class="t" src="img/tori_yay.webp" alt=""><img class="k" src="img/k_idle.webp" alt=""></div>
+  <div>
+    <h1>퀴즈월드 AR<small>시험판</small></h1>
+    <p>카메라 앞에 서서 손을 뻗어 답을 골라요.</p>
+    <div class="seg" role="group" aria-label="학년"><button data-g="0">유치원</button><button data-g="1">초등 1학년</button></div>
+    <button id="go">시작하기</button>
+    <button id="touch" hidden>카메라 없이 손가락으로 하기</button>
+    <div id="gqBar"></div>
+    <div id="note">카메라 화면은 이 기기 안에서만 쓰고 어디에도 보내거나 저장하지 않아요.</div>
+  </div>
+</div>
+<div id="turn"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 3-5M3 9V5M3 9h4"/></svg>화면을 가로로 돌려 주세요</div>
+<script type="module" src="app.js?v=1"></script>
+</body></html>
