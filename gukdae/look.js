@@ -223,7 +223,8 @@ export async function createLook(cv, onLoad = () => { }) {
 
   // ---- 화질: 4K까지 그리고, 느리면 스스로 낮춘다
   let quality = 'auto', drop = 1, slow = 0, fast = 0, cssW = 1, cssH = 1;
-  function fit() { cssW = cv.clientWidth || innerWidth; cssH = cv.clientHeight || innerHeight; const dpr = devicePixelRatio || 1, cap = 3840 / Math.max(cssW, cssH * 16 / 9); let pr = quality === '4k' ? cap : quality === 'low' ? Math.min(dpr, 1) : Math.min(Math.max(dpr, 1), cap); pr = Math.max(.5, pr * drop); renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); cam.aspect = cssW / cssH; cam.updateProjectionMatrix(); const sm = quality === 'low' || drop < .7 ? 2048 : 4096; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
+  let fitW = 0, fitH = 0, fitP = 0;
+  function fit() { cssW = cv.clientWidth || innerWidth; cssH = cv.clientHeight || innerHeight; const dpr = devicePixelRatio || 1, cap = 3840 / Math.max(cssW, cssH * 16 / 9); let pr = quality === '4k' ? cap : quality === 'low' ? Math.min(dpr, 1) : Math.min(Math.max(dpr, 1), cap); pr = Math.max(.5, pr * drop); if (cssW !== fitW || cssH !== fitH || pr !== fitP) { fitW = cssW; fitH = cssH; fitP = pr; renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); cam.aspect = cssW / cssH; cam.updateProjectionMatrix(); } const sm = quality === 'low' || drop < .7 ? 2048 : 4096; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
   function setQuality(q) { quality = q; drop = 1; slow = fast = 0; locked = false; check = 0; fit(); }
   // 낮춰도 빨라지지 않으면(화면이 원래 느린 기기) 도로 올리고 더 낮추지 않는다
   let avg = .016, before = 0, check = 0, locked = false;

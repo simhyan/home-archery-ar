@@ -1,4 +1,4 @@
-import { CLUBS } from './clubs.js?v=0.4.0';
+import { CLUBS } from './clubs.js?v=0.4.1';
 // 국가대표 팀: 이름, 유니폼 색, 능력치(공격·수비·속도), 국기 그리기
 // kit: [윗옷, 무늬색, 바지, 양말, 무늬(0 민무늬, 1 세로줄, 2 바둑판, 3 가로띠)]
 export const TEAMS = [

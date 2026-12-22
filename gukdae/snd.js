@@ -5,7 +5,7 @@ export function createSound() {
   let ac = null, fx = null, ch = null, mu = null, out = null, hum = null, last = {}, raw = null;
   const get = n => fetch(`a/${n}.m4a`).then(r => r.arrayBuffer());
   function unlock() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    if (ac) { if (ac.state !== 'running') ac.resume().catch(() => { }); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
     out = ac.createDynamicsCompressor(); out.threshold.value = -12; out.ratio.value = 6; out.connect(ac.destination);
     raw = Promise.all([get('sport'), get('cheers'), get('crowd')]).then(l => Promise.all(l.map(b => ac.decodeAudioData(b)))).then(l => { [fx, ch, mu] = l; if (hum === 'want') ambience(true); }).catch(() => { });

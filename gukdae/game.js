@@ -1,12 +1,12 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.4.0';
-import { createMatch, pack, blank, unpack } from './sim.js?v=0.4.0';
-import { TEAMS, teamById, kits, flagUrl, lineup } from './teams.js?v=0.4.0';
-import { CLUBS } from './clubs.js?v=0.4.0';
-import { createNet } from './net.js?v=0.4.0';
-import { createSound } from './snd.js?v=0.4.0';
+import { createLook } from './look.js?v=0.4.1';
+import { createMatch, pack, blank, unpack } from './sim.js?v=0.4.1';
+import { TEAMS, teamById, kits, flagUrl, lineup } from './teams.js?v=0.4.1';
+import { CLUBS } from './clubs.js?v=0.4.1';
+import { createNet } from './net.js?v=0.4.1';
+import { createSound } from './snd.js?v=0.4.1';
 
-const VERSION = '0.4.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.4.1', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', team: 'KOR', kind: 'nat' }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
@@ -22,6 +22,12 @@ if (touch) $('localBtn').style.display = 'none';
 
 // ---- 경기 상태
 let mode = 'solo', match = null, S = null, ids = ['KOR', 'BRA'], me = [0], local = [true, false], running = false, paused = false, acc = 0, evq = [], bannerT = 0, demoOn = false;
+// 경기하는 동안에는 화면이 저절로 꺼지지 않게 한다(손을 떼고 자동으로 둘 때)
+let wake = null;
+const playing = () => running && !demoOn && !paused && !!S && S.phase !== 'end';
+async function awake() { try { if (wake || !navigator.wakeLock || !playing() || document.visibilityState !== 'visible') return; const w = await navigator.wakeLock.request('screen'); if (wake || !playing()) { w.release().catch(() => { }); return; } wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; }); } catch { } }
+function rest() { const w = wake; wake = null; try { w?.release().catch(() => { }); } catch { } }
+document.addEventListener('visibilitychange', awake);
 const blankIn = () => ({ mx: 0, mz: 0, pass: false, shoot: false, thru: false, run: false, push: false, mate: false }), inp = [blankIn(), blankIn()], gq = {}; let gAt = 0;   // gq: 친구가 보낸 버튼의 누름·뗌을 온 차례대로 줄 세운 것
 const kitOf = (k, id, i) => ({ k, gk: ['#27c06a', '#f0a020', '#b05ad8', '#22262e'].find(c => far(c, k[0]) > 140 && far(c, kitsNow[1 - i][0]) > 140) || '#22262e', seed: id.charCodeAt(0) + id.charCodeAt(2) });
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), far = (a, b) => { const x = rgb(a), y = rgb(b); return hyp(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
@@ -42,7 +48,7 @@ function start(seed = Date.now() % 1e6) {
   me = mode === 'guest' ? [1] : mode === 'local' ? [0, 1] : [0]; local = mode === 'local' ? [true, true] : mode === 'guest' ? [false, true] : [true, false];
   if (mode === 'guest') { match = null; S = blank(cfg.size, cfg.minutes * 30); snaps.length = 0; }
   else { match = createMatch({ size: cfg.size, teams: ids.map(teamById), human, minutes: cfg.minutes, diff: opt.diff, seed }); S = match.S; }
-  stage(); acc = 0; evq = []; running = true; paused = false; show(''); $('hud').classList.add('on'); $('hud').classList.toggle('touch', touch); snd.ambience(true); banner('킥오프', teamById(ids[0]).name + ' : ' + teamById(ids[1]).name, 1.8);
+  stage(); acc = 0; evq = []; running = true; paused = false; show(''); $('hud').classList.add('on'); $('hud').classList.toggle('touch', touch); snd.ambience(true); banner('킥오프', teamById(ids[0]).name + ' : ' + teamById(ids[1]).name, 1.8); awake();
   hud.lab = -1;
   for (const i of inp) Object.assign(i, blankIn()); for (const k in gq) gq[k].length = 0; ktap.clear(); for (const k in tap) tap[k] = false; gAt = 0; hist.length = 0; rp = null; $('replay').classList.remove('on'); $('hud').classList.remove('rp');
 }
@@ -75,7 +81,15 @@ function gather() {
   z.addEventListener('pointermove', e => { if (e.pointerId === stick.id) put(e); });
   const up = e => { if (e.pointerId !== stick.id) return; stick.id = -1; stick.mx = stick.mz = 0; base.style.display = knob.style.display = 'none'; }; z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
   for (const [id, k] of [['bPass', 'pass'], ['bShoot', 'shoot'], ['bThru', 'thru'], ['bRun', 'run'], ['bPush', 'push'], ['bMate', 'mate']]) { const b = $(id), dn = e => { e.preventDefault(); snd.unlock(); try { b.setPointerCapture(e.pointerId); } catch { } pad[k] = tap[k] = true; b.classList.add('dn'); }, u = () => { pad[k] = false; b.classList.remove('dn'); }; b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('contextmenu', e => e.preventDefault()); } }
-addEventListener('pointerdown', () => { snd.unlock(); if (touch && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch(() => { }); }, { passive: true });
+// 화면을 누르면 전체 화면으로(안드로이드·아이패드). 아이폰은 이 기능이 없어서 홈 화면에 추가해 연다(index.html의 안내)
+const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement; let fsBusy = false;
+function full() { if (!touch || fsBusy || fsOn()) return; try { const e = document.documentElement, p = e.requestFullscreen ? e.requestFullscreen({ navigationUI: 'hide' }) : e.webkitRequestFullscreen?.(); if (p?.then) { fsBusy = true; const done = () => { fsBusy = false; }; p.then(() => { done(); screen.orientation?.lock?.('landscape')?.catch?.(() => { }); }, done); } } catch { fsBusy = false; } }
+addEventListener('pointerdown', () => { snd.unlock(); full(); }, { passive: true });
+for (const k of ['pointerup', 'touchend']) addEventListener(k, full, { capture: true, passive: true });
+// 아이폰: 두 손가락으로 화면이 커지지 않게
+for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault(), { passive: false });
+// 아이폰: 돌린 직후에는 화면 크기가 옛 값으로 나올 때가 있어서 조금 뒤에 다시 맞춘다
+{ let n = 0; const again = () => { const k = ++n; for (const t of [120, 400, 900]) setTimeout(() => { if (k === n) dispatchEvent(new Event('resize')); }, t); }; addEventListener('orientationchange', again); addEventListener('pageshow', again); window.visualViewport?.addEventListener('resize', again); }
 
 // ---- 경기에서 일어난 일 → 소리와 글자
 function events(list, scorer = S.scorer) {
@@ -93,11 +107,11 @@ function finish() {
   if (!running || demoOn) return; const [a, b] = S.score, mine = me[0], won = mode === 'local' ? -1 : S.score[mine] > S.score[1 - mine] ? 1 : a === b ? 0 : 2;
   $('endTitle').textContent = mode === 'local' ? (a === b ? '무승부' : teamById(ids[a > b ? 0 : 1]).name + ' 승리') : ['무승부', '이겼습니다', '졌습니다'][won];
   $('res').innerHTML = `<img src="${flagUrl(ids[0])}"><span>${a} : ${b}</span><img src="${flagUrl(ids[1])}">`; $('again').style.display = mode === 'guest' ? 'none' : ''; $('endNote').textContent = mode === 'guest' ? '방을 만든 사람이 다시 시작할 수 있습니다' : '';
-  show('end');
+  rest(); show('end');
 }
-function pause() { if (mode === 'solo' || mode === 'local') paused = true; show('paused'); }
-$('pause').onclick = pause; $('resume').onclick = () => { paused = false; show(''); };
-function leave() { net.close(); snd.ambience(false); show('home'); demo(); }
+function pause() { if (mode === 'solo' || mode === 'local') { paused = true; rest(); } show('paused'); }
+$('pause').onclick = pause; $('resume').onclick = () => { paused = false; show(''); awake(); };
+function leave() { rest(); net.close(); snd.ambience(false); show('home'); demo(); }
 $('quit').onclick = leave; $('toHome').onclick = leave;
 $('again').onclick = () => { if (mode === 'host') { const seed = Date.now() % 1e6; net.all({ t: 'start', size: cfg.size, minutes: cfg.minutes, ids, seed }); start(seed); } else start(); };
 

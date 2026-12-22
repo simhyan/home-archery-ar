@@ -4,13 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="국대축구">
+<link rel="apple-touch-icon" href="a/icon180.png">
+<link rel="icon" type="image/png" href="a/icon192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>국대축구</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#0c1220;color:#f3f5f8;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c1220;color:#f3f5f8;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
-.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:min(14px,2.4vh);padding:max(10px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(8,13,24,.9),rgba(8,13,24,.78));overflow:auto}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:min(14px,2.4vh);padding:max(10px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(8,13,24,.9),rgba(8,13,24,.78));overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
 .screen.on{display:flex}
 h1{margin:0;font-size:clamp(34px,7vh,64px);font-weight:900;letter-spacing:-.02em}
 h1 small{display:block;font-size:.3em;font-weight:600;color:#9fb0c8;letter-spacing:0;margin-top:4px}
@@ -88,7 +95,14 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
 @media (max-height:520px){#helpTable small{display:inline;margin-left:8px}#help{gap:7px}#help .big{padding:8px 26px;font-size:16px}#help .note{font-size:12.5px}}
 .mini{min-width:0;padding:9px 18px;font-size:15px}
 .touch #keys{display:none}
-#turn{position:fixed;inset:0;z-index:9;background:#0c1220;display:none;align-items:center;justify-content:center;font-size:22px;font-weight:800;text-align:center;padding:30px}
+#turn{position:fixed;inset:0;z-index:9;background:#0c1220;display:none;align-items:center;justify-content:center;font-size:22px;font-weight:800;text-align:center;padding:30px;word-break:keep-all}
+#turn small{display:none;margin-top:14px;font-size:14px;font-weight:600;color:#9fb0c8;line-height:1.5}.ios #turn small{display:block}
+#gate{position:fixed;inset:0;z-index:10;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;background:#0c1220;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:min(12px,2.6vh);padding:max(14px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));text-align:center;font-size:16px;line-height:1.55;word-break:keep-all}
+#gate p{margin:0;max-width:30em;color:#dbe4f0}#gate ol{margin:0;max-width:30em;text-align:left;padding-left:1.4em;display:grid;gap:7px}
+#gate svg{width:1.3em;height:1.3em;vertical-align:-.3em;fill:none;stroke:#ffe24a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#gate b{color:#ffe24a}
+#gate small{max-width:30em;font-size:13px;color:#9fb0c8}#gate small.sel{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;word-break:break-all;color:#fff}
+#gate .big{flex:none}
+@media (max-height:420px){#gate{font-size:14px;gap:7px;line-height:1.45}#gate h2{font-size:19px}#gate ol{gap:3px}#gate .big{padding:8px 22px;font-size:16px}}
 @media (orientation:portrait) and (pointer:coarse){#turn{display:flex}}
 #load{position:fixed;inset:0;z-index:8;background:#0c1220;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font-weight:800;font-size:20px}
 #load i{width:220px;height:8px;border-radius:4px;background:#1b2740;overflow:hidden}#load b{display:block;height:100%;width:5%;background:#49d17f;transition:width .2s}
@@ -134,7 +148,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
     <div class="opt">상대 실력<div class="seg" data-opt="diff"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div></div>
     <div class="opt">화질<div class="seg" data-opt="quality"><button data-v="auto">자동</button><button data-v="4k">4K</button><button data-v="low">절약</button></div></div>
   </div>
-  <div class="row"><button class="big alt mini" id="helpBtn">조작법 보기</button></div>
+  <div class="row"><button class="big alt mini" id="helpBtn">조작법 보기</button><button class="big alt mini" id="a2h" style="display:none">전체 화면으로 하기</button></div>
   <div class="note">손을 떼고 있으면 컴퓨터가 대신 뛰고, 누르는 순간 내 조작으로 바뀝니다</div>
 </div>
 
@@ -176,9 +190,76 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
 </div>
 
 <div id="load">국대축구<i><b id="loadBar"></b></i></div>
-<div id="turn">폰을 가로로 돌려 주세요</div>
+<div id="turn"><div>폰을 가로로 돌려 주세요<small>돌려도 그대로면 제어 센터에서<br>‘세로 화면 방향 고정’을 꺼 주세요</small></div></div>
 
+<script>
+/* 안드로이드 크롬이 아래에 띄우는 설치 띠는 막는다. 설치는 브라우저 메뉴에서 그대로 된다 */
+addEventListener('beforeinstallprompt', e => e.preventDefault());
+/* 주소 복사: 안 되면 주소를 그대로 보여 줘서 길게 눌러 복사하게 한다 */
+const gcopy = (c, n, u) => {
+  const ok = () => { c.textContent = '복사했습니다'; }, no = () => {
+    try { const t = document.createElement('textarea'); t.value = u; t.readOnly = true; t.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px;user-select:text;-webkit-user-select:text'; document.body.append(t); t.select(); t.setSelectionRange(0, u.length); const done = document.execCommand('copy'); t.remove(); if (done) return ok(); } catch { }
+    n.textContent = u; n.classList.add('sel');
+  };
+  try { navigator.clipboard.writeText(u).then(ok, no); } catch { no(); }
+};
+/* 카톡처럼 다른 앱 안에서 열린 화면은 전체 화면이 안 된다. 휴대폰 브라우저로 넘긴다 */
+(() => {
+  const ua = navigator.userAgent, q = location.search, kko = /KAKAOTALK/i.test(ua), ios = /iPhone|iPad|iPod/.test(ua),
+    app = kko || /NAVER\(|Instagram|FBA[NV]|\bLine\/|DaumApps|; wv\)/i.test(ua);
+  if (self !== top || !(/Android/i.test(ua) || ios && kko) || !app || /[?&]in=1/.test(q) || (!kko && document.fullscreenEnabled)) return;
+  const u = location.href.split('#')[0], here = u + (u.includes('?') ? '&' : '?') + 'in=1',
+    to = kko ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u)
+      : 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=' + location.protocol.slice(0, -1) + ';action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=' + encodeURIComponent(here) + ';end';
+  const g = document.createElement('div'); g.id = 'gate';
+  g.innerHTML = '<p>전체 화면으로 하려면 휴대폰 브라우저에서 열어야 합니다.</p><button class="big" id="gx">브라우저로 열기</button><button class="big alt" id="gc">주소 복사</button><button class="big alt" id="gi">여기서 그냥 하기</button><small id="gn">안 열리면 주소를 복사해서 브라우저에 붙여 넣으세요.</small>';
+  document.body.append(g); window.GATE = to;
+  const go = () => { location.href = to; };
+  g.querySelector('#gx').onclick = go; g.querySelector('#gc').onclick = e => gcopy(e.currentTarget, g.querySelector('#gn'), u);
+  g.querySelector('#gi').onclick = () => location.replace(here);
+  if (kko) go();
+})();
+/* 아이폰은 게임 화면을 전체 화면으로 바꾸는 기능이 없다. 홈 화면에 추가해서 열면 주소창 없이 꽉 찬다.
+   추가는 사람 손으로만 할 수 있어서 방법을 보여 준다. PC에서는 주소 끝에 ?ios 를 붙여 시험한다 */
+(() => {
+  const ua = navigator.userAgent, q = location.search, test = /[?&]ios/.test(q),
+    ios = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 || test;
+  if (!ios) return;
+  document.documentElement.classList.add('ios');
+  const alone = navigator.standalone === true || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
+  if (window.GATE || self !== top || alone) return;
+  const pad = /iPad|Macintosh/.test(ua); if (pad) { const t = document.querySelector('#turn small'); if (t) t.innerHTML = '돌려도 그대로면 제어 센터에서<br>‘화면 방향 고정’을 꺼 주세요'; }
+  const kko = /KAKAOTALK/i.test(ua), inapp = kko || /NAVER\(|Instagram|FBA[NV]|\bLine\/|DaumApps/i.test(ua) || !test && !/Safari\//.test(ua),
+    b = document.getElementById('a2h'), base = location.href.split(/[?#]/)[0];
+  const share = '<svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>',
+    plus = '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 8v8M8 12h8"/></svg>';
+  const open = () => {
+    if (document.getElementById('gate')) return;
+    const g = document.createElement('div'); g.id = 'gate';
+    g.innerHTML = '<h2>전체 화면으로 하기</h2>' + (inapp
+      ? '<p>사파리에서 열어야 홈 화면에 추가할 수 있습니다.</p><button class="big" id="gs">사파리로 열기</button><button class="big alt" id="gc">주소 복사</button><small id="gn">안 열리면 주소를 복사해서 사파리에 붙여 넣으세요.</small>'
+      : '<p>홈 화면에 추가해서 열면 주소창 없이 꽉 찬 화면이 됩니다.</p><ol>'
+        + '<li>공유 단추 ' + share + ' 를 누르세요.<br>안 보이면 <b>···</b> 를 누른 다음 <b>공유</b>를 누르세요.</li>'
+        + '<li>아래로 내려 <b>홈 화면에 추가</b> ' + plus + ' 를 누르세요.</li>'
+        + '<li>‘웹 앱으로 열기’가 보이면 켜 두고 <b>추가</b>를 누르세요.</li>'
+        + '<li>홈 화면에 생긴 <b>국대축구</b>로 여세요.</li></ol>'
+        + '<small>‘홈 화면에 추가’가 안 보이면 목록 맨 아래 ‘동작 편집’에서 넣을 수 있습니다.</small>')
+      + '<button class="big alt" id="gi">닫고 그냥 하기</button>';
+    document.body.append(g);
+    /* 추가할 때 주소가 그대로 저장되므로, 안내가 떠 있는 동안에는 깨끗한 주소로 둔다 */
+    const old = location.href; if (!inapp) try { history.replaceState(null, '', base); } catch { }
+    const s = g.querySelector('#gs'), c = g.querySelector('#gc');
+    if (s) s.onclick = () => { location.href = kko ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(base) : 'x-safari-' + base; };
+    if (c) c.onclick = () => gcopy(c, g.querySelector('#gn'), base);
+    g.querySelector('#gi').onclick = () => { g.remove(); try { localStorage.setItem('gukdae-a2h', '1'); } catch { } try { history.replaceState(null, '', old); } catch { } };
+  };
+  b.style.display = ''; b.onclick = open;
+  let seen = null; try { seen = localStorage.getItem('gukdae-a2h'); } catch { }
+  const can = !test && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  if (!seen && !can && !/[?&]in=1/.test(q)) open();
+})();
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script type="module" src="game.js?v=0.4.0"></script>
+<script>if (!window.GATE) { const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.4.1'; document.body.append(s); }</script>
 </body>
 </html>
