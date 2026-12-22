@@ -150,7 +150,7 @@ function shopLot(x,z,nx,nz,w,d){const fl=2+Math.floor(sr()*4),bw=nx?d:w,bd=nx?w:
  const ox=x+nx*(d/2+.02),oz=z+nz*(d/2+.02),A=(t,o)=>[ox+nz*t+nx*o,oz-nx*t+nz*o];const two=w>11,n=two?2:1;glow.push([...A(0,1.6),nx,nz,w]);{const ry=Math.atan2(nx,nz),q=sr();if(q<.3)crate.push([...A(w/2-1,1.15),ry],[...A(w/2-2,1.15),ry]);else if(q<.52)tset.push([...A(-w/2+1.5,1.75),ry]);else if(q<.72)vend.push([...A(w/2-.6,.6),ry])}
  for(let i=0;i<n;i++){const nm=NAMES[signN++%26],t=(i-(n-1)/2)*(w/n),sw=w/n-.5,kd=SHOPKIND[nm]??[1,7,4,6][signN%4];const[a,b]=A(t,.02);
   B.shop.plate(a,.2,b,nx,nz,sw-.1,3.2,new THREE.Color(kd/16,(sw-.1)/20,0));
-  fronts.push({x:a,z:b,nx,nz,w:sw});
+  fronts.push({x:a,z:b,nx,nz,w:sw,kd,nm});
   for(const s of[-1,1]){const[c,e]=A(t+s*(sw/2+.12),0);B.solid.wbox(c,.15,e,nx,nz,.36,3.4,.28,trimOf(tint))}
   {const[c,e]=A(t,0);B.metal.wbox(c,3.44,e,nx,nz,sw+.24,1.4,.34,col('#33373b'));B.sign.plate(c+nx*.37,3.54,e+nz*.37,nx,nz,sw,1.2,W,signRect[nm]);B.metal.wbox(c,4.82,e,nx,nz,sw+.3,.07,.62,col('#777c80'));for(let k=-1;k<=1;k++){const[g,f]=A(t+k*sw*.3,.5);B.metal.box(g,4.72,f,.14,.1,.14,col('#eee'))}}
   if(sr()<.45){const c=col(pick(['#8f2f29','#2b5e42','#27496f','#b0772e','#5f5245'],sr)),[p,q]=A(t,.3),T=nz?[sw/2*nz,0]:[0,-sw/2*nx];const a1=[p-T[0],3.38,q-T[1]],b1=[p+T[0],3.38,q+T[1]],a0=[a1[0]+nx*1.05,2.86,a1[2]+nz*1.05],b0=[b1[0]+nx*1.05,2.86,b1[2]+nz*1.05];B.solid.quad(a0,b0,b1,a1,[nx*.44,.9,nz*.44],[0,0,1,0,1,1,0,1],c);B.solid.quad(a1,b1,b0,a0,[-nx*.44,-.9,-nz*.44],[0,0,1,0,1,1,0,1],c);const a2=[a0[0],2.68,a0[2]],b2=[b0[0],2.68,b0[2]];B.solid.quad(a2,b2,b0,a0,[nx,0,nz],[0,0,1,0,1,1,0,1],c)}

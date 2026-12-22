@@ -54,6 +54,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #stick i{position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:#ffffff9c}
 .tch #map{width:108px;height:108px}.tch .bar{width:108px}.tch #speed{right:auto;left:50%;transform:translateX(-50%);bottom:34px;font-size:30px}.tch #street{right:auto;left:50%;transform:translateX(-50%);bottom:12px;font-size:13px}
 .tch #msg{bottom:80px;font-size:14px;padding:6px 14px;max-width:48cqw}.tch #goal{font-size:14px;left:calc(max(18px,var(--sl)) + 120px)}.tch #menu table{display:none}
+#vw{position:absolute;right:0;top:96px;pointer-events:auto;background:#10151d8c;border:1px solid #ffffff59;border-radius:5px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
 #snd{position:absolute;right:0;top:66px;pointer-events:auto;background:#10151d55;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 .go.b{background:#10151dcc;color:#fff;border:1px solid #fff6}
 #two #tip{margin:4px 0 12px;font-size:15px;max-width:420px}#tw{display:flex;gap:26px;align-items:flex-start}#tw>div:first-child{display:flex;flex-direction:column;gap:10px}
@@ -79,7 +80,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <div id="hud" class="hide">
   <div id="way" class="hide"><i></i><b></b></div>
   <div id="tl"><canvas id="map" width="340" height="340"></canvas><div class="bar" id="hb"><b></b></div><div class="bar" id="cb"><b></b></div></div>
-  <div id="tr"><div id="money"></div><div id="stars"><i></i><i></i><i></i><i></i><i></i></div><button id="out">나가기</button><button id="snd">소리 끄기</button></div>
+  <div id="tr"><div id="money"></div><div id="stars"><i></i><i></i><i></i><i></i><i></i></div><button id="out">나가기</button><button id="snd">소리 끄기</button><button id="vw" class="hide">시점 바꾸기</button></div>
   <div id="room" class="hide"><span id="rn"></span><button id="inv">친구 부르기</button></div><div id="goal" class="hide"></div><div id="msg"></div><div id="hint"></div>
   <div id="speed"></div><div id="street"></div>
   <div id="bust" class="hide"><span>체포되는 중</span><div><b></b></div></div>
@@ -91,10 +92,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <button data-k="a2" style="right:142px;bottom:30px">주먹</button>
   <button data-k="a3" style="right:124px;bottom:122px">점프</button>
 </div>
-<div id="big"></div>
+<div id="fade"></div><div id="big"></div>
 <div id="menu"><div><h1>우리동네</h1><p id="load">걷고, 차를 타고, 경찰을 따돌리세요.<br>노란 화살표를 따라가면 일거리가 시작됩니다.</p><div id="lbar"><b></b></div><div id="first" class="hide"><button class="go" id="start">혼자 하기</button> <button class="go b" id="co">둘이 하기</button> <button class="go b" id="out2">나가기</button> <button class="go b hide" id="a2h">홈 화면에 추가</button></div>
 <div id="two" class="hide"><p id="tip"></p><div id="tw"><div><button class="go" id="make">방 만들기</button><button class="go b" id="back">뒤로</button></div><div><div id="no">·····</div><div id="pad"></div></div></div></div>
-<table><tr><td>W A S D</td><td>걷기, 운전</td></tr><tr><td>마우스</td><td>둘러보기 (왼쪽 단추는 주먹, 이어 누르면 발차기)</td></tr><tr><td>Shift</td><td>달리기</td></tr><tr><td>F</td><td>차 타기, 내리기</td></tr><tr><td>Space</td><td>점프, 차에서는 미끄러지기</td></tr><tr><td>H</td><td>경적</td></tr></table><p id="cr" style="font-size:11px;opacity:.6;margin:14px 0 0;max-width:420px;line-height:1.4">사람 모델: Microsoft Rocketbox (MIT, © 2020 Microsoft). 자동차: mint.gg, 재질: Poly Haven, ambientCG, 소리: OpenGameArt (CC0).</p></div></div>
+<table><tr><td>W A S D</td><td>걷기, 운전</td></tr><tr><td>마우스</td><td>둘러보기 (왼쪽 단추는 주먹, 이어 누르면 발차기)</td></tr><tr><td>Shift</td><td>달리기</td></tr><tr><td>F</td><td>차 타기, 내리기, 가게 들어가기</td></tr><tr><td>V</td><td>차 안, 차 밖 시점 바꾸기</td></tr><tr><td>Space</td><td>점프, 차에서는 미끄러지기</td></tr><tr><td>H</td><td>경적</td></tr></table><p id="cr" style="font-size:11px;opacity:.6;margin:14px 0 0;max-width:420px;line-height:1.4">사람 모델: Microsoft Rocketbox (MIT, © 2020 Microsoft). 자동차: mint.gg, 재질: Poly Haven, ambientCG, 소리: OpenGameArt (CC0).</p></div></div>
 </div>
 <script>
 /* 카톡처럼 앱 안에서 열린 화면은 전체화면을 막는다. 안드로이드에서는 휴대폰 브라우저로 넘긴다 */
@@ -115,7 +116,7 @@ b.onclick=open;let seen=0;try{seen=localStorage.dn_a2h}catch(e){}if(!seen&&!/[?&
 window.addEventListener('error',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.'},true);
 window.addEventListener('unhandledrejection',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 새로 고침해 주세요. ('+(e.reason&&e.reason.message||e.reason)+')'});
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","./gfx.js":"./gfx.js?v=050","./town.js":"./town.js?v=050","./models.js":"./models.js?v=050","./snd.js":"./snd.js?v=050","./smash.js":"./smash.js?v=050","./net.js":"./net.js?v=050","./guide.js":"./guide.js?v=050"}}</script>
-<script>if(!window.GATE){const s=document.createElement("script");s.type="module";s.src="game.js?v=050";document.body.append(s)}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","./gfx.js":"./gfx.js?v=060","./town.js":"./town.js?v=060","./models.js":"./models.js?v=060","./snd.js":"./snd.js?v=060","./smash.js":"./smash.js?v=060","./net.js":"./net.js?v=060","./guide.js":"./guide.js?v=060","./inside.js":"./inside.js?v=060","./cabin.js":"./cabin.js?v=060"}}</script>
+<script>if(!window.GATE){const s=document.createElement("script");s.type="module";s.src="game.js?v=060";document.body.append(s)}</script>
 </body>
 </html>
