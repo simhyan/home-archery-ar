@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c1220">
+<title>국대축구</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c1220;color:#f3f5f8;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:min(14px,2.4vh);padding:max(10px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(8,13,24,.9),rgba(8,13,24,.78));overflow:auto}
+.screen.on{display:flex}
+h1{margin:0;font-size:clamp(34px,7vh,64px);font-weight:900;letter-spacing:-.02em}
+h1 small{display:block;font-size:.3em;font-weight:600;color:#9fb0c8;letter-spacing:0;margin-top:4px}
+h2{margin:0;font-size:clamp(20px,4.4vh,30px);font-weight:800}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.big{min-width:190px;padding:min(16px,3vh) 22px;border-radius:14px;background:#1f8f4d;font-size:clamp(17px,3.4vh,22px);font-weight:800;box-shadow:0 3px 0 #136436}
+.big:active{transform:translateY(2px);box-shadow:0 1px 0 #136436}
+.big.alt{background:#24324b;box-shadow:0 3px 0 #162034}
+.big small{display:block;font-size:.62em;font-weight:600;opacity:.75;margin-top:3px}
+.opt{display:flex;align-items:center;gap:8px;font-size:15px;color:#b9c6d8}
+.seg{display:flex;background:#18223a;border-radius:10px;padding:3px}
+.seg button{padding:8px 13px;border-radius:8px;background:none;font-size:15px;font-weight:700;color:#9fb0c8}
+.seg button.on{background:#f3f5f8;color:#0c1220}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:min(8px,1.4vh);width:min(100%,980px)}
+@media (max-aspect-ratio:1/1){#grid{grid-template-columns:repeat(4,1fr)}}
+.team{display:flex;flex-direction:column;align-items:center;gap:min(5px,1vh);padding:min(8px,1.4vh) 4px;border-radius:10px;background:#18223a;font-size:13px;font-weight:700;border:2px solid transparent}
+.team img{width:min(100%,84px,15vh);aspect-ratio:3/2;border-radius:4px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.team.on{border-color:#ffe24a;background:#25345a}
+.team.taken{opacity:.35}
+#pickInfo{display:flex;gap:18px;align-items:center;font-size:15px}
+#pickInfo img{height:min(44px,9vh);border-radius:4px}
+.bars{display:grid;grid-template-columns:auto 110px;gap:3px 8px;align-items:center;font-size:12px;color:#b9c6d8}
+.bars i{display:block;height:7px;border-radius:4px;background:#2a3856;overflow:hidden}
+.bars i b{display:block;height:100%;background:#49d17f}
+#code{font-size:clamp(40px,10vh,72px);font-weight:900;letter-spacing:.12em}
+input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:center;padding:10px;border-radius:12px;border:2px solid #3a4a6b;background:#101828;color:#fff;letter-spacing:.1em;user-select:text;-webkit-user-select:text}
+.note{font-size:14px;color:#9fb0c8;text-align:center;line-height:1.5}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#hud.on{display:block}
+#score{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;background:rgba(9,14,26,.82);border-radius:10px;padding:6px 10px;font-weight:800;font-size:18px}
+#score img{height:22px;border-radius:2px}
+#score .n{min-width:22px;text-align:center;font-size:22px;font-variant-numeric:tabular-nums}
+#score .me{color:#ffe24a}
+#clock{margin-left:6px;padding-left:10px;border-left:1px solid #33415c;font-size:14px;font-weight:700;color:#c8d3e3;font-variant-numeric:tabular-nums}
+#pause{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:44px;height:44px;border-radius:10px;background:rgba(9,14,26,.82);font-size:18px;pointer-events:auto}
+#radar{position:absolute;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);border-radius:6px;opacity:.9}
+#banner{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:clamp(40px,12vh,110px);font-weight:900;letter-spacing:-.02em;text-shadow:0 4px 18px rgba(0,0,0,.6);opacity:0;transition:opacity .25s}
+#banner small{display:block;font-size:.32em;font-weight:700;letter-spacing:0}
+#banner.on{opacity:1}
+#gauge{position:absolute;width:74px;height:9px;border-radius:5px;background:rgba(9,14,26,.75);overflow:hidden;display:none;transform:translate(-50%,-50%)}
+#gauge b{display:block;height:100%;width:0;background:linear-gradient(90deg,#49d17f 0 55%,#ffe24a 80%,#ff5a4a)}
+#stick{position:absolute;left:0;top:18%;width:50%;bottom:0;pointer-events:auto;display:none}
+#base,#knob{position:absolute;border-radius:50%;transform:translate(-50%,-50%);display:none}
+#base{width:128px;height:128px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3)}
+#knob{width:58px;height:58px;background:rgba(255,255,255,.55)}
+.pad{position:absolute;border-radius:50%;pointer-events:auto;display:none;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:#fff;border:3px solid rgba(255,255,255,.55);text-shadow:0 1px 3px rgba(0,0,0,.5);line-height:1.1;text-align:center}
+#bShoot{right:max(22px,env(safe-area-inset-right));bottom:max(96px,calc(env(safe-area-inset-bottom) + 88px));width:104px;height:104px;background:rgba(226,62,48,.72)}
+#bPass{right:max(134px,calc(env(safe-area-inset-right) + 118px));bottom:max(24px,env(safe-area-inset-bottom));width:96px;height:96px;background:rgba(31,143,77,.72)}
+.pad.dn{filter:brightness(1.35);transform:scale(.94)}
+.touch #stick{display:block}.touch .pad{display:flex}
+#keys{position:absolute;right:14px;bottom:12px;font-size:13px;color:#dbe4f0;background:rgba(9,14,26,.7);padding:7px 10px;border-radius:8px;line-height:1.55;text-align:right}
+.touch #keys{display:none}
+#turn{position:fixed;inset:0;z-index:9;background:#0c1220;display:none;align-items:center;justify-content:center;font-size:22px;font-weight:800;text-align:center;padding:30px}
+@media (orientation:portrait) and (pointer:coarse){#turn{display:flex}}
+#load{position:fixed;inset:0;z-index:8;background:#0c1220;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+#load i{width:220px;height:8px;border-radius:4px;background:#1b2740;overflow:hidden}#load b{display:block;height:100%;width:5%;background:#49d17f;transition:width .2s}
+#res{font-size:clamp(46px,13vh,96px);font-weight:900;display:flex;gap:18px;align-items:center}
+#res img{height:.62em;border-radius:5px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div id="score"><img id="f0"><span id="n0"></span><span class="n" id="s0">0</span><span>:</span><span class="n" id="s1">0</span><span id="n1"></span><img id="f1"><span id="clock"></span></div>
+  <button id="pause" aria-label="멈춤">Ⅱ</button>
+  <canvas id="radar" width="320" height="200"></canvas>
+  <div id="banner"></div>
+  <div id="gauge"><b></b></div>
+  <div id="stick"><div id="base"></div><div id="knob"></div></div>
+  <button class="pad" id="bPass">패스</button>
+  <button class="pad" id="bShoot">슛</button>
+  <div id="keys"></div>
+</div>
+
+<div class="screen" id="home">
+  <h1>국대축구<small>버튼 두 개로 하는 국가대표 축구</small></h1>
+  <div class="row">
+    <button class="big" data-mode="solo">혼자 하기<small>컴퓨터와 겨루기</small></button>
+    <button class="big alt" data-mode="host">친구와 · 방 만들기<small>각자 폰이나 PC로</small></button>
+    <button class="big alt" data-mode="guest">친구와 · 방 들어가기<small>방 번호 넣기</small></button>
+    <button class="big alt" data-mode="local" id="localBtn">한 화면에서 둘이<small>키보드 · 게임패드</small></button>
+  </div>
+  <div class="row">
+    <div class="opt">인원<div class="seg" data-opt="size"><button data-v="7">7명</button><button data-v="11">11명</button></div></div>
+    <div class="opt">경기 시간<div class="seg" data-opt="minutes"><button data-v="2">2분</button><button data-v="4">4분</button><button data-v="6">6분</button></div></div>
+    <div class="opt">상대 실력<div class="seg" data-opt="diff"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div></div>
+    <div class="opt">화질<div class="seg" data-opt="quality"><button data-v="auto">자동</button><button data-v="4k">4K</button><button data-v="low">절약</button></div></div>
+  </div>
+  <div class="note">패스 짧게 = 땅볼 패스 · 패스 길게 = 롱패스 · 슛은 오래 누를수록 세게<br>수비할 때는 패스 버튼 = 선수 바꾸기, 슛 버튼 = 태클</div>
+</div>
+
+<div class="screen" id="teams">
+  <h2 id="pickTitle">내 팀 고르기</h2>
+  <div id="grid"></div>
+  <div id="pickInfo"></div>
+  <div class="row"><button class="big alt" id="pickBack">뒤로</button><button class="big alt" id="pickAny" style="display:none">아무 팀</button><button class="big" id="pickOk">이 팀으로</button></div>
+</div>
+
+<div class="screen" id="lobby">
+  <h2 id="lobbyTitle">방 번호</h2>
+  <div id="code"></div>
+  <input id="join" inputmode="numeric" maxlength="5" placeholder="방 번호" style="display:none">
+  <div class="note" id="lobbyNote"></div>
+  <div class="row"><button class="big alt" id="lobbyBack">나가기</button><button class="big" id="lobbyGo" style="display:none">시작</button></div>
+</div>
+
+<div class="screen" id="paused">
+  <h2>잠깐 멈춤</h2>
+  <div class="row"><button class="big" id="resume">계속하기</button><button class="big alt" id="quit">그만하기</button></div>
+</div>
+
+<div class="screen" id="end">
+  <h2 id="endTitle"></h2>
+  <div id="res"></div>
+  <div class="row"><button class="big" id="again">다시 하기</button><button class="big alt" id="toHome">처음으로</button></div>
+  <div class="note" id="endNote"></div>
+</div>
+
+<div id="load">국대축구<i><b id="loadBar"></b></i></div>
+<div id="turn">폰을 가로로 돌려 주세요</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
