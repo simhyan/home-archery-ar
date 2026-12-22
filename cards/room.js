@@ -1,4 +1,5 @@
 // 첫 화면과 방. 방장 폰이 판을 돌리고(hub.js), 손님 폰은 보내 온 일을 차례로 보여 준다.
+import {fullOffer,goFull} from '../gq.js';
 import {createNet} from '../net.js?v=42';
 const Q=new URLSearchParams(location.search),GAMES={poker:['포커','텍사스 홀덤'],gostop:['고스톱','둘이면 맞고, 셋이면 고스톱'],dori:['도리짓고땡','짓고 두 장 승부']};
 let kind=GAMES[Q.get('k')]?Q.get('k'):'poker',fill=true,people=[],rm=null,msg='',qrCv=null,playing=false,ids=0;
@@ -59,7 +60,7 @@ const PICS={gostop:[['h3_gwang',-13],['h8_gwang',2],['h1_gwang',16]],poker:[['c0
 function front(){
   clearStage();const inRoom=R.on&&rm,own=inRoom&&net.isHost,f=el('#front');
   const B=(p,c,t,fn)=>{const b=el('bt '+c,t,p,'button');b.onclick=()=>{SFX.init();SFX.button();fn(b)};return b},row=()=>el('row','',f);
-  const top=el('top','',f);B(top,'steel s','게임 목록',()=>{leave();location.href='../'});if(!inRoom)el('w num',`<span class="chip c4"></span><span class="gold">${won(save.chips)}</span>`,top);else el('w num',`<small>방 번호</small><span class="gold code">${net.code}</span>`,top);
+  const top=el('top','',f);B(top,'steel s','게임 목록',()=>{leave();location.href='../'});if(fullOffer())B(top,'steel s','전체화면',b=>goFull().then(ok=>{if(ok)b.remove()}));if(!inRoom)el('w num',`<span class="chip c4"></span><span class="gold">${won(save.chips)}</span>`,top);else el('w num',`<small>방 번호</small><span class="gold code">${net.code}</span>`,top);
   const cs=PICS[kind],ch=inRoom?104:150,cw=ch*(kind==='poker'?.667:.61),step=cw*(cs.length>2?.46:.62),x0=332-18-cw-step*(cs.length-1),dh=inRoom?128:184;
   const d=el('door','',f);d.style.cssText=`height:${dh}px;--a:${TONE[kind][0]};--b:${TONE[kind][1]}`;
   d.innerHTML='<div class="ft"></div>'+cs.map(([id,r],k)=>`<u style="left:${x0+k*step}px;top:${dh*.09+Math.abs(r)*.6}px;width:${cw}px;height:${ch}px;transform:rotate(${r}deg);background-image:url(img/${id}.webp)"></u>`).join('')+`<div class="fr"></div><strong class="gold">${GAMES[kind][0]}</strong><span>${GAMES[kind][1]}</span>`;

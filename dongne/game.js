@@ -7,6 +7,7 @@ import {cabin,seat,cabShow} from './cabin.js';
 import {au,loadSounds,initAudio,play,hit,thump,duck,ding,crashSnd,engineSnd} from './snd.js';
 import {debris,stepBits,land,shards,stepShards,mark} from './smash.js';
 import {createNet} from './net.js';
+import {mountBar,inviteSheet} from './gq.js';
 import {route,pathLen,showGuide,hideGuide} from './guide.js';
 const $=s=>document.querySelector(s),hyp=Math.hypot,col=h=>new THREE.Color(h);
 const wrap=a=>{a=(a+PI)%(2*PI);if(a<0)a+=2*PI;return a-PI};
@@ -452,7 +453,8 @@ let busy=false;$('#make').onclick=async()=>{if(busy)return;busy=true;initAudio()
 async function enter(){if(busy||code.length<5)return;busy=true;initAudio();if(TOUCH)full();show('들어가는 중입니다');try{await N.join(code);start()}catch(e){N.close();show(errT(e))}busy=false}
 for(const k of'123456789<0>'){const b=document.createElement('button');b.textContent=k=='<'?'지움':k=='>'?'입장':k;if(k=='>')b.className='ok';b.onclick=()=>{if(k=='<')code=code.slice(0,-1);else if(k=='>')return enter();else if(code.length<5)code+=k;codeShow()};pad.append(b)}
 function roomBox(){const e=$('#room');e.classList.toggle('hide',!(N.wait||N.on));$('#rn').textContent=N.on?'둘이 하는 중':`방 번호 ${roomNo}`;$('#inv').classList.toggle('hide',!N.wait)}
-$('#inv').onclick=async()=>{const u=location.href.split(/[?#]/)[0]+'?r='+roomNo;try{if(navigator.share)await navigator.share({title:'우리동네',text:`우리동네 같이 하자. 방 번호 ${roomNo}`,url:u});else{await navigator.clipboard.writeText(u);say('초대 주소를 복사했습니다')}}catch(e){say(`친구에게 방 번호 ${roomNo}를 알려 주세요`)}};
+$('#inv').onclick=()=>inviteSheet(location.href.split(/[?#]/)[0]+'?r='+roomNo,`친구 부르기 · 방 번호 ${roomNo}`);
+mountBar($('#gqBar'),{full:false});
 {const q=/[?&]r=(\d{5})/.exec(location.search);if(q){$('#co').onclick();code=q[1];codeShow();show('입장을 누르면 친구 방으로 들어갑니다.')}}
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#big').textContent='화면을 다시 여는 중';$('#big').style.opacity=1;setTimeout(()=>location.reload(),1200)});
 

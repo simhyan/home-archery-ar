@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mountBar} from './gq.js';
 import {createNet} from './net.js';
 import {V,FACE_R,BUTT_R,FACE_Z,COLORS,RING,drawFace,makeTarget,makeArrow,makeBow} from './models.js';
 import {makeScope} from './scope.js';
@@ -567,6 +568,6 @@ function timer(dt,s){if(G.phase==='play'&&ffa()){ // 동시에 쏠 때는 방장
     if(S.tl<=0&&!flights.length&&!S.up){S.up=true;S.pull=null;S.draw=0;sound('win');send({t:'timeup'})}}
   const t=String(Math.ceil(S.tl)),e=$('clock');if(e.textContent!==t)e.textContent=t;e.classList.toggle('low',S.tl<=5&&!cleared(G))}
 
-addEventListener('resize',resize);range.g.visible=fair.g.visible=false;resize();renderer.setAnimationLoop(tick);
+addEventListener('resize',resize);mountBar($('gqBar'),{pick:false});range.g.visible=fair.g.visible=false;resize();renderer.setAnimationLoop(tick);
 window.game={tc,set,range,fair,look,siege,omok,race,cannon,sport,think,S,mover,bal,booth,get G(){return G},get flights(){return flights},get stuck(){return stuck},target,faceCenter,net,shoot,THREE};
 {const r=new URLSearchParams(location.search).get('room')||'';if(/^\d{5}$/.test(r)){S.kind='net';S.list=false;$('code').value=r;lobby();if($('n1').value)$('jn').click();else $('roomMsg').textContent='이름을 넣고 들어가기를 누르세요. 안 넣어도 됩니다.'}else lobby()}

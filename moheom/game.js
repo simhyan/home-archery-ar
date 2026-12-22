@@ -1,5 +1,7 @@
 // 모험 0.2.0 — 걸어 다니며 찾고, 도구를 얻어 막힌 길을 여는 작은 세계
 import * as THREE from 'three';
+import { mountBar } from './gq.js';
+mountBar(document.getElementById('gqBar'), { pick: false });
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as M from './models.js';
 import * as N from './models2.js';

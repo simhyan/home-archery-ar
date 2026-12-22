@@ -1,5 +1,6 @@
 // 화면: 빛, 그림자, 하늘, 안개, 재질, 마무리 효과
 import * as THREE from 'three';
+import {capPR,onQuality} from './gq.js';
 export {THREE};
 export const PI=Math.PI,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 export let TOUCH=matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches||/[?&]touch/.test(location.search);
@@ -108,8 +109,9 @@ export const hurtFx=comp.uniforms.hurt;
 /* 휴대폰을 세로로 들면 화면을 통째로 돌려 가로로 보여 준다 */
 export const view={rot:false,w:1,h:1};
 let lw=0,lh=0;/* 아이폰은 돌리거나 주소창이 바뀐 뒤 크기를 늦게 알려 준다 */
+onQuality(()=>resize());
 export const refit=()=>{if(innerWidth!=lw||innerHeight!=lh)resize()};
-export function resize(){const iw=innerWidth||1280,ih=innerHeight||720,rot=view.rot=TOUCH&&ih>iw*1.05,w=view.w=rot?ih:iw,h=view.h=rot?iw:ih,dp=devicePixelRatio||1,pr=Math.min(TOUCH?Math.min(dp,4):Math.max(dp,2),Math.sqrt(3840*2160/(w*h))),st=document.getElementById('st');
+export function resize(){const iw=innerWidth||1280,ih=innerHeight||720,rot=view.rot=TOUCH&&ih>iw*1.05,w=view.w=rot?ih:iw,h=view.h=rot?iw:ih,dp=devicePixelRatio||1,pr=Math.min(TOUCH?Math.min(dp,4):Math.max(dp,2),capPR(w,h)),st=document.getElementById('st');
  st.style.cssText=`width:${w}px;height:${h}px;`+(rot?`transform:translateX(${iw}px) rotate(90deg)`:'');lw=iw;lh=ih;document.documentElement.classList.toggle('rot',rot);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
  W=Math.round(w*pr*Q.scale);H=Math.round(h*pr*Q.scale);main?.depthTexture?.dispose();for(const t of[main,b1,b2,b3,ao])t?.dispose();const dt=new THREE.DepthTexture(W,H,THREE.UnsignedIntType);main=new THREE.WebGLRenderTarget(W,H,{...fmt,samples:Q.ms,depthBuffer:true,depthTexture:Q.ao?dt:null,resolveDepthBuffer:!!Q.ao});const mk=k=>new THREE.WebGLRenderTarget(Math.max(2,W>>k),Math.max(2,H>>k),{...fmt,depthBuffer:false});b1=mk(2);b2=mk(4);b3=mk(5);ao=new THREE.WebGLRenderTarget(Math.max(2,W>>1),Math.max(2,H>>1),{depthBuffer:false,format:THREE.RGBAFormat})}
 addEventListener('resize',refit);window.visualViewport?.addEventListener('resize',refit);for(const k of['orientationchange','pageshow'])addEventListener(k,()=>{for(const t of[100,400,1000])setTimeout(refit,t)});resize();
