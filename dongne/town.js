@@ -1,5 +1,5 @@
 // 동네: 길, 건물, 가게, 나무, 길가 물건
-import {THREE,scene,std,tex,paintTex,bakeSky,GLSL,STATIC,MOVING,PI,lerp,clamp,sunDir,time} from './gfx.js';
+import {THREE,HI,scene,std,tex,paintTex,bakeSky,GLSL,STATIC,MOVING,PI,lerp,clamp,sunDir,time} from './gfx.js';
 let seed=20261;export const sr=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
 export const pick=(a,r=Math.random)=>a[Math.floor(r()*a.length)];
 const hyp=Math.hypot,col=h=>new THREE.Color(h);
@@ -63,13 +63,13 @@ export const matProp=std({vertexColors:true,key:'prop',roughness:.6,glsl:{emis:'
 const matMetal=std({vertexColors:true,key:'metal',roughness:.42,metalness:.08,glsl:{color:'float dn=fbm(vW.xz*1.7+vec2(vW.y*.9,vW.y*.4));diffuseColor.rgb*=.8+.3*dn;',rough:'roughnessFactor=clamp(.3+.4*dn,.28,.85);'}});
 
 /* 창문이 있는 벽: 테두리는 그림, 벽은 사진, 유리 너머는 방 */
-const FW=512;export const glassy=[],fronts=[];
-function facade(kind,wall,scale,draw,o={}){const A=document.createElement('canvas'),M=document.createElement('canvas');A.width=A.height=M.width=M.height=FW;const a=A.getContext('2d'),m=M.getContext('2d');m.fillStyle='#00f';m.fillRect(0,0,FW,FW);
+const FW=512,FK=HI?2:1;export const glassy=[],fronts=[];
+function facade(kind,wall,scale,draw,o={}){const A=document.createElement('canvas'),M=document.createElement('canvas');A.width=A.height=M.width=M.height=FW*FK;const a=A.getContext('2d'),m=M.getContext('2d');a.scale(FK,FK);m.scale(FK,FK);m.fillStyle='#00f';m.fillRect(0,0,FW,FW);
  const sh=(x,y,w,h)=>{for(let i=0;i<16;i++){m.fillStyle='rgba(0,0,0,.055)';m.fillRect(x-i*1.6,y-i,w+i*3.2,h+i*2.6)}};
  const box=(x,y,w,h,c)=>{a.fillStyle=c;a.fillRect(x,y,w,h);m.globalCompositeOperation='source-over';m.fillStyle='#f0f';m.fillRect(x,y,w,h);m.fillStyle='#f0f';m.fillRect(x,y,w,h)};
  const glass=(x,y,w,h)=>{a.fillStyle='#223';a.fillRect(x,y,w,h);m.fillStyle='#0ff';m.fillRect(x,y,w,h);const g=m.createLinearGradient(0,y,0,y+h*.35);g.addColorStop(0,'rgba(0,255,70,1)');g.addColorStop(1,'rgba(0,255,255,1)');m.fillStyle=g;m.fillRect(x,y,w,h*.35)};
  const frame=(x,y,w,h,c)=>{m.fillStyle='#f0f';m.fillRect(x,y,w,h);a.fillStyle=c;a.fillRect(x,y,w,h)};
- draw({a,m,sh,box,glass,frame});const t=[A,M].map((c,i)=>{const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(!i)t.colorSpace=THREE.SRGBColorSpace;return t});
+ draw({a,m,sh,box,glass,frame});const t=[A,M].map((c,i)=>{const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=16;if(!i)t.colorSpace=THREE.SRGBColorSpace;return t});
  return glassy[glassy.push(std({vertexColors:true,key:'fac',uni:{...photo(wall,scale),fC:{value:t[0]},fM:{value:t[1]},bay:{value:new THREE.Vector3(...(o.bay||[3.4,3.3,3.6]))},gTint:{value:col(o.glass||'#9fb8c4')},tL:{value:leakT}},glsl:{vhead:'varying vec2 vU;',vert:'vU=uv;',
   head:HEAD+`varying vec2 vU;uniform sampler2D fC,fM,tL;uniform vec3 bay,gTint;vec3 gn;vec2 wu;vec3 fm;vec3 room(out float fr){vec3 N=gn,T=normalize(cross(vec3(0,1,0),N)),V=normalize(vW-cameraPosition);vec2 id=floor(vU);float h=h21(id+floor(vColor.rg*97.+.31)+floor(N.xz*3.+.5)),h2=h21(id*1.7+3.1);
    vec3 ro=vec3(fract(vU),0.),rd=vec3(dot(V,T)/bay.x,V.y/bay.y,-dot(V,N)/bay.z);rd+=vec3(equal(rd,vec3(0.)))*1e-4;vec3 t=(step(0.,rd)-ro)/rd;float k=min(t.x,min(t.y,t.z));vec3 p=ro+rd*k;

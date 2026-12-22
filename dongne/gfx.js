@@ -6,6 +6,14 @@ export let TOUCH=matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointe
 export const setTouch=()=>{if(!TOUCH){TOUCH=true;document.documentElement.classList.add('tch');resize()}};
 export const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:false,powerPreference:'high-performance'});
 renderer.toneMapping=THREE.AgXToneMapping;renderer.toneMappingExposure=1.62;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.info.autoReset=false;
+/* 큰 그림(2배 무늬, 큰 그림자)을 써도 되는 기기인지. 주소 끝에 ?hi ?lo로 바꿔 볼 수 있다 */
+let wasLost=false;try{wasLost=!!sessionStorage.dnLo}catch(e){}
+/* 큰 그림 때문에 그래픽이 끊기면(메모리 부족) 작은 그림으로 다시 연다 */
+renderer.domElement.addEventListener('webglcontextlost',()=>{if(HI&&!wasLost){try{sessionStorage.dnLo=1}catch(e){return}location.reload()}});
+export const HI=!wasLost&&!/[?&]lo\b/.test(location.search)&&(/[?&]hi\b/.test(location.search)||renderer.capabilities.maxTextureSize>=8192&&(navigator.deviceMemory||4)>=8);
+/* a/2k 폴더에 큰 것이 있는 그림. 휴대폰은 메모리를 아끼려고 올록볼록(_n)은 작은 것을 쓴다 */
+const BIG=new Set(['skyp.webp','grass_c.webp','conc_c.webp',...['taxi','sedan','suv','mini','truck','van','asphalt','paver','brick','stucco','tile'].flatMap(n=>[n+'_c.webp',n+'_n.webp']),'Police_Male_01_ec.webp','Police_Male_03_ec.webp',...['Business_Female_01','Business_Male_02','Female_Adult_03','Female_Adult_05','Female_Adult_08','Female_Adult_12','Female_Adult_14','Male_Adult_02','Male_Adult_07','Male_Adult_08','Male_Adult_09','Male_Adult_10','Male_Adult_13','Male_Adult_20','Police_Male_01','Police_Male_03'].flatMap(n=>[n+'_bc.webp',n+'_hc.webp'])]);
+export const big=f=>HI&&BIG.has(f)&&!(TOUCH&&f.endsWith('_n.webp'))?'2k/'+f:f;
 export const scene=new THREE.Scene();
 export const camera=new THREE.PerspectiveCamera(58,1,.2,1600);
 /* 늦은 오후: 해 높이 22도. 길과 운동장에 해가 가장 고르게 드는 방향 */
@@ -19,8 +27,8 @@ export const time={value:0};
  directLight.color *= receiveShadow ? getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,directionalLightShadows[1].shadowIntensity,directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]) : 1.0;
  #endif`)}
 export const STATIC=1,MOVING=2;
-function sunLight(size,half,layer,I){const l=new THREE.DirectionalLight(0xffc489,I);l.castShadow=true;l.shadow.mapSize.set(size,size);Object.assign(l.shadow.camera,{left:-half,right:half,top:half*(size>2e3?.56:1),bottom:-half*(size>2e3?.56:1),near:1,far:760});l.shadow.camera.layers.set(layer);l.shadow.normalBias=.05;l.shadow.bias=-.0004;l.shadow.radius=1.9;scene.add(l,l.target);return l}
-export const sunS=sunLight(4096,214,STATIC,7.6),sunD=sunLight(1024,27,MOVING,0);
+function sunLight(sx,sy,half,k,layer,I){const l=new THREE.DirectionalLight(0xffc489,I);l.castShadow=true;l.shadow.mapSize.set(sx,sy);Object.assign(l.shadow.camera,{left:-half,right:half,top:half*k,bottom:-half*k,near:1,far:760});l.shadow.camera.layers.set(layer);l.shadow.normalBias=.05;l.shadow.bias=-.0004;l.shadow.radius=1.9;scene.add(l,l.target);return l}
+export const sunS=sunLight(HI?8192:4096,HI?4608:4096,214,.56,STATIC,7.6),sunD=sunLight(HI?2048:1024,HI?2048:1024,27,1,MOVING,0);
 sunS.position.copy(sunDir).multiplyScalar(380);sunS.shadow.autoUpdate=false;sunS.shadow.normalBias=.17;sunS.shadow.bias=-.00025;
 export const refreshStatic=()=>{sunS.shadow.needsUpdate=true};
 scene.add(new THREE.HemisphereLight(0xc2cfe4,0x8f7660,.6));
@@ -59,8 +67,8 @@ export function std(o={}){const{glsl={},uni={},key='',...p}=o;const m=new(p.clea
 
 /* 그림 파일과 그린 그림 */
 const TL=new THREE.TextureLoader();
-export function tex(f,srgb=false,rep=true){const t=TL.load('a/'+f);if(srgb)t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t}
-export function paintTex(w,h,draw,{srgb=true,rep=true}={}){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+export function tex(f,srgb=false,rep=true){const t=TL.load('a/'+big(f));if(srgb)t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=16;return t}
+export function paintTex(w,h,draw,{srgb=true,rep=true}={}){const k=HI?Math.min(2,4096/Math.max(w,h)):1,c=document.createElement('canvas'),g=c.getContext('2d');c.width=Math.round(w*k);c.height=Math.round(h*k);g.scale(c.width/w,c.height/h);draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 
 /* 건물 높이로 그늘 굽기 */
 const fsq=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),fcam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);fsq.frustumCulled=false;const fsc=new THREE.Scene();fsc.add(fsq);
@@ -101,22 +109,27 @@ export const hurtFx=comp.uniforms.hurt;
 export const view={rot:false,w:1,h:1};
 let lw=0,lh=0;/* 아이폰은 돌리거나 주소창이 바뀐 뒤 크기를 늦게 알려 준다 */
 export const refit=()=>{if(innerWidth!=lw||innerHeight!=lh)resize()};
-export function resize(){const iw=innerWidth||1280,ih=innerHeight||720,rot=view.rot=TOUCH&&ih>iw*1.05,w=view.w=rot?ih:iw,h=view.h=rot?iw:ih,pr=Math.min(devicePixelRatio,TOUCH?2:1.5),st=document.getElementById('st');
+export function resize(){const iw=innerWidth||1280,ih=innerHeight||720,rot=view.rot=TOUCH&&ih>iw*1.05,w=view.w=rot?ih:iw,h=view.h=rot?iw:ih,dp=devicePixelRatio||1,pr=Math.min(TOUCH?Math.min(dp,4):Math.max(dp,2),Math.sqrt(3840*2160/(w*h))),st=document.getElementById('st');
  st.style.cssText=`width:${w}px;height:${h}px;`+(rot?`transform:translateX(${iw}px) rotate(90deg)`:'');lw=iw;lh=ih;document.documentElement.classList.toggle('rot',rot);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
  W=Math.round(w*pr*Q.scale);H=Math.round(h*pr*Q.scale);main?.depthTexture?.dispose();for(const t of[main,b1,b2,b3,ao])t?.dispose();const dt=new THREE.DepthTexture(W,H,THREE.UnsignedIntType);main=new THREE.WebGLRenderTarget(W,H,{...fmt,samples:Q.ms,depthBuffer:true,depthTexture:Q.ao?dt:null,resolveDepthBuffer:!!Q.ao});const mk=k=>new THREE.WebGLRenderTarget(Math.max(2,W>>k),Math.max(2,H>>k),{...fmt,depthBuffer:false});b1=mk(2);b2=mk(4);b3=mk(5);ao=new THREE.WebGLRenderTarget(Math.max(2,W>>1),Math.max(2,H>>1),{depthBuffer:false,format:THREE.RGBAFormat})}
 addEventListener('resize',refit);window.visualViewport?.addEventListener('resize',refit);for(const k of['orientationchange','pageshow'])addEventListener(k,()=>{for(const t of[100,400,1000])setTimeout(refit,t)});resize();
 let fr=0;export const bufH=()=>H;
 export function render(focus){renderer.info.reset();fr++;sky.position.copy(camera.position);
- const s=54/1024,x=Math.round(focus.x/s)*s,z=Math.round(focus.z/s)*s;sunD.shadow.autoUpdate=fr%Q.shadowEvery==0;if(sunD.shadow.autoUpdate){sunD.target.position.set(x,0,z);sunD.position.copy(sunDir).multiplyScalar(90).add(sunD.target.position)}
+ const s=54/sunD.shadow.mapSize.x,x=Math.round(focus.x/s)*s,z=Math.round(focus.z/s)*s;sunD.shadow.autoUpdate=fr%Q.shadowEvery==0;if(sunD.shadow.autoUpdate){sunD.target.position.set(x,0,z);sunD.position.copy(sunDir).multiplyScalar(90).add(sunD.target.position)}
  renderer.setRenderTarget(main);renderer.render(scene,camera);
  if(Q.bloom){const d=(i,o,th)=>{down.uniforms.t.value=i.texture;down.uniforms.p.value.set(1.2/i.width,1.2/i.height);down.uniforms.th.value=th;pass(down,o)};d(main,b1,1.7);d(b1,b2,0);d(b2,b3,0)}
  if(Q.ao){const q=aoM.uniforms;q.z.value=main.depthTexture;const ty=Math.tan(camera.fov*PI/360)/camera.zoom;q.k.value.set(ty*camera.aspect,ty);q.px.value.set(1/ao.width,1/ao.height);pass(aoM,ao)}
  const u=comp.uniforms;u.ao.value=ao.texture;u.ap.value.set(1/ao.width,1/ao.height);u.z.value=main.depthTexture;u.ak.value=Q.ao;u.t.value=main.texture;u.a.value=b1.texture;u.b.value=b2.texture;u.c3.value=b3.texture;u.bl.value=Q.bloom;pass(comp,null)}
 
 /* 느리면 낮추고 여유가 있으면 되돌린다 */
-const STEPS=[{scale:1,ms:4,bloom:1,shadowEvery:1,ao:1},{scale:.85,ms:4,bloom:1,shadowEvery:1,ao:1},{scale:.75,ms:2,bloom:1,shadowEvery:1,ao:1},{scale:.7,ms:2,bloom:1,shadowEvery:2,ao:0},{scale:.55,ms:2,bloom:0,shadowEvery:2,ao:0}];
-let lv=0,buf=[],hold=0,bad=0;export const quality=()=>lv;export function setQ(i){lv=clamp(i,0,STEPS.length-1);Object.assign(Q,STEPS[lv]);resize()}
-export function adapt(ms){if(ms>200)return;buf.push(ms);if(buf.length<90)return;buf.sort((a,b)=>a-b);const md=buf[45];buf=[];hold--;if(md>20.5&&lv<STEPS.length-1){setQ(lv+1);hold=10+bad*20;bad++}else if(md<17.4&&lv>0&&hold<0&&bad<4){setQ(lv-1);hold=8}}
+const STEPS=[[1,4,1,1,1],[.87,4,1,1,1],[.75,4,1,1,1],[.65,2,1,1,1],[.56,2,1,1,1],[.48,2,1,2,1],[.4,2,1,2,0],[.33,2,0,2,0]].map(([scale,ms,bloom,shadowEvery,ao])=>({scale,ms,bloom,shadowEvery,ao}));
+let lv=0,buf=[],hold=0,bad=0,acc=0,l30=0,l30off=false;export const quality=()=>lv;export function setQ(i){lv=clamp(i,0,STEPS.length-1);Object.assign(Q,STEPS[lv]);resize()}
+/* 1.5초마다 본다. 많이 느리면 한 번에 여러 칸 내리고, 한참 뒤에 다시 올려 본다(영영 막아 두지 않는다).
+   1초에 30번으로 묶인 화면(절전 등)은 두 칸까지만 내려 보고, 그래도 같으면 되돌린 뒤 그대로 둔다 */
+export function adapt(ms){if(ms>200)return;buf.push(ms);acc+=ms;if(buf.length<90&&(acc<1500||buf.length<20))return;buf.sort((a,b)=>a-b);const n=buf.length,md=buf[n>>1],flat=buf[n*.85|0]-buf[n*.15|0]<4;buf=[];acc=0;hold--;
+ if(md>31&&md<35.5&&flat){if(l30off)return;if(l30<2&&lv<STEPS.length-1){l30++;setQ(lv+1)}else{setQ(lv-l30);l30=0;l30off=true}return}
+ if(l30&&md<20.5)l30=0;
+ if(md>20.5&&lv<STEPS.length-1){const want=Q.scale*Math.sqrt(19/md);let i=lv+1;while(i<STEPS.length-1&&STEPS[i].scale>want)i++;setQ(i);hold=6+bad*12;if(bad<8)bad++}else if(md<17.4&&lv>0&&hold<0){setQ(lv-1);hold=8}}
 
 /* 하늘 사진으로 반사 만들기 */
 export async function loadEnv(){const im=await new THREE.ImageLoader().loadAsync('a/sky.webp'),w=im.width,h=im.height,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const p=x.getImageData(0,0,w,h).data,d=new Uint16Array(w*h*4);let b=-1,bi=0;
@@ -125,6 +138,6 @@ export async function loadEnv(){const im=await new THREE.ImageLoader().loadAsync
  const u=(bi%w+.5)/w,a=(u-.5)*2*PI;scene.environment=t;scene.environmentIntensity=.66;scene.environmentRotation.y=Math.atan2(sunDir.z,sunDir.x)-a}
 
 /* 하늘 사진: 사진 속 해를 게임의 해 방향에 맞춘다 */
-export async function loadSky(){const t=await TL.loadAsync('a/skyp.webp');t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;skyT.value=t;skyMat.uniforms.ro.value=.5947-Math.atan2(sunDir.z,sunDir.x)/(2*PI)}
+export async function loadSky(){const t=await TL.loadAsync('a/'+big('skyp.webp'));t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;skyT.value=t;skyMat.uniforms.ro.value=.5947-Math.atan2(sunDir.z,sunDir.x)/(2*PI)}
 /* 거리 한가운데에서 둘러본 그림: 차와 유리창에 비친다 */
 export function bakeStreet(mats,x=3,y=2.4,z=3){const rt=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,generateMipmaps:false}),c=new THREE.CubeCamera(.3,1500,rt);c.position.set(x,y,z);sky.position.copy(c.position);const tm=renderer.toneMapping;renderer.toneMapping=THREE.NoToneMapping;c.update(renderer,scene);const g=new THREE.PMREMGenerator(renderer),e=g.fromCubemap(rt.texture).texture;renderer.toneMapping=tm;renderer.setRenderTarget(null);for(const[m,k]of mats){m.envMap=e;m.envMapIntensity=k;m.needsUpdate=true}rt.dispose();g.dispose();return e}
