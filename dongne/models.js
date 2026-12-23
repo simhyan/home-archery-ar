@@ -8,6 +8,7 @@ const moving=m=>{m.castShadow=true;m.receiveShadow=true;m.layers.enable(MOVING);
 
 /* ---------- 자동차 ---------- */
 import {BOAT,boatMesh} from './boat.js';
+import {SBOARD,boardMesh} from './hawaii.js';
 export const CARS={};const RAW={};
 /* 칠 색의 기준: 그림에서 차체 색(선형) */
 const PAINT={taxi:'#d9d9d6',sedan:'#8a5f3c',suv:'#d5d5d6',mini:'#3f5f93',truck:'#d8dcdc',van:'#a9c4a8'};
@@ -20,7 +21,7 @@ export async function loadCars(tick){const pk=await fetch('a/cars.json').then(r=
   const geo=(ix,c)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',at);g.setAttribute('normal',an);g.setAttribute('uv',au);g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf,...ix),1));g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),3.4);if(c){g.translate=null;const p=at.array,q=new Float32Array(p.length);for(let i=0;i<p.length;i+=3){q[i]=p[i]-c[0];q[i+1]=p[i+1]-c[1];q[i+2]=p[i+2]-c[2]}g.setAttribute('position',new THREE.BufferAttribute(q,3))}return g};
   const tx=['c','m','n'].map((k,i)=>{const t=tex(`${n}_${k}.webp`,!i,false);t.flipY=false;return t});
   RAW[n]={e,body:geo(e.body),l1:geo(e.l1),l2:geo(e.l2),wh:e.wh.map((q,w)=>geo(q,[(e.wx[w][0]+e.wx[w][1])/2,e.r,w<2?e.wb:-e.wb])),wc:e.wx.map(x=>(x[0]+x[1])/2),tx,mats:{}};
-  CARS[n]={L:e.len,w:e.w*.9,wb:e.wb}}Object.assign(CARS,TWO);Object.assign(CARS,BOAT);}
+  CARS[n]={L:e.len,w:e.w*.9,wb:e.wb}}Object.assign(CARS,TWO);Object.assign(CARS,BOAT,SBOARD);}
 const carMats=[];let cityE=null;export function setCity(e){cityE=e;for(const m of carMats){m.envMap=e;m.envMapIntensity=1.;m.needsUpdate=true}}export const carMatList=carMats;
 /* kind: 'w' 바퀴, 'd' 찌그러진 차 */
 function carMat(n,color,pol,kind=''){const R=RAW[n],k=color+(pol?'p':'')+kind,D=kind=='d',W=kind=='w';if(R.mats[k])return R.mats[k];const ref=col(PAINT[n]),c=col(color);
@@ -40,7 +41,7 @@ export const redL=new THREE.MeshBasicMaterial(),blueL=new THREE.MeshBasicMateria
 /* 차 그림자 얼룩: 바닥에 닿은 느낌 */
 const blobT=paintTex(128,128,(g,w,h)=>{const q=g.createRadialGradient(64,64,8,64,64,64);q.addColorStop(0,'rgba(0,0,0,.95)');q.addColorStop(.66,'rgba(0,0,0,.78)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,w,h)},{rep:false}),blobM=new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false,opacity:.82,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});const blobG=new THREE.PlaneGeometry(1,1);blobG.rotateX(-PI/2);
 const MODEL={taxi:'taxi',sedan:'sedan',suv:'suv',mini:'mini',truck:'truck',van:'van',sports:'sedan',police:'suv'};
-export function carMesh(type,color){if(type=='boat')return boatMesh(color);if(TWO[type])return twoMesh(type,color);const n=MODEL[type],R=RAW[n],e=R.e,g=new THREE.Group(),tilt=new THREE.Group(),m=carMat(n,color,type=='police');g.add(tilt);const body=moving(new THREE.Mesh(R.body,m));tilt.add(body);const wheels=[];
+export function carMesh(type,color){if(type=='boat')return boatMesh(color);if(type=='surf')return boardMesh(color);if(TWO[type])return twoMesh(type,color);const n=MODEL[type],R=RAW[n],e=R.e,g=new THREE.Group(),tilt=new THREE.Group(),m=carMat(n,color,type=='police');g.add(tilt);const body=moving(new THREE.Mesh(R.body,m));tilt.add(body);const wheels=[];
  R.wh.forEach((q,w)=>{const p=new THREE.Group();p.position.set(R.wc[w],e.r,w<2?e.wb:-e.wb);p.rotation.order='YXZ';p.add(moving(new THREE.Mesh(q,carMat(n,PAINT[n],false,'w'))));g.add(p);wheels.push(p);const h=new THREE.Mesh(holeG,hole);h.scale.set(.2,e.r*.97,e.r*.97);h.position.set(Math.sign(R.wc[w])*(Math.abs(R.wc[w])-.16),e.r+.02,w<2?e.wb:-e.wb);tilt.add(h)});
  const b=new THREE.Mesh(blobG,blobM);b.scale.set(e.w*1.26,1,e.len*1.16);b.position.set(0,.035,(e.zf+e.zr)/2);b.renderOrder=2;g.add(b);let lb;
  if(type=='police'){const a=new THREE.Mesh(bx,barM);a.scale.set(1.15,.05,.3);a.position.set(0,e.h-.04,-.25);tilt.add(a);lb=[redL,blueL].map((k,i)=>{const q=new THREE.Mesh(bx,k);q.scale.set(.5,.12,.24);q.position.set(i?.29:-.29,e.h+.04,-.25);tilt.add(q);return q})}

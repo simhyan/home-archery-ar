@@ -1,7 +1,7 @@
 // 보트: 모양과 물 위에서의 움직임
 import {THREE,scene,std,MOVING,PI,clamp,lerp,time} from './gfx.js';
 import {twoPaint} from './bikes.js';
-import {SEA} from './geo.js';
+import {SEA,wave} from './geo.js';
 const V=THREE.Vector3,K=h=>new THREE.Color(h);
 export const BOAT={boat:{L:6.4,w:2.3,wb:2,h:1.5,max:23,acc:6.5,boat:1,open:1}};
 const Z0=-3,Z1=3.4;
@@ -41,6 +41,6 @@ export function boatMesh(color){const q=geos(),m=mats(),g=new THREE.Group(),tilt
 /* 앉는 자리: 왼쪽이 조종석 */
 export const boatSeat=back=>[back?-.46:.46,-.2,-.42];
 /* 떠서 흔들리기, 달리면 앞이 들리고 도는 쪽으로 눕는다 */
-export function boatPose(c,dt,vf,far){const v=c.vis,g=c.g,T=time.value+c.id*1.7,k=clamp(Math.abs(vf)/16,0,1),d=(a,b,s)=>lerp(a,b,1-Math.exp(-s*dt));c.bh=d(c.bh??0,.2*k,3);const chop=k*.05*Math.sin(T*8.3);
- g.position.set(c.x,SEA+.06+.055*Math.sin(T*1.3)+c.bh+chop,c.z);g.rotation.y=c.h;c.pit=d(c.pit,-.13*k*(vf>0?1:-.4)*(1.25-.45*k)+.012*Math.sin(T*1.1)+chop*.35,4);c.roll=d(c.roll,clamp(c.steer*vf*.017,-.3,.3)+.025*Math.sin(T*.9+1),4);v.tilt.rotation.x=c.pit;v.tilt.rotation.z=c.roll;
+export function boatPose(c,dt,vf,far){const v=c.vis,g=c.g,T=time.value+c.id*1.7,k=clamp(Math.abs(vf)/16,0,1),d=(a,b,s)=>lerp(a,b,1-Math.exp(-s*dt));c.bh=d(c.bh??0,.2*k,3);const w=c.x>300&&wave(c.x,c.z,time.value),wh=w?w[0]*.8:0;const chop=k*.05*Math.sin(T*8.3);
+ g.position.set(c.x,SEA+wh+.06+.055*Math.sin(T*1.3)+c.bh+chop,c.z);g.rotation.y=c.h;c.pit=d(c.pit,-.13*k*(vf>0?1:-.4)*(1.25-.45*k)+.012*Math.sin(T*1.1)+chop*.35,4);c.roll=d(c.roll,clamp(c.steer*vf*.017,-.3,.3)+.025*Math.sin(T*.9+1),4);v.tilt.rotation.x=c.pit;v.tilt.rotation.z=c.roll;
  v.wv=d(v.wv,vf>2?clamp((vf-2)/10,0,1):0,vf>2?2:1.2);const wm=v.wk.material;v.wk.visible=!!wm.uniforms&&v.wv>.02&&far<200;if(!v.wk.visible)return;v.wk.material.uniforms.k.value=v.wv;const L=9+v.wv*9;v.wk.scale.set(5+v.wv*4.5,1,L);v.wk.position.z=1.4-L/2;v.wk.position.y=SEA+.05-g.position.y}

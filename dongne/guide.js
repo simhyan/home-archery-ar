@@ -1,10 +1,11 @@
 // 길 안내: 목표까지 길을 찾아 바닥 화살표와 머리 위 화살표로 보여 준다
 import {THREE,scene,time,PI,clamp,lerp} from './gfx.js';
 import {nodeX,segHit} from './town.js';
+import {I0,I1,J0,J1,X0,X1,Z0,Z1} from './geo.js';
 const hyp=Math.hypot,S=74,GAP=3.2,MAX=26;
 /* 가장 가까운 길 한가운데 */
-function snap(x,z){let b,m=1e9;for(let i=0;i<5;i++){const n=nodeX(i),a=Math.abs(x-n),c=Math.abs(z-n);if(a<m){m=a;b={ax:0,i,x:n,z:clamp(z,-148,148)}}if(c<m){m=c;b={ax:1,i,x:clamp(x,-148,148),z:n}}}return b}
-const ends=p=>{const v=p.ax?p.x:p.z,j=clamp(Math.floor((v+148)/S),0,3);return[j,j+1].map(k=>p.ax?[k,p.i]:[p.i,k])};
+function snap(x,z){let b,m=1e9;for(let i=I0;i<=I1;i++){const n=nodeX(i),a=Math.abs(x-n),c=Math.abs(z-n);if(a<m){m=a;b={ax:0,i,x:n,z:clamp(z,Z0,Z1)}}if(i>=J0&&i<=J1&&c<m){m=c;b={ax:1,i,x:clamp(x,X0,X1),z:n}}}return b}
+const ends=p=>{const v=p.ax?p.x:p.z,j=clamp(Math.floor(v/S)+2,p.ax?I0:J0,(p.ax?I1:J1)-1);return[j,j+1].map(k=>p.ax?[k,p.i]:[p.i,k])};
 /* 지나갈 점들. h는 차가 향한 쪽(뒤로 돌아가는 길은 되도록 피한다) */
 export function route(ax,az,bx,bz,h=null){const d=hyp(bx-ax,bz-az);if(d<24||h==null&&d<48&&segHit(ax,az,bx,bz,1.2,1.2)>=1)return[[ax,az],[bx,bz]];
  const a=snap(ax,az),b=snap(bx,bz),out=[[a.x,a.z]];const back=(x,z)=>h!=null&&(x-ax)*Math.sin(h)+(z-az)*Math.cos(h)<-3?38:0;
