@@ -1272,7 +1272,7 @@ $("settings").onclick = () => {
   $("effects").onclick = settingsPanel;
   $("about").onclick = () => {
     modal(
-      "Angle 0.2.2 · LAB1150",
+      "Angle 0.2.3 · LAB1150",
       '<p>사진과 영상은 기기 안에서 처리해요. 등록용 사진은 선택 후 버리고, 촬영 각도와 거리 비율, 설정 수치만 이 기기에 보관해요. 촬영 결과는 저장을 눌러야 남아요.</p><p>2년·5년·10년은 보정 강도 이름이에요. 카메라 높이와 각도는 화면 속 위치와 휴대폰 기울기를 이용한 안내예요. 인물이 여럿이면 한 명만 추적하므로 혼자 사용해 주세요.</p><p>녹화는 최대 30초이며 음성 안내는 녹화 중 멈춰요. 손이 가리거나 측면을 볼 때는 보정이 약해질 수 있어요.</p><details><summary>오픈소스 라이선스</summary><pre id="license"></pre></details>',
     );
     $("license").textContent = licenses;
@@ -1697,6 +1697,12 @@ function clearReview() {
   if (objectURL) URL.revokeObjectURL(objectURL);
   if (rawURL) URL.revokeObjectURL(rawURL);
   objectURL = rawURL = null;
+  // 화면에서 떼어 낸 영상도 멈추지 않으면 소리가 계속 나고 디코더를 붙잡습니다.
+  for (const v of $("result").querySelectorAll("video")) {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  }
   blob = null;
   original = null;
   reviewData = null;
@@ -1712,10 +1718,16 @@ function swapClip(raw) {
   from.pause();
   from.hidden = true;
   to.hidden = false;
-  try {
-    to.currentTime = from.currentTime;
-  } catch (e) {}
-  if (playing) to.play().catch(() => {});
+  const at = from.currentTime,
+    go = () => {
+      try {
+        to.currentTime = at;
+      } catch (e) {}
+      if (playing) to.play().catch(() => {});
+    };
+  // 아직 열리지 않은 영상에 시점을 넣으면 처음부터 재생되므로, 열린 뒤에 맞춥니다.
+  if (to.readyState < 1) to.addEventListener("loadedmetadata", go, { once: true });
+  else go();
   $("compare").classList.toggle("active", raw);
   $("compare").textContent = raw ? "보정 보기" : "원본 보기";
 }
@@ -1749,6 +1761,7 @@ function showReview(source, d, flip, video, plain) {
       player.controls = true;
       player.playsInline = true;
       player.hidden = src === rawURL;
+      player.preload = "auto";
       $("result").append(player);
     }
   } else {
@@ -1775,7 +1788,8 @@ function capture() {
   const frame = snap(input);
   priorPage = "cam";
   release();
-  showReview(frame, current, mirror);
+  // 얼굴을 막 놓친 순간이면 예전 자리에 턱 보정이 걸리지 않게 얼굴 쪽 세기를 뺍니다.
+  showReview(frame, current.meta ? current : { ...current, chin: [0, 0, 0, 0] }, mirror);
 }
 $("shutter").onclick = capture;
 $("again").onclick = () => {
@@ -1912,7 +1926,10 @@ async function record() {
       };
       plainDone = new Promise((done) => {
         rawRec.onstop = () => done(true);
-        rawRec.onerror = () => done(false);
+        rawRec.onerror = () => {
+          rawPen = null;
+          done(false);
+        };
       });
       rawRec.start(1000);
     } catch (e) {
