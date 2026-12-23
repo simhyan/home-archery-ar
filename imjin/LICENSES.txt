@@ -1,0 +1,6 @@
+임진왜란 0.1.0 재료 출처
+사람 동작: Quaternius Universal Animation Library (CC0)
+나무 무늬: Poly Haven (CC0)
+갑옷·성문·깃발·하늘·땅·풀·얼굴 그림: 이 게임을 위해 GPT로 새로 그림
+바위 무늬, 병사 모형, 소리와 음악: 직접 만듦
+three.js 0.187.0 (MIT)
