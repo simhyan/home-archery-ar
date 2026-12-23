@@ -1,11 +1,11 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.6.3';
-import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.6.3';
-import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.6.3';
-import { createNet } from './net.js?v=0.6.3';
-import { createSound } from './snd.js?v=0.6.3';
+import { createLook } from './look.js?v=0.6.4';
+import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.6.4';
+import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.6.4';
+import { createNet } from './net.js?v=0.6.4';
+import { createSound } from './snd.js?v=0.6.4';
 
-const VERSION = '0.6.3', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.6.4', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', view: 'mid', team: 'KOR', music: 1, voice: 1 }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
@@ -47,7 +47,7 @@ function start(seed = Date.now() % 1e6) {
   me = mode === 'guest' ? [1] : mode === 'local' ? [0, 1] : [0]; local = mode === 'local' ? [true, true] : mode === 'guest' ? [false, true] : [true, false];
   if (mode === 'guest') { match = null; S = blank(cfg.size, cfg.minutes * 30); snaps.length = 0; }
   else { match = createMatch({ size: cfg.size, teams: ids.map(teamById), human, minutes: cfg.minutes, diff: opt.diff, seed }); S = match.S; }
-  stage(); acc = 0; evq = []; running = true; paused = false; show(''); $('hud').classList.add('on'); $('hud').classList.toggle('touch', touch); snd.ambience(true); snd.music('match'); snd.say('kickoff', 2); banner('킥오프', teamById(ids[0]).name + ' : ' + teamById(ids[1]).name, 1.8); awake();
+  stage(); acc = 0; evq = []; running = true; paused = false; show(''); $('hud').classList.add('on'); $('hud').classList.toggle('touch', touch); snd.ambience(true); snd.music('match'); snd.say('kickoff', 2, teamById(ids[0]).name + ' 대 ' + teamById(ids[1]).name); banner('킥오프', teamById(ids[0]).name + ' : ' + teamById(ids[1]).name, 1.8); awake();
   hud.lab = -1;
   for (const i of inp) Object.assign(i, blankIn()); for (const k in gq) gq[k].length = 0; ktap.clear(); for (const k in tap) tap[k] = false; gAt = 0; hist.length = 0; rp = null; $('replay').classList.remove('on'); $('hud').classList.remove('rp');
 }
@@ -96,7 +96,7 @@ function events(list, scorer = S.scorer) {
     if (demoOn) continue;
     if (n === 'kick') snd.play('kick', clamp(a / 24, .35, 1.1), a > 22 ? .9 : 1.1); else if (n === 'bounce') snd.play('bounce', clamp(a / 10, .2, .7)); else if (n === 'post') { snd.say('post'); snd.play('post'); snd.play('ooh'); look.bump(.4); }
     else if (n === 'save') { snd.say('save'); snd.play('save'); snd.play(Math.random() < .5 ? 'ooh' : 'clap', .8); } else if (n === 'whistle') snd.play('whistle', .7); else if (n === 'slide') snd.play('whoosh', .5); else if (n === 'tackle') { snd.say('tackle', 0); snd.play('bounce', .6, .8); } else if (n === 'push') snd.play('whoosh', .35, 1.3); else if (n === 'poke') snd.play('whoosh', .28, 1.6); else if (n === 'call') snd.play('small', .4, 1.7); else if (n === 'shot') { snd.say('shot', 0); snd.play('small', .5); } else if (n === 'dive') snd.play('whoosh', .4, .9); else if (n === 'throw') snd.play('whoosh', .3, 1.25); else if (n === 'tip') snd.play('save', .6, 1.2);
-    else if (n === 'goal') { snd.say(me.includes(a) && mode !== 'local' ? 'goal_us' : mode !== 'local' ? 'goal_them' : 'goal', 3) || snd.say('goal', 3); snd.play('net'); snd.play('roar', 1.2); look.bump(.9); const b = S.ball; look.confetti(clamp(b.x, -40, 40) * .8, b.z, [kitsNow[a][0], '#ffffff', '#ffd94a']); banner('골!', teamById(ids[a]).name, 1.9); look.netHit(a ? -1 : 1, b.z, b.y); replayStart(a); }
+    else if (n === 'goal') { snd.say(me.includes(a) && mode !== 'local' ? 'goal_us' : mode !== 'local' ? 'goal_them' : 'goal', 3, teamById(ids[a]).name) || snd.say('goal', 3, teamById(ids[a]).name); snd.play('net'); snd.play('roar', 1.2); look.bump(.9); const b = S.ball; look.confetti(clamp(b.x, -40, 40) * .8, b.z, [kitsNow[a][0], '#ffffff', '#ffd94a']); banner('골!', teamById(ids[a]).name, 1.9); look.netHit(a ? -1 : 1, b.z, b.y); replayStart(a); }
     else if (n === 'out') { if (a !== 'in') { snd.say(a === 'corner' ? 'corner' : 'goalkick'); banner('', a === 'corner' ? '코너킥' : '골킥', 1.2); } }
     else if (n === 'half') { snd.say('half', 2); snd.play('whistle3'); banner('전반 끝', '', 3); } else if (n === 'extra') { snd.say('golden', 2); snd.play('whistle3'); banner('골든골', '먼저 넣는 팀이 이깁니다', 3); }
     else if (n === 'end') { snd.say('end', 2); snd.play('whistle3'); snd.play('cheer'); setTimeout(finish, 1600); }
