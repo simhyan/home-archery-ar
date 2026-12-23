@@ -53,7 +53,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #stick{position:absolute;left:max(34px,var(--sl));bottom:30px;width:130px;height:130px;border-radius:50%;background:#0d121a38;border:1px solid #ffffff59}
 #stick i{position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:#ffffff9c}
 .tch #map{width:108px;height:108px}.tch .bar{width:108px}.tch #speed{right:auto;left:50%;transform:translateX(-50%);bottom:34px;font-size:30px}.tch #street{right:auto;left:50%;transform:translateX(-50%);bottom:12px;font-size:13px}
-.tch #msg{bottom:80px;font-size:14px;padding:6px 14px;max-width:48cqw}.tch #goal{font-size:14px;left:calc(max(18px,var(--sl)) + 120px)}.tch #menu table{display:none}
+.tch #msg{bottom:auto;top:28%;font-size:14px;padding:6px 14px;max-width:48cqw}.tch #goal{font-size:14px;left:calc(max(18px,var(--sl)) + 120px)}.tch #menu table{display:none}
 #vw{position:absolute;right:0;top:96px;pointer-events:auto;background:#10151d8c;border:1px solid #ffffff59;border-radius:5px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
 #snd{position:absolute;right:0;top:66px;pointer-events:auto;background:#10151d55;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 .go.b{background:#10151dcc;color:#fff;border:1px solid #fff6}
@@ -118,6 +118,6 @@ window.addEventListener('error',e=>{if(!window.G)document.getElementById('load')
 window.addEventListener('unhandledrejection',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 새로 고침해 주세요. ('+(e.reason&&e.reason.message||e.reason)+')'});
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","./gfx.js":"./gfx.js?v=080","./town.js":"./town.js?v=080","./models.js":"./models.js?v=080","./snd.js":"./snd.js?v=080","./smash.js":"./smash.js?v=080","./net.js":"./net.js?v=080","./guide.js":"./guide.js?v=080","./inside.js":"./inside.js?v=080","./cabin.js":"./cabin.js?v=080","./grab.js":"./grab.js?v=080","./geo.js":"./geo.js?v=080","./boat.js":"./boat.js?v=080","./isle.js":"./isle.js?v=080","./limb.js":"./limb.js?v=080","./bikes.js":"./bikes.js?v=080"}}</script>
-<script>if(!window.GATE){const s=document.createElement("script");s.type="module";s.src="game.js?v=080";document.body.append(s)}</script>
+<script>if(!window.GATE){const s=document.createElement("script");s.type="module";s.src="game.js?v=081";document.body.append(s)}</script>
 </body>
 </html>
