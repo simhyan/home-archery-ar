@@ -58,11 +58,12 @@ function box(p,m,x,y,z,w,h,d) {
 }
 // Ellipsoid radii. Eight meridians keep even the small faces inexpensive.
 function oval(p,m,x,y,z,w,h=w,d=w) {
-  const o=mesh(p,cached(shapes,'ball',()=>new THREE.SphereGeometry(1,8,6)),m,x,y,z);
+  const o=mesh(p,cached(shapes,'ball',()=>new THREE.SphereGeometry(1,18,13)),m,x,y,z);
   o.scale.set(w,h,d);
   return o;
 }
 function drum(p,m,x,y,z,r,h,t=r,n=12) {
+  n = n===8 || n===12 ? 18 : n;
   const g=cached(shapes,['d',t/r,n].join(),()=>new THREE.CylinderGeometry(t/r,1,1,n));
   const o=mesh(p,g,m,x,y,z);
   o.scale.set(r,h,r);
@@ -226,7 +227,7 @@ export function makeHouse() {
       const x=s*(.19+row*.346);
       for (let j=0;j<6+row%2;j++) {
         const l=Math.max(0,j-.5*(row%2)),r=Math.min(6,j+1-.5*(row%2));
-        const tile=slab(roof,[0xb5422c,0xcb5232,0xdf673c][(row+j*2)%3],
+        const tile=slab(roof,[0xa63a28,0xb84530,0xc4553a,0xad4a34,0x96382b][(row*7+j*5+(s>0?2:0)+(row*j)%3)%5],
           -.018*row,.408,.147,(r-l)*.5-.006,.023);
         tile.position.x=x;
         tile.position.z=(l+r)*.25-1.5;

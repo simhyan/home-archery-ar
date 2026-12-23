@@ -1,11 +1,12 @@
-// 모험 0.2.0 — 걸어 다니며 찾고, 도구를 얻어 막힌 길을 여는 작은 세계
+// 모험 0.3.0 — 걸어 다니며 찾고, 도구를 얻어 막힌 길을 여는 작은 세계
 import * as THREE from 'three';
-import { capPR, onQuality, mountBar } from './gq.js';
+import { capPR, onQuality, mountBar, quality } from './gq.js';
 mountBar(document.getElementById('gqBar'), { max: '1080' });
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as M from './models.js';
 import * as N from './models2.js';
 import { W, H, buildWorld } from './world.js';
+import * as X from './gfx.js';
 
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -19,20 +20,22 @@ const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 let pixelRatio = Math.min(devicePixelRatio, 2, capPR());   // 고른 화질만큼만 그린다
 renderer.setPixelRatio(pixelRatio);
-onQuality(() => { pixelRatio = Math.min(devicePixelRatio, 2, capPR()); renderer.setPixelRatio(pixelRatio); resize(); });
+onQuality(() => { pixelRatio = Math.min(devicePixelRatio, 2, capPR()); renderer.setPixelRatio(pixelRatio); resize(); detail(); });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = .95;
+renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x16210f);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(38, 1, 1, 80);
-const hemi = new THREE.HemisphereLight(0xdfeeff, 0x5a6a3a, .75); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xc4dcff, 0x6a6a48, .75); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.2);
-sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0015; sun.shadow.normalBias = .04;
-Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 50 });
+sun.castShadow = true; sun.shadow.bias = -0.0008; sun.shadow.normalBias = .035; sun.shadow.radius = 2.5;
+function detail() { const hi = quality() !== '480' && quality() !== '720', n = hi ? 2048 : 1024; X.setDensity(quality() === '480' ? .35 : hi ? 1 : .65); if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
+detail(); X.initLights(scene);
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 12, bottom: -12, near: 1, far: 40 });
 scene.add(sun, sun.target);
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
@@ -45,15 +48,6 @@ function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-const noiseTex = canvasTex(128, 128, (g, w, h) => {
-  g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 900; i++) { const v = 200 + Math.random() * 55 | 0; g.fillStyle = `rgba(${v},${v},${v},.5)`; const s = 2 + Math.random() * 7; g.fillRect(Math.random() * w, Math.random() * h, s, s * .6); }
-});
-const stoneTex = canvasTex(64, 64, (g) => {
-  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 64, 64); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2;
-  g.strokeRect(1, 1, 62, 30); g.strokeRect(-31, 33, 62, 30); g.strokeRect(33, 33, 62, 30);
-  for (let i = 0; i < 80; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .08})`; g.fillRect(Math.random() * 64, Math.random() * 64, 4, 3); }
-});
 const dotTex = canvasTex(32, 32, (g) => {
   const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
   gr.addColorStop(0, '#fff'); gr.addColorStop(.5, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -187,84 +181,35 @@ function moveBy(e, dx, dz, r, fly) {
 }
 const shadowAll = (m, cast = true) => { m.traverse(o => { if (o.isMesh) { o.castShadow = cast; } }); return m; };
 const sc = (m, s) => { m.scale.setScalar(s); return shadowAll(m); };
-const TCOL = { '.': 0x74b24a, ',': 0xcfae7c, s: 0xb9a888, _: 0x8f8c98, '~': 0x2f6a94, '=': 0x2f6a94, T: 0x3d7a32, '#': 0x8d8676, W: 0x5d5a66 };
 
 function buildScene() {
-  worldG.clear();
+  X.clearLand(worldG); const c = new THREE.Color();
   world = buildWorld(); T = world.t; grid = new Array(W * H).fill(null); plates = []; objs = [];
-  // 땅: 꼭짓점 색을 섞어 부드럽게 이어지게
-  const pos = [], col = [], uv = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color();
-  for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
-    let r = 0, g = 0, b = 0, wet = 0, k = 0;
-    for (const [ox, oy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) if (tileAt(x + ox, y + oy) === '~' || tileAt(x + ox, y + oy) === '=') wet++;
-    for (const [ox, oy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const t = tileAt(x + ox, y + oy), w = t === '~' || t === '='; if (wet < 4 && w) continue; c2.set(TCOL[t]); r += c2.r; g += c2.g; b += c2.b; k++; }
-    const n = (.9 + Math.random() * .18) / k; c.setRGB(r * n, g * n, b * n);
-    pos.push(x, wet === 4 ? -.45 : 0, y); col.push(c.r, c.g, c.b); uv.push(x / 5, y / 5);
-  }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = y * (W + 1) + x, b = a + 1, d = a + W + 1, e = d + 1; idx.push(a, d, b, b, d, e); }
-  const gg = new THREE.BufferGeometry();
-  gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals();
-  const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ vertexColors: true, map: noiseTex, roughness: 1, metalness: 0, envMapIntensity: .2 }));
-  ground.receiveShadow = true; worldG.add(ground);
-  const wt = noiseTex.clone(); wt.repeat.set(16, 12); wt.needsUpdate = true;
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x49a9e0, map: wt, transparent: true, opacity: .85, roughness: .65, metalness: 0, envMapIntensity: .3 }));
-  water.position.set(W / 2, -.16, H / 2); worldG.add(water); G.waterTex = wt;
-
-  // 바위·벽·나무는 한 번에 그린다
-  const cnt = { '#': 0, W: 0, T: 0 };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (cnt[T[y][x]] !== undefined) cnt[T[y][x]]++;
-  const wallGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
-  const rockM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.72, 0).translate(0, .42, 0), new THREE.MeshStandardMaterial({ map: noiseTex, roughness: 1, flatShading: true, envMapIntensity: .2 }), cnt['#']);
-  const wallM = new THREE.InstancedMesh(wallGeo, new THREE.MeshStandardMaterial({ map: stoneTex, roughness: .9 }), cnt.W);
-  const trunkM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .16, .8, 6).translate(0, .4, 0), new THREE.MeshStandardMaterial({ color: 0x6b4526, roughness: 1 }), cnt.T);
-  const leafGeo = new THREE.IcosahedronGeometry(.62, 1); leafGeo.translate(0, 1.2, 0);
-  const leafM = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, envMapIntensity: .15 }), cnt.T * 2);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), e3 = new THREE.Euler();
-  let ir = 0, iw = 0, it = 0;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const t = T[y][x], low = walkT(tileAt(x, y - 1)) || tileAt(x, y - 1) === '~';   // 북쪽이 길이면 낮게 (주인공을 가리지 않게)
-    if (t === '#') { m4.compose(p3.set(x + .5, 0, y + .5), q.setFromEuler(e3.set(rand(-.3, .3), rand(0, 6), rand(-.3, .3))), s3.set(rand(.95, 1.1), low ? rand(.8, 1) : rand(1.1, 1.5), rand(.95, 1.1))); rockM.setMatrixAt(ir, m4); c.setHSL(.09, .12, rand(.34, .44)); rockM.setColorAt(ir++, c); }
-    else if (t === 'W') { m4.compose(p3.set(x + .5, 0, y + .5), q.set(0, 0, 0, 1), s3.set(1, low ? .7 : 1.5, 1)); wallM.setMatrixAt(iw, m4); c.setHSL(.72, .08, rand(.38, .44)); wallM.setColorAt(iw++, c); }
-    else if (t === 'T') {
-      const sz = (low ? .72 : 1) * rand(.85, 1.2), ox = rand(-.15, .15), oz = rand(-.15, .15);
-      m4.compose(p3.set(x + .5 + ox, 0, y + .5 + oz), q.identity(), s3.set(sz, sz, sz)); trunkM.setMatrixAt(it, m4);
-      m4.compose(p3.set(x + .5 + ox, 0, y + .5 + oz), q.setFromEuler(e3.set(0, rand(0, 6), 0)), s3.set(sz, sz * 1.15, sz)); leafM.setMatrixAt(it * 2, m4);
-      c.setHSL(rand(.27, .34), rand(.45, .6), rand(.26, .36)); leafM.setColorAt(it * 2, c);
-      m4.compose(p3.set(x + .5 + ox + rand(-.25, .25), sz * .55, y + .5 + oz + rand(-.2, .2)), q, s3.set(sz * .62, sz * .62, sz * .62)); leafM.setMatrixAt(it * 2 + 1, m4);
-      c.setHSL(rand(.25, .32), rand(.5, .65), rand(.34, .42)); leafM.setColorAt(it * 2 + 1, c); it++;
-    }
-  }
-  for (const m of [rockM, wallM, trunkM, leafM]) { m.castShadow = true; m.receiveShadow = true; worldG.add(m); }
-  // 풀밭의 꽃
-  const fl = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (T[y][x] === '.' && Math.random() < .3) fl.push([x + Math.random(), y + Math.random()]);
-  const flM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.07, 0), new THREE.MeshStandardMaterial({ roughness: .6 }), fl.length);
-  fl.forEach((f, i) => { m4.compose(p3.set(f[0], .07, f[1]), q.identity(), s3.set(1, 1, 1)); flM.setMatrixAt(i, m4); flM.setColorAt(i, c.set([0xffffff, 0xffe066, 0xff9ac1, 0xbfe3ff][i % 4])); });
-  worldG.add(flM);
+  X.buildLand(worldG, scene, T, world.objs);
+  const rug = X.makeRug(2.6, 8.6); rug.position.set(40.5, .012, 7.2); worldG.add(rug);
 
   // 물건들
   bushList = world.objs.filter(o => o.k === 'bush');
-  bushMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.46, 1).scale(1, .8, 1).translate(0, .34, 0), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, envMapIntensity: .15 }), bushList.length);
-  bushMesh.castShadow = true; bushMesh.receiveShadow = true; worldG.add(bushMesh);
-  bushList.forEach((o, i) => { o.i = i; o.solid = true; grid[o.y * W + o.x] = o; setBush(o, 1); bushMesh.setColorAt(i, c.setHSL(rand(.28, .33), .6, rand(.36, .44))); });
+  bushMesh = X.makeBushes(bushList.length); worldG.add(bushMesh);
+  bushList.forEach((o, i) => { o.i = i; o.solid = true; grid[o.y * W + o.x] = o; setBush(o, 1); bushMesh.setColorAt(i, c.setHSL(rand(.22, .28), .62, rand(.36, .45))); });
   for (const o of world.objs) if (o.k !== 'bush') addObj(o);
 }
 const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), bp = new THREE.Vector3(), bs = new THREE.Vector3();
 function setBush(o, s) { bm.compose(bp.set(o.x + .5, 0, o.y + .5), bq, bs.set(s, s, s)); bushMesh.setMatrixAt(o.i, bm); bushMesh.instanceMatrix.needsUpdate = true; }
 
-function put(mesh, o, y = 0) { mesh.position.set(o.x + .5, y, o.y + .5); worldG.add(mesh); o.mesh = mesh; return mesh; }
+function put(mesh, o, y = 0) { X.adoptLights(mesh); mesh.position.set(o.x + .5, y, o.y + .5); worldG.add(mesh); o.mesh = mesh; return mesh; }
 function addObj(o) {
   const F = G.flags, gi = o.y * W + o.x;
   o.ud = {};
   const reg = (isSolid = true) => { o.solid = isSolid; grid[gi] = o; objs.push(o); };
   switch (o.k) {
-    case 'house': put(shadowAll(N.makeHouse()), o); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) grid[(o.y + dy) * W + o.x + dx] = { k: 'houseP', solid: true }; break;
-    case 'npc': put(shadowAll(o.who === 'elder' ? N.makeElder() : o.who === 'kid' ? N.makeKid() : N.makeMerchant()), o); o.act = true; reg(); break;
-    case 'sign': put(shadowAll(N.makeSign()), o); o.act = true; reg(); break;
+    case 'house': put(X.mergeStatic(N.makeHouse()), o); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) grid[(o.y + dy) * W + o.x + dx] = { k: 'houseP', solid: true }; break;
+    case 'npc': put(X.mergeStatic(o.who === 'elder' ? N.makeElder() : o.who === 'kid' ? N.makeKid() : N.makeMerchant()), o); o.act = true; reg(); break;
+    case 'sign': put(X.mergeStatic(N.makeSign()), o); o.act = true; reg(); break;
     case 'statue': put(shadowAll(N.makeStatue()), o); o.ud = o.mesh.userData; o.act = true; reg(); break;
-    case 'pot': put(shadowAll(N.makePot()), o); reg(); break;
-    case 'rock': if (F[o.id]) return; put(shadowAll(N.makeCrackedRock()), o); reg(); break;
-    case 'block': put(shadowAll(N.makePushBlock()), o); o.x0 = o.x; o.y0 = o.y; reg(); break;
+    case 'pot': put(X.mergeStatic(N.makePot()), o); reg(); break;
+    case 'rock': if (F[o.id]) return; put(X.mergeStatic(N.makeCrackedRock()), o); reg(); break;
+    case 'block': put(X.mergeStatic(N.makePushBlock()), o); o.x0 = o.x; o.y0 = o.y; reg(); break;
     case 'plate': put(N.makePlate(), o, .01); o.ud = o.mesh.userData; plates.push(o); objs.push(o); break;
     case 'eye': put(shadowAll(N.makeEyeSwitch()), o); o.ud = o.mesh.userData; reg(); if (F[o.id]) shutEye(o, true); break;
     case 'gem': if (F[o.id]) return; put(N.makeGem([0x3fe07a, 0x4ab4ff, 0xff6a4a][o.n]), o); objs.push(o); break;
@@ -294,11 +239,12 @@ function openDoor(o, instant) {
   if (o.k === 'gate') for (let dx = -1; dx <= 1; dx++) grid[o.y * W + o.x + dx] = null;
   if (!instant) { sfx.door(); G.shake = .25; setFlag(o.id); }
 }
+const plankG = X.plankGeo(), plankM = new THREE.MeshStandardMaterial({ color: 0x9a6236, roughness: .85, envMapIntensity: .3 });
 function shutEye(o, instant) {
   o.shut = true; if (o.ud.lid) o.ud.lid.visible = true; if (o.ud.eye) o.ud.eye.visible = false;
   for (const [x, y] of o.bridge || []) {
     T[y][x] = '=';
-    const m = new THREE.Mesh(new THREE.BoxGeometry(.98, .14, .98), new THREE.MeshStandardMaterial({ color: 0x9a6a3a, map: stoneTex, roughness: .9 }));
+    const m = new THREE.Mesh(plankG, plankM);
     m.position.set(x + .5, -.06, y + .5); m.receiveShadow = true; m.castShadow = true; worldG.add(m);
     if (!instant) burst(x + .5, .2, y + .5, 0xbfe3ff, 14, 2);
   }
@@ -913,15 +859,18 @@ $('#btnCont').hidden = !load();
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') { save(); openPause(); } });
 
 // ───────── 카메라와 한 장면
-const camT = new THREE.Vector3();
+const camT = new THREE.Vector3(); let gT = 0;
 function camSnap() { camT.set(hero.x, 0, hero.z); }
 function updCamera(dt) {
   camT.x = lerp(camT.x, hero.x, 1 - Math.exp(-dt * 7)); camT.z = lerp(camT.z, hero.z, 1 - Math.exp(-dt * 7));
+  if (G.mode === 'menu') { camT.set(40.5 + Math.sin(gT * .12) * 2.2, 0, 46.5 + Math.cos(gT * .12) * 1.2); const k = camera.aspect > 1 ? 1 : 1.35; camera.position.set(camT.x, 7.2 * k, camT.z + 10.5 * k); camera.lookAt(camT.x, .8, camT.z - 1.5); sun.position.set(49.5, 15, 51); sun.target.position.set(40.5, 0, 46.5); hemi.intensity = 1.05; sun.intensity = 3.1; $('#vig').style.opacity = 0; gT += dt; X.update(gT, hero, camT.x, camT.z, 0, dt, renderer.domElement.height / 720); return; }
   const sh = G.shake * .25, far = camera.aspect > 1 ? 1 : 1.25;
   camera.position.set(camT.x + rand(-1, 1) * sh, 12.4 * far, camT.z + 9.4 * far + rand(-1, 1) * sh);
   camera.lookAt(camT.x, .5, camT.z - .4);
-  sun.position.set(camT.x + 7, 16, camT.z + 6); sun.target.position.set(camT.x, 0, camT.z);
-  hemi.intensity = lerp(.75, .45, G.indoor); $('#vig').style.opacity = G.indoor; sun.intensity = lerp(2.2, 1.0, G.indoor);
+  X.cullShadows(worldG, camT.x, camT.z);
+  gT += dt; X.update(gT, hero, camT.x, camT.z, G.indoor, dt, renderer.domElement.height / 720);
+  const sx = Math.round(camT.x * 8) / 8, sz = Math.round(camT.z * 8) / 8; sun.position.set(sx + 9, 15, sz + 4.5); sun.target.position.set(sx, 0, sz);   // 그림자가 떨리지 않게 조금씩 끊어 옮긴다
+  hemi.intensity = lerp(1.05, .8, G.indoor); $('#vig').style.opacity = G.indoor; sun.intensity = lerp(3.1, .8, G.indoor);
 }
 let slowT = 0, slowN = 0;
 function tick(dt) {
@@ -937,7 +886,6 @@ function tick(dt) {
       G.resetT = (G.resetT || 0) + dt; if (G.resetT > 2) { G.resetT = 0; resetBlocks(false); }
     }
     for (const o of objs) if (o.k === 'statue' && o.lit) { /* 불빛 유지 */ }
-    if (G.waterTex) { G.waterTex.offset.x = time * .02; G.waterTex.offset.y = Math.sin(time * .5) * .02; }
     updHud(); musicTick();
   }
   updParticles(dt); updCamera(dt);
@@ -951,7 +899,8 @@ function frame(now) {
   // 폰이 버거워하면 그림자와 해상도를 낮춘다
   if (G.mode === 'play' && raw < .2) { slowT += raw; slowN++; if (slowN >= 90) { const avg = slowT / slowN; slowT = slowN = 0; if (avg > .03) { if (pixelRatio > 1) { pixelRatio = Math.max(Math.min(1, capPR()), pixelRatio - .5); renderer.setPixelRatio(pixelRatio); resize(); } else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sun.castShadow = false; } } } }
 }
+buildScene(); makeHero(); hero.x = world.start.x + .5; hero.z = world.start.y + 1.5; hero.mesh.position.set(hero.x, 0, hero.z); hero.ud.sword.visible = hero.ud.shield.visible = false; holdItem.visible = false; camSnap();
 requestAnimationFrame(frame);
 setInterval(() => { if (G.mode === 'play') save(); }, 15000);
 
-window.DBG = { G, hero, get foes() { return foes; }, get objs() { return objs; }, get T() { return T; }, gAt, solid, step: (sec) => { for (let i = 0; i < sec * 60; i++) tick(1 / 60); renderer.render(scene, camera); }, swordDown, swordUp, useItem, give, interact, findAct, hitFoe, killFoe, camSnap, start, W, H };
+window.DBG = { info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), G, hero, get foes() { return foes; }, get objs() { return objs; }, get T() { return T; }, gAt, solid, step: (sec) => { for (let i = 0; i < sec * 60; i++) tick(1 / 60); renderer.render(scene, camera); }, swordDown, swordUp, useItem, give, interact, findAct, hitFoe, killFoe, camSnap, start, W, H };
