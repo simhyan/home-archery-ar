@@ -1,5 +1,7 @@
 // 사람과 자동차 모델
 import {big,THREE,scene,camera,std,tex,paintTex,STATIC,MOVING,PI,lerp,clamp} from './gfx.js';
+import {TWO,twoMesh,twoPaint,twoBurn} from './bikes.js';
+import {limbRest,kick,hold,mix} from './limb.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 const hyp=Math.hypot,bx=new THREE.BoxGeometry(1,1,1),col=h=>new THREE.Color(h);
 const moving=m=>{m.castShadow=true;m.receiveShadow=true;m.layers.enable(MOVING);return m};
@@ -17,7 +19,7 @@ export async function loadCars(tick){const pk=await fetch('a/cars.json').then(r=
   const geo=(ix,c)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',at);g.setAttribute('normal',an);g.setAttribute('uv',au);g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf,...ix),1));g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),3.4);if(c){g.translate=null;const p=at.array,q=new Float32Array(p.length);for(let i=0;i<p.length;i+=3){q[i]=p[i]-c[0];q[i+1]=p[i+1]-c[1];q[i+2]=p[i+2]-c[2]}g.setAttribute('position',new THREE.BufferAttribute(q,3))}return g};
   const tx=['c','m','n'].map((k,i)=>{const t=tex(`${n}_${k}.webp`,!i,false);t.flipY=false;return t});
   RAW[n]={e,body:geo(e.body),l1:geo(e.l1),l2:geo(e.l2),wh:e.wh.map((q,w)=>geo(q,[(e.wx[w][0]+e.wx[w][1])/2,e.r,w<2?e.wb:-e.wb])),wc:e.wx.map(x=>(x[0]+x[1])/2),tx,mats:{}};
-  CARS[n]={L:e.len,w:e.w*.9,wb:e.wb}}}
+  CARS[n]={L:e.len,w:e.w*.9,wb:e.wb}}Object.assign(CARS,TWO)}
 const carMats=[];let cityE=null;export function setCity(e){cityE=e;for(const m of carMats){m.envMap=e;m.envMapIntensity=1.;m.needsUpdate=true}}export const carMatList=carMats;
 /* kind: 'w' 바퀴, 'd' 찌그러진 차 */
 function carMat(n,color,pol,kind=''){const R=RAW[n],k=color+(pol?'p':'')+kind,D=kind=='d',W=kind=='w';if(R.mats[k])return R.mats[k];const ref=col(PAINT[n]),c=col(color);
@@ -37,15 +39,15 @@ export const redL=new THREE.MeshBasicMaterial(),blueL=new THREE.MeshBasicMateria
 /* 차 그림자 얼룩: 바닥에 닿은 느낌 */
 const blobT=paintTex(128,128,(g,w,h)=>{const q=g.createRadialGradient(64,64,8,64,64,64);q.addColorStop(0,'rgba(0,0,0,.95)');q.addColorStop(.66,'rgba(0,0,0,.78)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,w,h)},{rep:false}),blobM=new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false,opacity:.82,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});const blobG=new THREE.PlaneGeometry(1,1);blobG.rotateX(-PI/2);
 const MODEL={taxi:'taxi',sedan:'sedan',suv:'suv',mini:'mini',truck:'truck',van:'van',sports:'sedan',police:'suv'};
-export function carMesh(type,color){const n=MODEL[type],R=RAW[n],e=R.e,g=new THREE.Group(),tilt=new THREE.Group(),m=carMat(n,color,type=='police');g.add(tilt);const body=moving(new THREE.Mesh(R.body,m));tilt.add(body);const wheels=[];
+export function carMesh(type,color){if(TWO[type])return twoMesh(type,color);const n=MODEL[type],R=RAW[n],e=R.e,g=new THREE.Group(),tilt=new THREE.Group(),m=carMat(n,color,type=='police');g.add(tilt);const body=moving(new THREE.Mesh(R.body,m));tilt.add(body);const wheels=[];
  R.wh.forEach((q,w)=>{const p=new THREE.Group();p.position.set(R.wc[w],e.r,w<2?e.wb:-e.wb);p.rotation.order='YXZ';p.add(moving(new THREE.Mesh(q,carMat(n,PAINT[n],false,'w'))));g.add(p);wheels.push(p);const h=new THREE.Mesh(holeG,hole);h.scale.set(.2,e.r*.97,e.r*.97);h.position.set(Math.sign(R.wc[w])*(Math.abs(R.wc[w])-.16),e.r+.02,w<2?e.wb:-e.wb);tilt.add(h)});
  const b=new THREE.Mesh(blobG,blobM);b.scale.set(e.w*1.26,1,e.len*1.16);b.position.set(0,.035,(e.zf+e.zr)/2);b.renderOrder=2;g.add(b);let lb;
  if(type=='police'){const a=new THREE.Mesh(bx,barM);a.scale.set(1.15,.05,.3);a.position.set(0,e.h-.04,-.25);tilt.add(a);lb=[redL,blueL].map((k,i)=>{const q=new THREE.Mesh(bx,k);q.scale.set(.5,.12,.24);q.position.set(i?.29:-.29,e.h+.04,-.25);tilt.add(q);return q})}
  scene.add(g);return{g,tilt,body,wheels,R,lod:0,n,off:[]}}
-export function carLod(c,d,mine){const v=c.vis,l=mine||d<16?0:d<60?1:2;if(l==v.lod)return;v.lod=l;v.body.geometry=(v.G||[v.R.body,v.R.l1,v.R.l2])[l];v.wheels.forEach((w,i)=>w.visible=l<2&&!v.off[i])}
-const skin=c=>{c.vis.body.material=c.vis.burn?burnt:carMat(c.vis.n,c.color,c.type=='police',c.vis.G?'d':'')};
+export function carLod(c,d,mine){const v=c.vis;if(v.two)return;const l=mine||d<16?0:d<60?1:2;if(l==v.lod)return;v.lod=l;v.body.geometry=(v.G||[v.R.body,v.R.l1,v.R.l2])[l];v.wheels.forEach((w,i)=>w.visible=l<2&&!v.off[i])}
+const skin=c=>{if(c.vis.two)return twoPaint(c.vis,c.color);c.vis.body.material=c.vis.burn?burnt:carMat(c.vis.n,c.color,c.type=='police',c.vis.G?'d':'')};
 export function carPaint(c,color){c.color=color;skin(c)}
-export function carBurn(c){c.vis.burn=1;skin(c);for(const w of c.vis.wheels)w.children[0].material=burnt}
+export function carBurn(c){if(c.vis.two)return twoBurn(c.vis);c.vis.burn=1;skin(c);for(const w of c.vis.wheels)w.children[0].material=burnt}
 
 /* 찌그러짐: 부딪친 자리의 차체 점을 안쪽으로 밀고, 세게 맞은 곳은 조각이 떨어진다 */
 /* 덮개 아래 속: 냉각기, 엔진, 호스를 그려 넣는다 */
@@ -57,18 +59,18 @@ function dentable(c){const v=c.vis;if(v.G)return;const R=v.R,o=R.body.attributes
  const mk=s=>{const g=new THREE.BufferGeometry();g.setAttribute('position',p);g.setAttribute('p0',o);g.setAttribute('dm',d);g.setAttribute('normal',R.body.attributes.normal);g.setAttribute('uv',R.body.attributes.uv);g.setIndex(s.index);g.boundingSphere=R.body.boundingSphere;return g};const a=mk(R.body),b=mk(R.l1);v.G=[a,b,b];v.body.geometry=v.G[v.lod];skin(c);
  GT??=guts();const e=R.e,t=new THREE.Group(),L=e.zf-e.zr,w=e.w*.74;t.add(GT.b(0,.46,(e.zf+e.zr)/2,w,.34,L*.86,GT.bay),GT.b(0,.66,-.48,w*.9,.42,1.35,GT.dk),GT.b(0,.47,e.zf-.8,w*.97,.345,.9,GT.bay),GT.b(0,.66,e.zf-.78,w*.46,.17,.42,[GT.mt,GT.mt,GT.em,GT.mt,GT.mt,GT.mt]),GT.b(w*.36,.7,e.zf-.95,w*.16,.17,.24,GT.dk),GT.b(-w*.36,.69,e.zf-.6,w*.12,.14,.16,GT.st),GT.b(0,.43,e.zf-.3,w*.9,.1,.08,GT.st),GT.b(w*.28,.86,.05,w*.34,.62,.5,GT.st),GT.b(-w*.28,.86,.05,w*.34,.62,.5,GT.st));v.gut=t;v.tilt.add(t)}
 const ns=(x,y,z)=>{const s=Math.sin(x*12.9898+y*78.233+z*37.719)*43758.5453;return s-Math.floor(s)};
-export function carDent(c,x,y,z,dx,dz,imp){dentable(c);const v=c.vis,P=v.p.array,O=v.R.body.attributes.position.array,D=v.dm.array,r=clamp(.45+imp*.034,.5,1.15),dep=clamp((imp-2)*.026,.03,.42),r2=r*r;let hit=0;
+export function carDent(c,x,y,z,dx,dz,imp){if(c.vis.two)return 0;dentable(c);const v=c.vis,P=v.p.array,O=v.R.body.attributes.position.array,D=v.dm.array,r=clamp(.45+imp*.034,.5,1.15),dep=clamp((imp-2)*.026,.03,.42),r2=r*r;let hit=0;
  for(let i=0,k=0;i<D.length;i++,k+=3){const ax=O[k]-x,ay=(O[k+1]-y)*.75,az=O[k+2]-z,q=ax*ax+ay*ay+az*az;if(q>r2)continue;const f=1-Math.sqrt(q)/r,w=f*f*(3-2*f),gx=Math.floor(O[k]*6+.5),gy=Math.floor(O[k+1]*6+.5),gz=Math.floor(O[k+2]*6+.5),n=.62+.6*ns(gx,gy,gz),m=dep*w*n;let ux=P[k]+dx*m-O[k],uy=P[k+1]-m*.22+(n-.9)*m*.3-O[k+1],uz=P[k+2]+dz*m-O[k+2];const L=Math.hypot(ux,uy,uz),mx=.5;if(L>mx){ux*=mx/L;uy*=mx/L;uz*=mx/L}P[k]=O[k]+ux;P[k+1]=Math.max(.12,O[k+1]+uy);P[k+2]=O[k+2]+uz;D[i]=Math.min(1,D[i]+w*clamp(imp*.045,.06,.8));hit++}
  v.p.needsUpdate=v.dm.needsUpdate=true;return hit}
 const PARTS={앞:(x,y,z,e)=>z>e.zf-.3&&y<e.r*2.2,뒤:(x,y,z,e)=>z<e.zr+.3&&y<e.r*2.5,왼문:(x,y,z,e)=>x>e.w*.33&&z>-.75&&z<.62&&y>.34&&y<e.h*.64,오른문:(x,y,z,e)=>x<-e.w*.33&&z>-.75&&z<.62&&y>.34&&y<e.h*.64,덮개:(x,y,z,e)=>z>e.zf-1.25&&z<e.zf-.28&&y>e.h*.5&&y<e.h*.72&&Math.abs(x)<e.w*.43};
 /* 조각 떼어 내기: 떨어진 조각의 모양과 자리를 돌려준다 */
-export function carPart(c,name){const v=c.vis;if(v.lost?.[name])return null;dentable(c);(v.lost??={})[name]=1;const f=PARTS[name],e=v.R.e,O=v.R.body.attributes.position.array,P=v.p.array;let cut;
+export function carPart(c,name){const v=c.vis;if(v.two)return null;if(v.lost?.[name])return null;dentable(c);(v.lost??={})[name]=1;const f=PARTS[name],e=v.R.e,O=v.R.body.attributes.position.array,P=v.p.array;let cut;
  v.G.slice(0,2).forEach((g,l)=>{const I=g.index.array,keep=[],out=[];for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,d=I[t+2]*3;(f((O[a]+O[b]+O[d])/3,(O[a+1]+O[b+1]+O[d+1])/3,(O[a+2]+O[b+2]+O[d+2])/3,e)?out:keep).push(I[t],I[t+1],I[t+2])}g.setIndex(new THREE.BufferAttribute(new Uint16Array(keep),1));if(!l)cut=out});
  if(!cut||cut.length<30)return null;return chunk(v,cut,P)}
 function chunk(v,I,P){const A=v.R.body.attributes,map=new Map,ix=[],p=[],o=[],n=[],u=[],d=[],c=[0,0,0];for(const i of I){if(!map.has(i)){map.set(i,map.size);for(let q=0;q<3;q++){p.push(P[i*3+q]);c[q]+=P[i*3+q];o.push(A.position.array[i*3+q])}n.push(A.normal.array[i*4],A.normal.array[i*4+1],A.normal.array[i*4+2],0);u.push(A.uv.array[i*2],A.uv.array[i*2+1]);d.push(Math.max(.25,v.dm.array[i]))}ix.push(map.get(i))}
  for(let q=0;q<3;q++)c[q]/=map.size;for(let i=0;i<p.length;i++)p[i]-=c[i%3];const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('p0',new THREE.Float32BufferAttribute(o,3));g.setAttribute('dm',new THREE.Float32BufferAttribute(d,1));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(n),4,true));g.setAttribute('uv',new THREE.BufferAttribute(new Uint16Array(u),2,true));g.setIndex(ix);g.computeBoundingSphere();const m=moving(new THREE.Mesh(g,v.body.material));m.material.side=THREE.DoubleSide;return{m,c}}
-export function carWheel(c,i){const v=c.vis;if(v.off[i])return null;v.off[i]=1;v.wheels[i].visible=false;const p=v.wheels[i].position,m=moving(new THREE.Mesh(v.wheels[i].children[0].geometry,v.wheels[i].children[0].material));return{m,c:[p.x,p.y,p.z]}}
-export function carFix(c){const v=c.vis;if(!v.G&&!v.off.length)return;if(v.G){for(const g of v.G)g.dispose();v.tilt.remove(v.gut);v.G=v.p=v.dm=v.lost=v.gut=null}v.off=[];v.body.geometry=[v.R.body,v.R.l1,v.R.l2][v.lod];for(const w of v.wheels)w.visible=v.lod<2;skin(c)}
+export function carWheel(c,i){const v=c.vis;if(v.two)return null;if(v.off[i])return null;v.off[i]=1;v.wheels[i].visible=false;const p=v.wheels[i].position,m=moving(new THREE.Mesh(v.wheels[i].children[0].geometry,v.wheels[i].children[0].material));return{m,c:[p.x,p.y,p.z]}}
+export function carFix(c){const v=c.vis;if(v.two)return;if(!v.G&&!v.off.length)return;if(v.G){for(const g of v.G)g.dispose();v.tilt.remove(v.gut);v.G=v.p=v.dm=v.lost=v.gut=null}v.off=[];v.body.geometry=[v.R.body,v.R.l1,v.R.l2][v.lod];for(const w of v.wheels)w.visible=v.lod<2;skin(c)}
 
 /* ---------- 사람 ---------- */
 export const FIT={me:'Male_Adult_10',cop:'Police_Male_01',cop2:'Police_Male_03'};
@@ -85,7 +87,7 @@ export async function loadPeople(tick){const an=await fetch('a/anims.json').then
  await Promise.all([...Object.values(FIT),...PF].map(async n=>{const g={scene:await manFile(n)};let del=[];g.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(/pistol/i.test(m.name)){del.push(o);return}const tr=/opacity/i.test(m.name);o.material=std({key:tr?'manA':'man',map:m.map,normalMap:m.normalMap,roughness:.78,metalness:0,envMapIntensity:.8,...(tr?{alphaTest:.4,side:THREE.DoubleSide}:{}),glsl:{emis:'{vec3 V=normalize(cameraPosition-vW);float f=pow(1.-max(dot(V,inverseTransformDirection(normal,viewMatrix)),0.),3.);totalEmissiveRadiance+=diffuseColor.rgb*f*.05;}',rough:'roughnessFactor=mix(.86,.5,smoothstep(.08,.22,diffuseColor.r-diffuseColor.b)*step(.2,diffuseColor.r));'}});moving(o);o.frustumCulled=false});del.forEach(o=>o.removeFromParent());MEN[n]={s:g.scene,sex:/Female/.test(n)?'f':'m'};tick()}))}
 const manBlobM=blobM.clone();manBlobM.opacity=.6;
 export function body(n){const M=MEN[n],g=new THREE.Group(),i=new THREE.Group(),m=clone(M.s);i.add(m);g.add(i);const b={};m.traverse(o=>{if(o.isBone||/^Bip01/.test(o.name))b[o.name.slice(6)]=o});const s=new THREE.Mesh(blobG,manBlobM);s.scale.set(.75,1,.75);s.position.y=.03;s.renderOrder=2;g.add(s);scene.add(g);
- const sk=[];m.traverse(o=>{if(o.isSkinnedMesh)sk.push(o)});return{g,i,m,b,sk,blob:s,fc:FC[M.sex],fg:Object.keys(b).filter(k=>/_Finger[1-4]/.test(k)).map(k=>[b[k],b[k].quaternion.clone()]),c:CL[M.sex],y0:b.Pelvis.position.y,ph:Math.random(),t:Math.random()*6,w:[1,0,0],idle:'idle',skip:0,pn:0}}
+ const sk=[];m.traverse(o=>{if(o.isSkinnedMesh)sk.push(o)});const o={g,i,m,b,sk,blob:s,b0:{L:b.L_Foot.quaternion.clone(),R:b.R_Foot.quaternion.clone()},px:b.Pelvis.position.x,pz:b.Pelvis.position.z,fc:FC[M.sex],fg:Object.keys(b).filter(k=>/_Finger[1-4]/.test(k)).map(k=>[b[k],b[k].quaternion.clone()]),c:CL[M.sex],y0:b.Pelvis.position.y,ph:Math.random(),t:Math.random()*6,w:[1,0,0],idle:'idle',skip:0,pn:0};limbRest(o);return o}
 /* 두 동작을 섞어 뼈에 넣는다 */
 const qa=new THREE.Quaternion,qb=new THREE.Quaternion;
 function samp(A,o,q,i,j,f){const k=i*4,l=j*4;q.set(A[k],A[k+1],A[k+2],A[k+3]);qb.set(A[l],A[l+1],A[l+2],A[l+3]);q.slerp(qb,f)}
@@ -102,16 +104,10 @@ const PUNCH={1:['jab',.2,.26],2:['cross',.3,.3]},HITAT={1:.3,2:.36};
 const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 function fight(b,m,u){if(m>6){const c=b.fc[m==7?'hitH':'hitC'];clipPose(b,c,u*c.d,ss(0,.12,u)*(1-ss(.55,1,u)));return}
  if(PUNCH[m]){const[n,tp,tr]=PUNCH[m],h=HITAT[m],e=u<h?u/h:1;b.mvd=1;for(const[o,f]of b.fg)o.quaternion.copy(f).multiply(fist);clipPose(b,b.fc[n],u<h?tp*e*e*(3-2*e)*.999+tp*.001:tp+(u-h)/(1-h)*tr,ss(0,.1,u)*(1-ss(.72,1,u)));return}
- const I=b.i.rotation,tw=m==1?.42:m==2?-.65:m==3?.3:m==5?.25:0,w=ss(0,m>2?.2:.16,u)*(1-ss(m==5?.82:.7,1,u));b.mvd=1;for(const[o,f]of b.fg)o.quaternion.copy(f).multiply(fist);I.y=m==4?ss(.04,.8,u)*PI*2:tw*w;if(m==3)I.x-=.4*w;if(m==5)I.x-=.6*w;if(m==4)I.z=-.42*w;b.g.updateMatrixWorld(true);
- const s=Math.sin(m==4?0:I.y),k=Math.cos(m==4?0:I.y),A=(n,x,y,z,q=w)=>aim(b,n,x*k-z*s,y,x*s+z*k,q),gR=()=>{A('R_UpperArm',-.3,-.85,.45);A('R_Forearm',.3,.75,.65)},gL=()=>{A('L_UpperArm',.3,-.85,.45);A('L_Forearm',-.3,.75,.65)};
- if(m==1){const e=ss(.06,.28,u)*(1-ss(.5,.8,u));A('R_UpperArm',lerp(-.4,.06,e),lerp(-.8,.02,e),lerp(.1,1,e));A('R_Forearm',.1,lerp(.5,.06,e),1);gL()}
- else if(m==2){const e=ss(.08,.42,u);A('L_UpperArm',lerp(1,.12,e),.02,lerp(.15,1,e));A('L_Forearm',lerp(.1,-1,e),.08,lerp(1,.4,e));gR()}
- else if(m==3){const c=ss(0,.26,u),e=ss(.24,.42,u)*(1-ss(.6,.82,u));A('R_Thigh',-.05,lerp(-1,.16,c),lerp(.1,1,c));A('R_Calf',-.02,lerp(-1,.12,e),lerp(-.25,1,e));A('R_Foot',-.02,lerp(-.5,.8,e),1);A('L_Thigh',.08,-1,.12);A('L_Calf',.04,-1,-.3);gL();A('R_UpperArm',-.6,-.75,-.2);A('R_Forearm',-.3,-.2,.9)}
- else if(m==4){const e=ss(.08,.3,u)*(1-ss(.66,.88,u));A('R_Thigh',-1,lerp(-1,.12,e),.3,w);A('R_Calf',-1,lerp(-1,.22,e),lerp(-.4,.3,e),w);A('L_Thigh',.06,-1,.12);A('L_Calf',.02,-1,-.22);A('L_UpperArm',.8,-.35,.5);A('L_Forearm',-.2,.5,.85);A('R_UpperArm',-.5,-.7,.3);A('R_Forearm',.4,.4,.8)}
- else{A('R_Thigh',-.05,.06,1);A('R_Calf',0,.1,1);A('L_Thigh',.18,.1,1);A('L_Calf',.05,-1,-.35);A('L_UpperArm',.5,-.2,.8);A('L_Forearm',-.2,.7,.7);A('R_UpperArm',-.9,.1,-.5);A('R_Forearm',-.6,.6,-.3)}}
+ if(m>2){const w=ss(0,.1,u)*(1-ss(m==5?.86:.88,1,u));for(const[o,f]of b.fg)o.quaternion.copy(f).multiply(fist);hold(b);clipPose(b,b.fc.jab,0,1);kick(b,m,u,aim,w);mix(b,w);return}}
 /* 차에 앉은 자세. drive면 두 손을 운전대로 */
 export function sit(b,drive){if(b.fc){clipPose(b,b.fc[drive?'drive':'sit'],b.t,1,true);b.b.Pelvis.position.y=b.y0;return}b.g.updateMatrixWorld(true);const A=(n,x,y,z)=>aim(b,n,x,y,z,1);A('L_Thigh',.14,-.1,1);A('R_Thigh',-.14,-.1,1);A('L_Calf',.05,-1,.3);A('R_Calf',-.05,-1,.3);if(drive){A('L_UpperArm',.3,-.55,.8);A('L_Forearm',-.2,.3,1);A('R_UpperArm',-.3,-.55,.8);A('R_Forearm',.2,.3,1)}else{A('L_UpperArm',.25,-1,.25);A('L_Forearm',-.1,-.4,1);A('R_UpperArm',-.25,-1,.25);A('R_Forearm',.1,-.4,1)}}
-export function animate(b,v,dt,fg=0,air=false,down=0){if(b.mvd){b.mvd=0;b.i.rotation.y=b.i.rotation.z=0;if(!fg)for(const[o,q]of b.fg)o.quaternion.copy(q)}b.t+=dt;const run=clamp((v-1.9)/1.4,0,1),mv=clamp(v/.5,0,1);const k=1-Math.exp(-9*dt);b.w[0]+=(1-mv-b.w[0])*k;b.w[1]+=(mv*(1-run)-b.w[1])*k;b.w[2]+=(mv*run-b.w[2])*k;
+export function animate(b,v,dt,fg=0,air=false,down=0){if(b.mvd){b.mvd=0;b.i.rotation.y=b.i.rotation.z=0;b.i.position.x=b.i.position.z=0;b.b.Pelvis.position.x=b.px;b.b.Pelvis.position.z=b.pz;if(!fg)for(const[o,q]of b.fg)o.quaternion.copy(q)}b.t+=dt;const run=clamp((v-1.9)/1.4,0,1),mv=clamp(v/.5,0,1);const k=1-Math.exp(-9*dt);b.w[0]+=(1-mv-b.w[0])*k;b.w[1]+=(mv*(1-run)-b.w[1])*k;b.w[2]+=(mv*run-b.w[2])*k;
  b.ph+=dt*lerp(v/1.21,Math.min(2.25,.55+v/3.6),run);if(b.skip>0&&b.fr++%(b.skip+1))return;b.fr=b.fr||1;const c=b.c,id=c[b.idle]||c.idle;pose(b,[[id,b.t/id.d,b.w[0]+.001],[c.walk,b.ph,b.w[1]],[c.run,b.ph,b.w[2]]]);
  if(fg){fight(b,fg[0],clamp(fg[1],0,1));return}if(air||down>.02){b.g.updateMatrixWorld(true);if(air){aim(b,'L_Thigh',.05,-.55,.8,.7);aim(b,'L_Calf',.0,-.9,-.5,.7);aim(b,'R_Thigh',-.05,-1,.1,.7);aim(b,'R_Calf',0,-.7,-.7,.7)}
   if(down>.02){aim(b,'L_UpperArm',1,-.1,-.15,down);aim(b,'L_Forearm',.7,.6,.05,down);aim(b,'R_UpperArm',-1,-.5,-.1,down);aim(b,'R_Forearm',-.5,-.8,.15,down);aim(b,'L_Thigh',.3,-1,.1,down);aim(b,'L_Calf',.1,-1,-.35,down);aim(b,'R_Thigh',-.12,-1,.45,down);aim(b,'R_Calf',-.1,-1,-.4,down)}}}

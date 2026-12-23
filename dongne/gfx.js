@@ -6,7 +6,7 @@ export const PI=Math.PI,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 export let TOUCH=matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches||/[?&]touch/.test(location.search);
 export const setTouch=()=>{if(!TOUCH){TOUCH=true;document.documentElement.classList.add('tch');resize()}};
 export const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:false,powerPreference:'high-performance'});
-renderer.toneMapping=THREE.AgXToneMapping;renderer.toneMappingExposure=1.62;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.info.autoReset=false;
+renderer.toneMapping=THREE.AgXToneMapping;renderer.toneMappingExposure=1.42;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.info.autoReset=false;
 /* 큰 그림(2배 무늬, 큰 그림자)을 써도 되는 기기인지. 주소 끝에 ?hi ?lo로 바꿔 볼 수 있다 */
 let wasLost=false;try{wasLost=!!sessionStorage.dnLo}catch(e){}
 /* 큰 그림 때문에 그래픽이 끊기면(메모리 부족) 작은 그림으로 다시 연다 */
@@ -17,8 +17,8 @@ const BIG=new Set(['skyp.webp','grass_c.webp','conc_c.webp',...['taxi','sedan','
 export const big=f=>HI&&BIG.has(f)&&!(TOUCH&&f.endsWith('_n.webp'))?'2k/'+f:f;
 export const scene=new THREE.Scene();
 export const camera=new THREE.PerspectiveCamera(58,1,.2,1600);
-/* 늦은 오후: 해 높이 22도. 길과 운동장에 해가 가장 고르게 드는 방향 */
-export const sunDir=new THREE.Vector3(.887,.375,.271).normalize();
+/* 한낮이 조금 지난 때: 해 높이 41도 */
+export const sunDir=new THREE.Vector3(.887,.81,.271).normalize();
 export const time={value:0};
 
 /* 두 장의 그림자: 움직이지 않는 것은 한 번만, 움직이는 것은 매번 */
@@ -28,11 +28,11 @@ export const time={value:0};
  directLight.color *= receiveShadow ? getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,directionalLightShadows[1].shadowIntensity,directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]) : 1.0;
  #endif`)}
 export const STATIC=1,MOVING=2;
-function sunLight(sx,sy,half,k,layer,I){const l=new THREE.DirectionalLight(0xffc489,I);l.castShadow=true;l.shadow.mapSize.set(sx,sy);Object.assign(l.shadow.camera,{left:-half,right:half,top:half*k,bottom:-half*k,near:1,far:760});l.shadow.camera.layers.set(layer);l.shadow.normalBias=.05;l.shadow.bias=-.0004;l.shadow.radius=1.9;scene.add(l,l.target);return l}
-export const sunS=sunLight(HI?8192:4096,HI?4608:4096,214,.56,STATIC,7.6),sunD=sunLight(HI?2048:1024,HI?2048:1024,27,1,MOVING,0);
+function sunLight(sx,sy,half,k,layer,I){const l=new THREE.DirectionalLight(0xffe3bd,I);l.castShadow=true;l.shadow.mapSize.set(sx,sy);Object.assign(l.shadow.camera,{left:-half,right:half,top:half*k,bottom:-half*k,near:1,far:760});l.shadow.camera.layers.set(layer);l.shadow.normalBias=.05;l.shadow.bias=-.0004;l.shadow.radius=1.9;scene.add(l,l.target);return l}
+export const sunS=sunLight(HI?8192:4096,HI?6144:4096,214,.8,STATIC,7.4),sunD=sunLight(HI?2048:1024,HI?2048:1024,27,1,MOVING,0);
 sunS.position.copy(sunDir).multiplyScalar(380);sunS.shadow.autoUpdate=false;sunS.shadow.normalBias=.17;sunS.shadow.bias=-.00025;
 export const refreshStatic=()=>{sunS.shadow.needsUpdate=true};
-scene.add(new THREE.HemisphereLight(0xc2cfe4,0x8f7660,.6));
+scene.add(new THREE.HemisphereLight(0xa9c6ee,0x8a7660,.5));
 
 /* 셰이더에서 같이 쓰는 함수 */
 export const GLSL=`
@@ -40,13 +40,13 @@ float rstep(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.3+vn(p*4.1+3.)*.2;}
-vec3 haze(vec3 d,vec3 s){float a=max(dot(normalize(d),s),0.);return mix(vec3(.50,.57,.72),vec3(1.5,.92,.50),pow(a,3.5)*.85);}
+vec3 haze(vec3 d,vec3 s){float a=max(dot(normalize(d),s),0.);return mix(vec3(.40,.58,.86),vec3(1.05,.95,.80),pow(a,4.)*.7);}
 float fogK(vec3 d,float y){float L=length(d);return 1.-exp(-L*(.00012+.00072*exp(-max(y,0.)*.018)));}`;
 const skyT={value:null};
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{s:{value:sunDir},t:skyT,ro:{value:0}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec3 d;uniform vec3 s;uniform sampler2D t;uniform float ro;${GLSL}
- void main(){vec3 v=normalize(d);float y=max(v.y,0.);float u=atan(v.z,v.x)*.1591549+ro;float el=asin(y)*57.29578;el=el<22.?el*2.209:48.6+(el-22.)*.609;vec2 g=vec2(u,clamp(el/90.,.004,.996));float f=fwidth(g.x);vec3 c=f>.5?textureLod(t,g,0.).rgb:texture2D(t,g).rgb;float l=dot(c,vec3(.333));float sn=max(dot(v,s),0.),cl=smoothstep(.16,.62,l)*rstep(.62,.3,(c.b-c.r)/(c.b+.01));vec3 sk=mix(vec3(.13,.25,.50),vec3(.46,.52,.62),exp(-y*3.6));sk=mix(sk,vec3(.95,.66,.42),pow(sn,5.)*.55);vec3 lit=mix(vec3(1.05,.80,.66),vec3(2.1,1.35,.78),pow(sn,3.));c=mix(sk,lit*(.34+1.05*smoothstep(.25,.95,l)),cl);
- c=mix(c,haze(v,s),exp(-y*8.)*.85);float a=max(dot(v,s),0.);c+=vec3(1.,.74,.42)*(smoothstep(.9993,.9998,a)*26.+pow(a,420.)*3.+pow(a,28.)*.55);gl_FragColor=vec4(c,1.);}`});
+ void main(){vec3 v=normalize(d);float y=max(v.y,0.);float u=atan(v.z,v.x)*.1591549+ro;float el=asin(y)*57.29578;el=el<22.?el*2.209:48.6+(el-22.)*.609;vec2 g=vec2(u,clamp(el/90.,.004,.996));float f=fwidth(g.x);vec3 c=f>.5?textureLod(t,g,0.).rgb:texture2D(t,g).rgb;float l=dot(c,vec3(.333));float sn=max(dot(v,s),0.),cl=smoothstep(.16,.62,l)*rstep(.62,.3,(c.b-c.r)/(c.b+.01));vec3 sk=mix(vec3(.02,.115,.50),vec3(.22,.43,.80),exp(-y*3.6));sk=mix(sk,vec3(.95,.90,.80),pow(sn,7.)*.45);vec3 lit=mix(vec3(1.25,1.24,1.26),vec3(1.9,1.75,1.5),pow(sn,3.));c=mix(sk,lit*(.34+1.05*smoothstep(.25,.95,l)),cl);
+ c=mix(c,haze(v,s),exp(-y*8.)*.85);float a=max(dot(v,s),0.);c+=vec3(1.,.9,.72)*(smoothstep(.9993,.9998,a)*26.+pow(a,420.)*3.+pow(a,28.)*.55);gl_FragColor=vec4(c,1.);}`});
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(1300,32,20),skyMat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky);
 
 /* 공통 재질: 하늘이 얼마나 보이는지(그늘), 안개, 세계 좌표 */
@@ -68,7 +68,7 @@ export function std(o={}){const{glsl={},uni={},key='',...p}=o;const m=new(p.clea
 
 /* 그림 파일과 그린 그림 */
 const TL=new THREE.TextureLoader();
-export function tex(f,srgb=false,rep=true){const t=TL.load('a/'+big(f));if(srgb)t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=16;return t}
+export function tex(f,srgb=false,rep=true){const t=TL.load('a/'+big(f),()=>{sunS.shadow.needsUpdate=true});if(srgb)t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=16;return t}
 export function paintTex(w,h,draw,{srgb=true,rep=true}={}){const k=HI?Math.min(2,4096/Math.max(w,h)):1,c=document.createElement('canvas'),g=c.getContext('2d');c.width=Math.round(w*k);c.height=Math.round(h*k);g.scale(c.width/w,c.height/h);draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 
 /* 건물 높이로 그늘 굽기 */
@@ -102,7 +102,7 @@ const comp=new THREE.ShaderMaterial({depthTest:false,uniforms:{t:{value:null},a:
  if(bl>.5)c+=texture2D(a,v).rgb*.045+texture2D(b,v).rgb*.055+texture2D(c3,v).rgb*.06;gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
- vec3 g=gl_FragColor.rgb;float l=dot(g,vec3(.2126,.7152,.0722));g=mix(vec3(l),g,1.2);g=mix(g,g*g*(3.-2.*g),.62);g*=mix(vec3(.985,.99,1.02),vec3(1.03,1.,.95),smoothstep(.08,.75,l));g-=vec3(-.002,.003,.008)*smoothstep(.02,.16,l)*rstep(.5,.2,l)*smoothstep(.01,.06,g.b-g.r);
+ vec3 g=gl_FragColor.rgb;float l=dot(g,vec3(.2126,.7152,.0722));g=mix(vec3(l),g,1.24);g=mix(g,g*g*(3.-2.*g),.78);g*=mix(vec3(.985,.99,1.02),vec3(1.03,1.,.95),smoothstep(.08,.75,l));g-=vec3(-.002,.003,.008)*smoothstep(.02,.16,l)*rstep(.5,.2,l)*smoothstep(.01,.06,g.b-g.r);
  vec2 q=v-.5;g*=1.-dot(q,q)*.24;g=mix(g,vec3(.5,.02,.02),hurt*dot(q,q)*1.8);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));g+=(n-.5)/255.;gl_FragColor=vec4(clamp(g,0.,1.),1.);}`});
 export const kickFx=comp.uniforms.kick;
 export const hurtFx=comp.uniforms.hurt;
