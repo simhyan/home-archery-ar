@@ -602,7 +602,18 @@ function createFilter(canvas) {
  vec2 no=transpose(rot)*(p-nose.xy)/fw;
  float strength=chin.z;
  if(strength>0.){
- vec2 disp=vec2(.047*(bell((q.x-.40)/.34)-bell((q.x+.40)/.34))*bell((q.y-.27)/.43),.060*ellipse(c-vec2(0.,.04),vec2(.55,.34)))*a.y;
+ // 턱선: 코끝이 가운데인 타원(세로=코끝→턱끝, 가로=nose.z·nose.w)으로 보고, 턱선 전체를 코끝 쪽으로
+ // 한 번에 당깁니다. 옆과 아래를 따로 밀던 예전 방식은 그 사이에서 턱선이 꺾였습니다.
+ // s는 타원 기준 거리(1=턱선). 입 둘레(s0 안쪽)는 건드리지 않고, 턱 밑살이 있는 턱선 바로 바깥에서
+ // 가장 크게 움직인 뒤 목 쪽으로 천천히 풀립니다. 귀 높이로 갈수록(win) 0이 됩니다.
+ vec2 dn=chin.xy-nose.xy;float bl=max(length(dn),1.);vec2 ey=dn/bl,ex=vec2(ey.y,-ey.x);
+ vec2 jv=vec2(dot(p-nose.xy,ex),dot(p-nose.xy,ey));float jl=max(length(jv),.001);
+ float s=length(jv/vec2(max((jv.x<0.?nose.z:nose.w)*fw,1.),bl));
+ float down=jv.y/jl,k=clamp(down,0.,1.);k*=k;
+ float s0=mix(.5,.62,k),sp=mix(1.08,1.25,k),u=(s-sp)/(2.1-sp);
+ float g=s<sp?smoothstep(s0,sp,s):pow(max(0.,1.-u*u),2.);
+ d+=(ex*jv.x+ey*jv.y)/jl*(.052*fw*g*smoothstep(-.05,.55,down)*mix(1.,.85,k)*a.y*strength);
+ vec2 disp=vec2(0.);
  disp.x+=.009*bell(no.y/.15)*(bell((no.x-.12)/.125)-bell((no.x+.12)/.125))*b.x;
  disp.y+=.012*b.x*ellipse(no,vec2(.18,.14))+.011*b.x*ellipse(no-vec2(0.,.2),vec2(.25,.12));
  d+=rot*disp*fw*strength;
@@ -812,7 +823,19 @@ function track(image, width, height, body = true, still = false) {
     const alpha =
       still || !prevFace || dist(center, data.face) > fw * 0.32 ? 1 : lim((t - prevFace) / 112, 0.49, 0.93);
     update("face", [...center, fw, roll], alpha);
-    update("nose", [...tip, 0, 0], alpha);
+    // 턱선을 코끝이 가운데인 타원으로 봅니다. 세로 반지름은 코끝→턱끝, 가로 반지름은 턱 모서리 점이
+    // 그 타원 위에 오도록 좌우 따로 잽니다(고개를 돌리면 좌우가 달라짐). 단위는 얼굴 너비.
+    const reach = Math.max(1, dist(tip, ch)),
+      ey = [(ch[0] - tip[0]) / reach, (ch[1] - tip[1]) / reach],
+      half = [[], []];
+    for (const i of [58, 172, 136, 288, 397, 365]) {
+      const o = pt(i),
+        x = ((o[0] - tip[0]) * ey[1] - (o[1] - tip[1]) * ey[0]) / fw,
+        y = ((o[0] - tip[0]) * ey[0] + (o[1] - tip[1]) * ey[1]) / reach;
+      half[+(x > 0)].push(Math.abs(x) / Math.sqrt(Math.max(0.12, 1 - y * y)));
+    }
+    const wide = half.map((v) => (v.length ? lim(v.reduce((a, b) => a + b) / v.length, 0.3, 0.8) : 0.47));
+    update("nose", [...tip, ...wide], data.nose[2] ? alpha : 1);
     update("chin", [...ch, lim(1.2 - Math.abs(yaw) * 1.65, 0.2, 1), 0], alpha);
     data.meta = {
       x: center[0] / width,
@@ -825,9 +848,10 @@ function track(image, width, height, body = true, still = false) {
     };
     prevFace = t;
   } else {
-    data.chin[2] *= 0.42;
+    // 한두 번 놓친 것으로는 보정을 끄지 않습니다(턱이 깜빡이며 출렁이는 원인). 0.35초 뒤부터 서서히 뺍니다.
     data.meta = null;
-    if (t - prevFace > 240) data.chin[2] = 0;
+    if (t - prevFace > 350) data.chin[2] *= 0.6;
+    if (t - prevFace > 900) data.chin[2] = 0;
   }
   if (body && poseModel) {
     const p = (still ? poseModel.detect(analysis) : poseModel.detectForVideo(analysis, t)).landmarks[0];
@@ -963,6 +987,29 @@ function track(image, width, height, body = true, still = false) {
   }
   if (!still) prev = data;
   return data;
+}
+// 인식은 1초에 열 번쯤인데 화면은 그보다 자주 그립니다. 인식 값이 바뀔 때마다 보정이 뚝뚝 끊겨
+// 움직이지 않도록, 그릴 때마다 새 값 쪽으로 조금씩 따라갑니다(멀리 뛰면 바로 옮김).
+let shown = null,
+  shownT = 0;
+function glide(d, now) {
+  const far = (a, b, unit) => Math.hypot(a[0] - b[0], a[1] - b[1]) > unit;
+  if (!shown || now - shownT > 400) shown = blank();
+  const k = shownT ? 1 - Math.exp(-(now - shownT) / 55) : 1;
+  shownT = now;
+  const jumpFace = !shown.face[2] || far(shown.face, d.face, d.face[2] * 0.4),
+    jumpBody = !shown.shoulder[2] || far(shown.shoulder, d.shoulder, d.shoulder[2] * 0.4);
+  for (const key of Object.keys(shown)) {
+    const body = key !== "face" && key !== "chin" && key !== "nose",
+      snap = body ? jumpBody : jumpFace;
+    shown[key] = d[key].map((v, i) => {
+      // 세기(턱 chin[2], 어깨 shoulder[3], 복부 waist[2])는 뛸 때도 0에서 부드럽게 올립니다.
+      const power = (key === "chin" && i === 2) || (key === "shoulder" && i === 3) || (key === "waist" && i === 2);
+      const from = snap ? (power ? 0 : v) : shown[key][i];
+      return Number.isFinite(v) ? from + (v - from) * (power ? Math.min(k, 0.25) : k) : from;
+    });
+  }
+  return shown;
 }
 // Re-detect still photos after an abrupt change in framing. For a distant
 // subject use the shoulder midpoint to crop a second, face-only pass.
@@ -1225,7 +1272,7 @@ $("settings").onclick = () => {
   $("effects").onclick = settingsPanel;
   $("about").onclick = () => {
     modal(
-      "Angle 0.2 · LAB1150",
+      "Angle 0.2.2 · LAB1150",
       '<p>사진과 영상은 기기 안에서 처리해요. 등록용 사진은 선택 후 버리고, 촬영 각도와 거리 비율, 설정 수치만 이 기기에 보관해요. 촬영 결과는 저장을 눌러야 남아요.</p><p>2년·5년·10년은 보정 강도 이름이에요. 카메라 높이와 각도는 화면 속 위치와 휴대폰 기울기를 이용한 안내예요. 인물이 여럿이면 한 명만 추적하므로 혼자 사용해 주세요.</p><p>녹화는 최대 30초이며 음성 안내는 녹화 중 멈춰요. 손이 가리거나 측면을 볼 때는 보정이 약해질 수 있어요.</p><details><summary>오픈소스 라이선스</summary><pre id="license"></pre></details>',
     );
     $("license").textContent = licenses;
@@ -1290,13 +1337,60 @@ function settingsPanel() {
   sync();
 }
 $("preset").onclick = $("adjust").onclick = $("retune").onclick = settingsPanel;
-function setMode(m) {
+// 마이크 권한: 동영상으로 바꿀 때 미리 묻고, 꺼져 있으면 어디서 켜는지 알려 줍니다.
+// keep이면 녹음용 소리 줄기를 돌려주고, 아니면 확인만 하고 바로 닫습니다.
+let micOK = false;
+async function askMic(keep) {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micOK = true;
+    if (keep) return s;
+    s.getTracks().forEach((t) => t.stop());
+    return true;
+  } catch (e) {
+    micOK = false;
+    return null;
+  }
+}
+function openSettings() {
+  dismiss();
+  native.appSettings();
+}
+function micHelp() {
+  const app = !!native?.appSettings;
+  modal(
+    "마이크가 꺼져 있어요",
+    "<p>" +
+      (app
+        ? "설정을 열고 <b>권한 → 마이크 → 앱 사용 중에만 허용</b>을 눌러주세요."
+        : "브라우저의 사이트 권한에서 마이크를 허용해 주세요.") +
+      "</p>" +
+      (app ? '<button class="primary" id="micOpen">설정 열기</button>' : "") +
+      '<button class="line" id="micOff">소리 없이 찍기</button>',
+  );
+  if (app) $("micOpen").onclick = openSettings;
+  $("micOff").onclick = () => {
+    prefs.mic = false;
+    persist();
+    dismiss();
+    toast("소리 없이 찍어요. 설정에서 다시 켤 수 있어요");
+  };
+}
+async function setMode(m) {
   if (rec) return;
   mode = m;
   $("movie").classList.toggle("active", m === "movie");
   $("photo").classList.toggle("active", m === "photo");
   $("shutter").classList.toggle("movie", m === "movie");
   goodSince = 0;
+  if (m !== "movie" || !prefs.mic || micOK || busy || !stream) return;
+  // 권한 창이 뜨는 동안 앱이 잠깐 멈춘 것으로 보고 첫 화면으로 돌아가지 않게 붙잡아 둡니다.
+  const id = job;
+  busy = true;
+  const ok = await askMic();
+  busy = false;
+  if (document.hidden) return pauseAngle();
+  if (!ok && id === job && page === "cam" && mode === "movie") micHelp();
 }
 $("photo").onclick = () => setMode("photo");
 $("movie").onclick = () => setMode("movie");
@@ -1406,11 +1500,15 @@ async function start(enrolling, front) {
     home();
     modal(
       "카메라를 확인해 주세요",
-      '<p id="error"></p><button id="retry" class="primary">다시 시도</button>',
+      '<p id="error"></p><button id="retry" class="primary">다시 시도</button>' +
+        (e.name === "NotAllowedError" && native?.appSettings
+          ? '<button class="line" id="camOpen">설정 열기</button>'
+          : ""),
     );
+    if ($("camOpen")) $("camOpen").onclick = openSettings;
     $("error").textContent =
       e.name === "NotAllowedError"
-        ? "기기 설정에서 카메라 권한을 허용해 주세요. 사진 불러오기는 권한 없이 사용할 수 있어요."
+        ? "설정의 권한에서 카메라를 허용해 주세요. 사진 불러오기는 권한 없이 사용할 수 있어요."
         : e.name === "NotFoundError"
           ? "사용할 수 있는 카메라가 없어요."
           : e.message.slice(0, 160);
@@ -1573,7 +1671,13 @@ function loop() {
         );
         lastAnalysis = now;
       }
-      engine(input, current, scan ? preset("원본") : prefs.values, mirror);
+      engine(input, glide(current, now), scan ? preset("원본") : prefs.values, mirror);
+      if (rawPen) {
+        // 녹화 중에는 보정하지 않은 같은 화면도 따로 그려 둡니다(찍은 뒤 비교용).
+        const c = rawPen.canvas;
+        rawPen.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? c.width : 0, 0);
+        rawPen.drawImage(input, 0, 0, c.width, c.height);
+      }
       if (detect && $("shade").hidden) {
         if (scan) register(current.meta, now);
         else feedback(current);
@@ -1586,14 +1690,34 @@ function loop() {
     toast("카메라 처리 중 오류가 발생했어요. 앱을 다시 열어주세요.");
   }
 }
+let rawPen = null,
+  rawRec = null,
+  rawURL = null;
 function clearReview() {
   if (objectURL) URL.revokeObjectURL(objectURL);
-  objectURL = null;
+  if (rawURL) URL.revokeObjectURL(rawURL);
+  objectURL = rawURL = null;
   blob = null;
   original = null;
   reviewData = null;
   $("result").replaceChildren();
   $("settings").disabled = false;
+}
+// 동영상: 보정본과 원본을 같은 자리에 두고, 보던 곳에서 이어서 바꿔 보여 줍니다.
+function swapClip(raw) {
+  const [fixed, plain] = $("result").children,
+    from = raw ? fixed : plain,
+    to = raw ? plain : fixed,
+    playing = !from.paused && !from.ended;
+  from.pause();
+  from.hidden = true;
+  to.hidden = false;
+  try {
+    to.currentTime = from.currentTime;
+  } catch (e) {}
+  if (playing) to.play().catch(() => {});
+  $("compare").classList.toggle("active", raw);
+  $("compare").textContent = raw ? "보정 보기" : "원본 보기";
 }
 function paintPhoto(raw) {
   if (!original) return;
@@ -1603,19 +1727,30 @@ function paintPhoto(raw) {
   $("compare").classList.toggle("active", raw);
   $("compare").textContent = raw ? "보정 보기" : "원본 보기";
 }
-$("compare").onclick = () => paintPhoto(!$("compare").classList.contains("active"));
-function showReview(source, d, flip, video) {
+$("compare").onclick = () => {
+  const raw = !$("compare").classList.contains("active");
+  if (original) paintPhoto(raw);
+  else if ($("result").children.length === 2) swapClip(raw);
+};
+function showReview(source, d, flip, video, plain) {
   clearReview();
   screen("review");
-  $("compare").hidden = $("retune").hidden = !!video;
+  $("retune").hidden = !!video;
+  $("compare").hidden = !!video && !plain;
+  $("compare").classList.remove("active");
+  $("compare").textContent = "원본 보기";
   if (video) {
     blob = video;
-    const player = document.createElement("video");
     objectURL = URL.createObjectURL(video);
-    player.src = objectURL;
-    player.controls = true;
-    player.playsInline = true;
-    $("result").append(player);
+    if (plain) rawURL = URL.createObjectURL(plain);
+    for (const src of plain ? [objectURL, rawURL] : [objectURL]) {
+      const player = document.createElement("video");
+      player.src = src;
+      player.controls = true;
+      player.playsInline = true;
+      player.hidden = src === rawURL;
+      $("result").append(player);
+    }
   } else {
     original = source;
     reviewData = d;
@@ -1700,13 +1835,15 @@ async function record() {
   const id = job;
   busy = true;
   stopVoice();
-  let mic, combined;
+  let mic,
+    combined,
+    plainStream = null,
+    plainDone = null;
   try {
     if (prefs.mic) {
-      try {
-        mic = await navigator.mediaDevices.getUserMedia({ audio: true });
-      } catch (e) {
-        if (id === job) toast("마이크 권한을 허용하거나 설정에서 소리를 꺼주세요");
+      mic = await askMic(true);
+      if (!mic) {
+        if (id === job) micHelp();
         return;
       }
     }
@@ -1721,11 +1858,10 @@ async function record() {
       "video/webm;codecs=vp8" + (mic ? ",opus" : ""),
       "video/webm",
     ].find((k) => MediaRecorder.isTypeSupported(k));
-    const recorder = new MediaRecorder(combined, {
-        ...(mimeType ? { mimeType } : {}),
-        videoBitsPerSecond: 5500000,
-      }),
-      parts = [];
+    const options = { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 5500000 },
+      recorder = new MediaRecorder(combined, options),
+      parts = [],
+      plainParts = [];
     recorder.ondataavailable = (e) => {
       if (e.data.size) parts.push(e.data);
     };
@@ -1734,9 +1870,17 @@ async function record() {
       toast("동영상 녹화에 실패했어요");
       stopRecording();
     };
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
       clearInterval(recTimer);
+      // 원본은 정상으로 끝난 것만 씁니다(오류가 났거나 3초 안에 안 끝나면 비교 없이).
+      let plainOK = false;
+      if (plainDone) {
+        if (rawRec && rawRec.state !== "inactive") rawRec.stop();
+        plainOK = await Promise.race([plainDone, new Promise((done) => setTimeout(done, 3000, false))]);
+      }
+      rawRec = rawPen = null;
       combined.getTracks().forEach((t) => t.stop());
+      plainStream?.getTracks().forEach((t) => t.stop());
       rec = null;
       recordingUI(false);
       busy = false;
@@ -1745,13 +1889,38 @@ async function record() {
         toast("녹화된 영상이 없어요");
         return;
       }
-      const file = new Blob(parts, { type: (parts[0].type || recorder.mimeType).split(";")[0] });
+      const type = (parts[0].type || recorder.mimeType).split(";")[0],
+        file = new Blob(parts, { type });
       priorPage = "cam";
       release();
-      showReview(null, null, false, file);
+      showReview(null, null, false, file, plainOK && plainParts.length ? new Blob(plainParts, { type }) : null);
     };
     recorder.start(1000);
     rec = recorder;
+    // 원본도 같은 화면 크기·같은 소리로 함께 녹화합니다. 보정본 녹화를 먼저 시작해 두고 덧붙이므로,
+    // 기기가 두 개를 동시에 못 하면 비교 없이 보정본만 찍습니다.
+    try {
+      const c = document.createElement("canvas");
+      c.width = output.width;
+      c.height = output.height;
+      rawPen = c.getContext("2d", { alpha: false });
+      plainStream = c.captureStream(30);
+      mic?.getAudioTracks().forEach((t) => plainStream.addTrack(t));
+      rawRec = new MediaRecorder(plainStream, options);
+      rawRec.ondataavailable = (e) => {
+        if (e.data.size) plainParts.push(e.data);
+      };
+      plainDone = new Promise((done) => {
+        rawRec.onstop = () => done(true);
+        rawRec.onerror = () => done(false);
+      });
+      rawRec.start(1000);
+    } catch (e) {
+      console.error(e);
+      plainStream?.getVideoTracks().forEach((t) => t.stop());
+      rawRec = rawPen = plainDone = plainStream = null;
+    }
+
     recordingUI(true);
     const from = performance.now();
     $("rec").textContent = "● 00:00";
@@ -1764,9 +1933,14 @@ async function record() {
     console.error(err);
     mic?.getTracks().forEach((t) => t.stop());
     combined?.getTracks().forEach((t) => t.stop());
+    if (rawRec && rawRec.state !== "inactive") rawRec.stop();
+    plainStream?.getTracks().forEach((t) => t.stop());
+    rawRec = rawPen = null;
     toast("녹화를 시작할 수 없어요");
   } finally {
     busy = false;
+    // 권한 창이 떠 있는 동안 앱을 나갔다면, 붙잡아 둔 사이 놓친 멈춤을 여기서 처리합니다.
+    if (document.hidden && !rec) pauseAngle();
   }
 }
 function stopRecording() {
@@ -1774,6 +1948,7 @@ function stopRecording() {
     busy = true;
     clearInterval(recTimer);
     rec.stop();
+    if (rawRec && rawRec.state !== "inactive") rawRec.stop();
   }
 }
 const asData = (chunk) =>
