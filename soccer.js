@@ -1,4 +1,5 @@
 // 축구: 키커와 골키퍼의 대결. 승부차기와 벽이 있는 프리킥을 번갈아 찬다. 골대 선은 z=0, 공은 z=거리.
+import {field,ledMap,board,skirt} from './venue.js';
 import {clamp,num,r3,mix,ease,gauss} from './sport.js';
 const GW=3.66,GH=2.44,RB=.11,RUN=1.0,SAVE=.41;
 // 공이 가는 길: u는 0~1
@@ -11,16 +12,24 @@ export function createSoccer(K){
   const G={duel:true,shown:0},pts=[];
   G.build=root=>{const g=G.env=new THREE.Group();root.add(g);
     const S=1536,w=80,P=S/w,X=x=>(x+w/2)*P,Z=z=>(z+14)*P;
-    const t=K.canvas(S,S,g=>{for(let i=0;i<40;i++){g.fillStyle=i%2?'#2f7a33':'#286d2d';g.fillRect(0,Z(-14+i*5.5),S,5.5*P+1)}g.strokeStyle='#f5f7f0';g.lineWidth=P*.12;g.beginPath();g.moveTo(0,Z(0));g.lineTo(S,Z(0));g.stroke();g.strokeRect(X(-20.16),Z(0),40.32*P,16.5*P);g.strokeRect(X(-9.16),Z(0),18.32*P,5.5*P);g.fillStyle='#fff';g.beginPath();g.arc(X(0),Z(11),P*.12,0,7);g.fill();g.beginPath();g.arc(X(0),Z(11),9.15*P,Math.PI*.2,Math.PI*.8);g.stroke()});
-    const f=K.ground(t,w,w,'track/turf',1.9);f.position.set(0,0,w/2-14);g.add(f);g.add(K.bowl('pitch',42,33,-.3,4));
-    const board=new THREE.Mesh(new THREE.PlaneGeometry(70,.95),new THREE.MeshBasicMaterial({map:K.canvas(1024,32,(g,w,h)=>{const q=g.createLinearGradient(0,0,w,0);['#0a2a6b','#1453c9','#0b7d6e','#1453c9','#0a2a6b'].forEach((c,i)=>q.addColorStop(i/4,c));g.fillStyle=q;g.fillRect(0,0,w,h);g.fillStyle='#ffffff26';for(let x=0;x<w;x+=64){g.beginPath();g.moveTo(x,h);g.lineTo(x+26,0);g.lineTo(x+40,0);g.lineTo(x+14,h);g.fill()}},[3,1])}));board.position.set(0,.47,-6.5);g.add(board);
+    const t=K.canvas(S,S,g=>{for(let i=0;i<40;i++){g.fillStyle=i%2?'#4c7f34':'#37662a';g.fillRect(0,Z(-14+i*5.5),S,5.5*P+1);const q=g.createLinearGradient(0,Z(-14+i*5.5)-P*.35,0,Z(-14+i*5.5)+P*.35);q.addColorStop(0,i%2?'#37662a':'#4c7f34');q.addColorStop(1,i%2?'#4c7f34':'#37662a');g.fillStyle=q;g.fillRect(0,Z(-14+i*5.5)-P*.35,S,P*.7)}
+      // 닳은 자리: 골문 앞, 페널티 지점
+      const worn=(x,z,rx,rz,n,a)=>{for(let i=0;i<n;i++){const q=Math.sqrt(Math.random()),b=Math.random()*6.283,r=(.15+Math.random()*.5)*P*(1-q*.5);g.fillStyle=`rgba(${Math.random()<.5?'116,112,58':'98,98,48'},${a*(1-q*.7)})`;g.beginPath();g.ellipse(X(x+Math.cos(b)*rx*q),Z(z+Math.sin(b)*rz*q),r*1.5,r,0,0,7);g.fill()}};worn(0,1,4,1.3,320,.06);worn(0,11.1,.8,.6,60,.05);worn(0,5,3.5,2.5,140,.035);
+      g.strokeStyle='#eef2e6';g.lineWidth=P*.12;g.beginPath();g.moveTo(0,Z(0));g.lineTo(S,Z(0));g.stroke();g.strokeRect(X(-20.16),Z(0),40.32*P,16.5*P);g.strokeRect(X(-9.16),Z(0),18.32*P,5.5*P);g.fillStyle='#fff';g.beginPath();g.arc(X(0),Z(11),P*.12,0,7);g.fill();g.beginPath();g.arc(X(0),Z(11),9.15*P,Math.PI*.2,Math.PI*.8);g.stroke()});
+    const f=field(t,w,w,K.tex['track/turf'],1.6);f.position.set(0,0,w/2-14);g.add(f);
+    // 관중석은 통로가 골대 뒤에 오게 반 칸 돌린다
+    K.tex.pitch.offset.x=.5;g.add(K.bowl('pitch',42,33,.1,4),skirt(41.6,1.15,'#8a95a3','#3b4654','#27331f'));
+    const led=ledMap(K,[['우리집게임','#0a2560','#d9e2f2','#103c90'],['축구','#101a2c','#d9e2f2'],['끝까지 함께','#6d111b','#efdcdc','#8f1d28'],['우리집게임','#0c1118','#e0bb55'],['FAIR PLAY','#0a4a3e','#d8ebe5','#0c6653']],74);
+    const ad=board(led,70,.95,'#4d7fd8',23.4);ad.position.set(0,0,-6.6);g.add(ad);for(const s of[-1,1]){const b=board(led,46,.95,'#4d7fd8',23.4);b.position.set(s*31,0,16);b.rotation.y=-s*Math.PI/2;g.add(b)}
+    // 골대 뒤 그물 버팀대
+    const pole=new THREE.MeshBasicMaterial({color:'#8b949e'});for(const s of[-1,1]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,2.6,8),pole);m.position.set(s*3.9,1.3,-2.5);g.add(m)}
     // 골대
     const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.35}),bar=(L,x,y,z,rx,rz)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,L,14),white);m.position.set(x,y,z);m.rotation.set(rx,0,rz);root.add(m)};bar(GH+.06,-GW-.06,GH/2,0,0,0);bar(GH+.06,GW+.06,GH/2,0,0,0);bar(GW*2+.24,0,GH+.06,0,0,Math.PI/2);
     // 그물: 뒤, 위, 옆. 공이 맞은 데가 출렁인다
     const v=[],ix=[],id=new Map(),D=1.9,at=(x,y,z)=>{const k=[x,y,z].map(r3).join();if(!id.has(k)){id.set(k,v.length/3);v.push(x,y,z)}return id.get(k)},sheet=(n,m,f)=>{for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){if(i<n)ix.push(at(...f(i/n,j/m)),at(...f((i+1)/n,j/m)));if(j<m)ix.push(at(...f(i/n,j/m)),at(...f(i/n,(j+1)/m)))}};
     sheet(46,16,(a,b)=>[mix(-GW,GW,a),GH*b,-D+b*.55]);sheet(46,9,(a,b)=>[mix(-GW,GW,a),GH,-(D-.55)*b]);for(const s of[-1,1])sheet(11,16,(a,b)=>[s*GW,GH*b,-(D-b*.55)*a]);
     const ng=new THREE.BufferGeometry();base=new Float32Array(v);ng.setAttribute('position',new THREE.BufferAttribute(new Float32Array(v),3));ng.setIndex(ix);net=new THREE.LineSegments(ng,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.42}));net.frustumCulled=false;root.add(net);
-    keep=K.actor('keeper',2.16);kick=K.actor('kicker',2.05);wall=[0,1,2,3].map(i=>{const w=K.actor('wall',2.05);w.i=i;return w});root.add(keep.o,kick.o,...wall.map(w=>w.o));
+    keep=K.actor('keeper',2.16,true);kick=K.actor('kicker',2.05,true);wall=[0,1,2,3].map(i=>{const w=K.actor('wall',2.05,true);w.i=i;return w});root.add(keep.o,kick.o,...wall.map(w=>w.o));
     ball=K.ball(RB,K.canvas(512,256,(g,w,h)=>{g.fillStyle='#f6f7f8';g.fillRect(0,0,w,h);const P=[[0,1],[0,-1]];for(let i=0;i<5;i++){P.push([i/5*w,.45],[(i+.5)/5*w,-.45])}for(const[x,y]of P){const la=Math.asin(y),cy=h/2-la/Math.PI*h,k=1/Math.max(.25,Math.cos(la));for(const o of[-w,0,w]){g.beginPath();for(let j=0;j<5;j++){const a=j/5*6.283-1.57;g.lineTo(x+o+Math.cos(a)*27*k,cy+Math.sin(a)*27)}g.closePath();g.fillStyle='#14181f';g.fill()}}}));root.add(ball.o)};
   // ---------- 규칙(방장) ----------
   G.fresh=r=>({first:r%2,n:0,att:0,def:1,kicks:[[],[]],x:0,z:11,fk:false,over:false});

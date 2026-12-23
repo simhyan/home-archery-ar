@@ -3,6 +3,7 @@
 import {Q,hiCanvas} from './hd.js';
 import * as THREE from 'three';
 import {createSportSound} from './sport-sound.js';
+import {floodShadow} from './venue.js';
 import {createBaseball} from './baseball.js';
 import {createSoccer} from './soccer.js';
 import {createBasket} from './basket.js';
@@ -19,12 +20,12 @@ export function createSport({imp,scene,camera,lights,getAc,buzz,send,popText,el}
   const K={imp,THREE,camera,snd,buzz,tex,el,get me(){return me},get level(){return level},get photo(){return photo},get count(){return count},get net(){return el.net()},get tour(){return!!seats},name:i=>el.name(seats?seats[i]:i),pop:t=>popText(t),cpu:i=>isCpu(i),
     act:a=>deed('a',a),reply:d=>deed('d',d),post:m=>post(m),finish:r=>{if(isHost&&!ended){ended=true;send({t:'fin',r})}},
     // 선수: 8칸짜리 그림판. 늘 카메라를 보고 선다
-    actor(name,tall){const sheet=n=>{const t=tex[n].clone();t.needsUpdate=true;t.repeat.set(.25,.5);return t},ts={},u={uJ:{value:new THREE.Color()},uK:{value:0},uS:{value:1}};let t=ts[name]=sheet(name);const mt=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.25,side:THREE.DoubleSide}),m=new THREE.Mesh(new THREE.PlaneGeometry(tall*.75,tall).translate(0,tall*(.5-12/512),0),mt);
+    actor(name,tall,flood=false){const sheet=n=>{const t=tex[n].clone();t.needsUpdate=true;t.repeat.set(.25,.5);return t},ts={},u={uJ:{value:new THREE.Color()},uK:{value:0},uS:{value:1}};let t=ts[name]=sheet(name);const mt=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.25,side:THREE.DoubleSide}),m=new THREE.Mesh(new THREE.PlaneGeometry(tall*.75,tall).translate(0,tall*(.5-12/512),0),mt);
       // 유니폼 색(살색 계열이 아닌 또렷한 색)과 살색을 사람마다 바꾼다
       mt.onBeforeCompile=q=>{Object.assign(q.uniforms,u);q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uJ;uniform float uK,uS;').replace('#include <map_fragment>',`#include <map_fragment>
         if(uK>0.||uS!=1.){vec3 c=pow(max(diffuseColor.rgb,0.),vec3(.4545));float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),d=hi-lo,st=d/max(hi,.001),h=d<.001?0.:hi==c.r?mod((c.g-c.b)/d,6.):hi==c.g?(c.b-c.r)/d+2.:(c.r-c.g)/d+4.;
           float warm=smoothstep(.1,.2,h)*(1.-smoothstep(.85,1.,h));diffuseColor.rgb=mix(diffuseColor.rgb,uJ*pow(clamp(hi/.55,0.,1.25),2.2),uK*(1.-warm)*smoothstep(.17,.3,st)*smoothstep(.03,.1,d));diffuseColor.rgb*=mix(1.,uS,warm*smoothstep(.16,.28,st));}`)};
-      const sh=new THREE.Mesh(new THREE.CircleGeometry(tall*.22,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:K.blob(),transparent:true,depthWrite:false,opacity:.6})),o=new THREE.Group();o.add(sh,m);sh.position.y=.012;sh.scale.set(1.25,1,.7);
+      const sh=new THREE.Mesh(new THREE.CircleGeometry(tall*.22,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:K.blob(),transparent:true,depthWrite:false,opacity:.6})),o=new THREE.Group();o.add(sh,m);sh.position.y=.012;sh.scale.set(1.25,1,.7);if(flood)o.add(floodShadow(tall));
       const a={o,m,sh,c:-1,w:1,cell(c){if(a.c===c)return;a.c=c;t.offset.set((c%4)*.25,c<4?.5:0)},at(x,z,y=0){o.position.set(x,0,z);m.position.y=y;return a},face(){m.rotation.y=Math.atan2(camera.position.x-o.position.x,camera.position.z-o.position.z)},
         look({sheet:n=name,team=null,skin=1,w=1,h=1}){t=ts[n]??=sheet(n);mt.map=t;u.uK.value=team?1:0;if(team)u.uJ.value.set(team);u.uS.value=skin;a.w=w;m.scale.set(w,h,1);a.c=-1;return a}};a.cell(0);actors.push(a);return a},
     blob(){if(tex._blob)return tex._blob;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,2,32,32,32);q.addColorStop(0,'#000');q.addColorStop(.5,'#0009');q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(0,0,64,64);return tex._blob=new THREE.CanvasTexture(c)},

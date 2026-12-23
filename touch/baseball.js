@@ -1,4 +1,5 @@
 // 야구: 투수와 타자의 대결. 양쪽 게이지가 위아래로 움직이고, 초록 칸에 왔을 때 누른다. 왼쪽은 구속(타자는 스윙 힘), 오른쪽은 명중(타자는 때)이다. 크게 높게 빠진 공은 타자 몸에 맞는다. 주루는 없고 주자는 안타에 따라 저절로 나아간다. 화면은 포수 뒤에서 본다.
+import {field as turf,ledMap,skirt} from './venue.js';
 import {clamp,num,r3,mix,ease,gauss} from './sport.js';
 // 구종: 이름, 홈까지 걸리는 시간(초), 휘는 크기(x,y m), 휘기 시작하는 늦기, 제구가 쉬운 폭
 export const PITCH=[['직구',.60,0,.04,3,.26],['슬라이더',.69,.36,-.1,4,.18],['커브',.88,.12,-.5,3,.18],['체인지업',.84,-.12,-.2,4,.2],['포크',.72,0,-.42,6,.15]];
@@ -37,25 +38,26 @@ export function createBaseball(K){
   const{THREE}=K;let bat,pit,men=[],ball,mode='',swing=-1,done=false,A=null,res=null,tgt={x:0,y:.8},type=0,grip=false,px=0,py=0,late=0,lh=0,lock=null,lv=0,rh=0,rv=0,rq=null,lean=0,swept=null,fl=null,clock=0,rings=[],stopT=0;
   const G={duel:true,shown:0};const ROT=60;
   G.build=root=>{const g=G.env=new THREE.Group();root.add(g);
-    const S=2048,P=S/260,X=x=>(x+130)*P,Z=z=>(z+215)*P,grass=['#2f6b2c','#37782f'];
+    const S=2048,P=S/260,X=x=>(x+130)*P,Z=z=>(z+215)*P,grass=['#39692c','#4d8236'];
     const field=K.canvas(S,S,g=>{g.fillStyle='#1c3f1d';g.fillRect(0,0,S,S);g.save();g.beginPath();for(let i=0;i<=60;i++){const a=-Math.PI/4-.12+(Math.PI/2+.24)*i/60,f=fence(clamp(a,-Math.PI/4,Math.PI/4));g.lineTo(X(Math.sin(a)*f),Z(-Math.cos(a)*f))}g.lineTo(X(30),Z(22));g.lineTo(X(-30),Z(22));g.closePath();g.clip();
-      for(let i=0;i<40;i++){g.fillStyle=grass[i%2];g.fillRect(0,Z(-150+i*6),S,P*6+1)}
+      for(let i=0;i<40;i++){g.fillStyle=grass[i%2];g.fillRect(0,Z(-150+i*6),S,P*6+1)}g.fillStyle='#d8ffb00f';for(let i=0;i<22;i++)g.fillRect(X(-132+i*12),0,P*6,S);
       g.strokeStyle='#8a5a35';g.lineWidth=P*9;g.beginPath();for(let i=0;i<=60;i++){const a=-Math.PI/4-.12+(Math.PI/2+.24)*i/60,f=fence(clamp(a,-Math.PI/4,Math.PI/4));g.lineTo(X(Math.sin(a)*f),Z(-Math.cos(a)*f))}g.stroke();g.restore();
       g.fillStyle='#9c6a41';g.beginPath();g.arc(X(0),Z(-18.4),29*P,Math.PI*1.04,-Math.PI*.04);g.lineTo(X(2),Z(3));g.lineTo(X(-2),Z(3));g.fill();
       g.save();g.beginPath();const q=BASE-1.6;g.moveTo(X(0),Z(-3.4));g.lineTo(X(q),Z(-BASE));g.lineTo(X(0),Z(-2*BASE+3));g.lineTo(X(-q),Z(-BASE));g.closePath();g.clip();for(let i=0;i<40;i++){g.fillStyle=grass[i%2];g.fillRect(0,Z(-60+i*3),S,P*3+1)}g.restore();
       g.fillStyle='#a37046';g.beginPath();g.arc(X(0),Z(-18.4),2.9*P,0,7);g.fill();g.fillRect(X(-.3),Z(-18.4),0,0);g.fillStyle='#a37046';g.beginPath();g.arc(X(0),Z(0),4*P,0,7);g.fill();
       g.strokeStyle='#f4f1e6';g.lineWidth=2.2;for(const s of[-1,1]){g.beginPath();g.moveTo(X(s*1.2),Z(-1.2));g.lineTo(X(s*69),Z(-69));g.stroke()}g.fillStyle='#fff';for(const[x,z]of[[BASE,-BASE],[0,-2*BASE],[-BASE,-BASE]])g.fillRect(X(x)-4,Z(z)-4,8,8);g.fillRect(X(-.35),Z(-18.5),6,2)});
-    const f=K.ground(field,260,260,'track/turf',2.2);f.position.set(0,0,-85);g.add(f);
+    const f=turf(field,260,260,K.tex['track/turf'],1.9);f.position.set(0,0,-85);g.add(f);
     const pt=K.canvas(1024,1024,(g,w)=>{const u=w/10,c=w/2;g.clearRect(0,0,w,w);const q=g.createRadialGradient(c,c,u*3.4,c,c,u*4.1);q.addColorStop(0,'#a37046');q.addColorStop(.9,'#9a683f');q.addColorStop(1,'#9a683f00');g.fillStyle=q;g.fillRect(0,0,w,w);for(let i=0;i<5000;i++){g.fillStyle=Math.random()<.5?'#7b4e2b30':'#d1a27530';const a=Math.random()*7,r=Math.sqrt(Math.random())*u*4;g.fillRect(c+Math.cos(a)*r,c+Math.sin(a)*r,2+Math.random()*4,2+Math.random()*3)}
       g.strokeStyle='#f3efe2d0';g.lineWidth=u*.085;for(const s of[-1,1]){g.strokeRect(c+s*u*.98-u*.6,c-u*.95,u*1.2,u*1.9);g.beginPath();g.moveTo(c+s*u*1.25,c-u*1.25);g.lineTo(c+s*u*4.4,c-u*4.4);g.stroke()}
       g.fillStyle='#fffdf5';g.beginPath();const a=u*.23;g.moveTo(c-a,c-a);g.lineTo(c+a,c-a);g.lineTo(c+a,c);g.lineTo(c,c+a);g.lineTo(c-a,c);g.fill()});
     const pm=new THREE.Mesh(new THREE.PlaneGeometry(10,10).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:pt,transparent:true,depthWrite:false}));pm.position.set(0,.006,0);pm.renderOrder=-4;root.add(pm);
     // 담장
-    const v=[],c=[],ix=[],n=64,C=[[.06,.16,.2],[.9,.75,.2]];for(let i=0;i<=n;i++){const a=-Math.PI/4-.12+(Math.PI/2+.24)*i/n,F=fence(clamp(a,-Math.PI/4,Math.PI/4)),x=Math.sin(a)*F,z=-Math.cos(a)*F;for(const[h,k]of[[0,0],[2.4,0],[2.4,1],[2.62,1]]){v.push(x,h,z);c.push(...C[k])}if(i<n){const o=i*4;for(const j of[0,2])ix.push(o+j,o+j+4,o+j+1,o+j+1,o+j+4,o+j+5)}}
-    const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(v,3));fg.setAttribute('color',new THREE.Float32BufferAttribute(c,3));fg.setIndex(ix);g.add(new THREE.Mesh(fg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})));
+    const v=[],uv=[],ix=[],n=64,wall=ledMap(K,[['','#0f3b2a'],['','#0f3b2a'],['우리집게임','#0f3b2a','#e9f2ea'],['','#0f3b2a'],['','#0f3b2a'],['','#0f3b2a'],['끝까지 함께','#0f3b2a','#f4d774'],['','#0f3b2a']],128,4096);{const g=wall.image.getContext('2d'),k=wall.image.width/4096;g.setTransform(k,0,0,k,0,0);g.fillStyle='#0004';for(let x=0;x<4096;x+=128)g.fillRect(x,0,2,128);g.fillStyle='#f2cf3a';g.fillRect(0,0,4096,11);g.fillStyle='#0005';g.fillRect(0,11,4096,3)}
+    let s=0,px=0,pz=0;for(let i=0;i<=n;i++){const a=-Math.PI/4-.12+(Math.PI/2+.24)*i/n,F=fence(clamp(a,-Math.PI/4,Math.PI/4)),x=Math.sin(a)*F,z=-Math.cos(a)*F;if(i)s+=Math.hypot(x-px,z-pz);px=x;pz=z;v.push(x,0,z,x,2.62,z);uv.push(s/84,0,s/84,1);if(i<n){const o=i*2;ix.push(o,o+2,o+1,o+1,o+2,o+3)}}
+    const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(v,3));fg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));fg.setIndex(ix);g.add(new THREE.Mesh(fg,new THREE.MeshBasicMaterial({map:wall,side:THREE.DoubleSide})),skirt(149,3,'#3a4658','#151c28'));
     for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,15,8),new THREE.MeshBasicMaterial({color:0xffd92e}));p.position.set(s*68.6,7.5,-68.6);g.add(p)}
     const sky=K.bowl('ballpark',150,84,-1,7.5);g.add(sky);
-    bat=K.actor('batter',2.23);pit=K.actor('pitcher',2.19);men=POS.slice(1).map(p=>K.actor('fielder',2.19));root.add(bat.o,pit.o,...men.map(m=>m.o));
+    bat=K.actor('batter',2.23,true);pit=K.actor('pitcher',2.19,true);men=POS.slice(1).map(p=>K.actor('fielder',2.19,true));root.add(bat.o,pit.o,...men.map(m=>m.o));
     ball=K.ball(.055,K.canvas(256,128,(g,w,h)=>{g.fillStyle='#fbf8ef';g.fillRect(0,0,w,h);g.strokeStyle='#c8281e';g.lineWidth=4;g.setLineDash([5,4]);g.beginPath();for(let x=0;x<=w;x+=4)g.lineTo(x,h/2+Math.sin(x/w*Math.PI*4)*h*.27);g.stroke()}));root.add(ball.o)};
   // ---------- 규칙(방장) ----------
   G.fresh=round=>({inn:1,half:0,first:round%2,att:0,def:0,b:0,s:0,o:0,bs:0,run:[0,0],hit:[0,0],bn:[0,0],n:0,hr:0,lt:0,over:false});

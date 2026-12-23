@@ -173,8 +173,8 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
 .shake{animation:sk .32s}@keyframes sk{20%{transform:translate(-9px,5px)}45%{transform:translate(8px,-5px)}70%{transform:translate(-4px,3px)}}
 @media(prefers-reduced-motion:reduce){.shake,#coin{animation:none}}
 </style>
-<link rel="stylesheet" href="skin.css?v=101">
-<link rel="stylesheet" href="touch.css?v=101">
+<link rel="stylesheet" href="skin.css?v=102">
+<link rel="stylesheet" href="touch.css?v=102">
 </head>
 <body>
 <div id="ui">
@@ -245,10 +245,10 @@ h1{font-size:clamp(40px,12.5vw,72px);line-height:1;font-weight:900;letter-spacin
   <section id="sheet" hidden role="dialog" aria-labelledby="shT"><div><h2 id="shT"></h2><p id="shN" hidden>게임은 멈추지 않고 계속됩니다</p><div class="sb1"><button class="main" id="shGo">계속하기</button><button id="shAgain">처음부터</button><button id="shHow">조작 보기</button><button id="shQuit">그만하기</button></div><div id="shOpts"></div></div></section>
   <span id="mus" hidden></span>
 </div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./touch.js":"./touch.js?v=101","./scenery.js":"./scenery.js?v=101","./net.js":"./net.js?v=101","./models.js":"./models.js?v=101","./scope.js":"./scope.js?v=101","./fx.js":"./fx.js?v=101","./booth.js":"./booth.js?v=101","./dolls.js":"./dolls.js?v=101","./rampart.js":"./rampart.js?v=101","./impact.js":"./impact.js?v=101","./siege.js":"./siege.js?v=101","./foes.js":"./foes.js?v=101","./stage.js":"./stage.js?v=101","./sound.js":"./sound.js?v=101","./rules.js":"./rules.js?v=101","./omok.js":"./omok.js?v=101","./omok-rules.js":"./omok-rules.js?v=101","./race.js":"./race.js?v=101","./race-path.js":"./race-path.js?v=101","./race-sound.js":"./race-sound.js?v=101","./horse.js":"./horse.js?v=101","./track.js":"./track.js?v=101","./cannon.js":"./cannon.js?v=101","./cannon-sound.js":"./cannon-sound.js?v=101","./cannon-art.js":"./cannon-art.js?v=101","./cannon-tanks.js":"./cannon-tanks.js?v=101","./sport.js":"./sport.js?v=101","./sport-sound.js":"./sport-sound.js?v=101","./baseball.js":"./baseball.js?v=101","./soccer.js":"./soccer.js?v=101","./basket.js":"./basket.js?v=101"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","./touch.js":"./touch.js?v=102","./scenery.js":"./scenery.js?v=102","./net.js":"./net.js?v=102","./models.js":"./models.js?v=102","./scope.js":"./scope.js?v=102","./fx.js":"./fx.js?v=102","./booth.js":"./booth.js?v=102","./dolls.js":"./dolls.js?v=102","./rampart.js":"./rampart.js?v=102","./impact.js":"./impact.js?v=102","./siege.js":"./siege.js?v=102","./foes.js":"./foes.js?v=102","./stage.js":"./stage.js?v=102","./sound.js":"./sound.js?v=102","./rules.js":"./rules.js?v=102","./omok.js":"./omok.js?v=102","./omok-rules.js":"./omok-rules.js?v=102","./race.js":"./race.js?v=102","./race-path.js":"./race-path.js?v=102","./race-sound.js":"./race-sound.js?v=102","./horse.js":"./horse.js?v=102","./track.js":"./track.js?v=102","./cannon.js":"./cannon.js?v=102","./cannon-sound.js":"./cannon-sound.js?v=102","./cannon-art.js":"./cannon-art.js?v=102","./cannon-tanks.js":"./cannon-tanks.js?v=102","./venue.js":"./venue.js?v=102","./sport.js":"./sport.js?v=102","./sport-sound.js":"./sport-sound.js?v=102","./baseball.js":"./baseball.js?v=102","./soccer.js":"./soccer.js?v=102","./basket.js":"./basket.js?v=102"}}</script>
 <script>
 setTimeout(()=>{if(!window.game)document.getElementById('note').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'},12000);
 </script>
-<script type="module" src="app.js?v=101" onerror="try{const n=+sessionStorage.getItem('again')||0;if(n<4){sessionStorage.setItem('again',n+1);setTimeout(()=>location.reload(),300+n*700)}}catch{}" onload="try{sessionStorage.removeItem('again')}catch{}"></script>
+<script type="module" src="app.js?v=102" onerror="try{const n=+sessionStorage.getItem('again')||0;if(n<4){sessionStorage.setItem('again',n+1);setTimeout(()=>location.reload(),300+n*700)}}catch{}" onload="try{sessionStorage.removeItem('again')}catch{}"></script>
 </body>
 </html>
