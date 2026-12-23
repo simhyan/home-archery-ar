@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
-import { GK, diveOf, diveShape } from './sim.js?v=0.6.1';
+import { GK, diveOf, diveShape } from './sim.js?v=0.6.2';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, hyp = Math.hypot;
@@ -20,7 +20,7 @@ export async function createLook(cv, onLoad = () => { }) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 600), maxAni = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 4 : 16);
   const tl = new THREE.TextureLoader(), tex = async (u, rep) => { const t = await tl.loadAsync(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAni; if (rep) t.colorSpace = THREE.SRGBColorSpace; onLoad(); return t; };
-  const [grassC, grassN, glb, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('a/man.glb').then(g => (onLoad(), g)), fetch('a/moves.json?v=0.6.1').then(r => r.json())]);
+  const [grassC, grassN, glb, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('a/man.glb').then(g => (onLoad(), g)), fetch('a/moves.json?v=0.6.2').then(r => r.json())]);
 
   // 하늘: 해 질 무렵
   { const [c, g] = canvas(16, 512), q = g.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, '#0b1730'); q.addColorStop(.45, '#27406f'); q.addColorStop(.62, '#7f7f9c'); q.addColorStop(.7, '#e0a071'); q.addColorStop(1, '#3a3340'); g.fillStyle = q; g.fillRect(0, 0, 16, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, toneMapped: false })); scene.add(m); }
@@ -92,6 +92,7 @@ export async function createLook(cv, onLoad = () => { }) {
     const mats = [];
     man.traverse(o => { if (o.isMesh) { o.material = kitMat(o.material, U); mats.push(o.material); o.castShadow = true; o.frustumCulled = false; } });
     const root = man.getObjectByName('Bip01'), rig = { g, tilt, man, mats, bones: [], rest: [], par: [], base: root.quaternion.clone(), cq: BONES.map(() => new Q4()), mq: BONES.map(() => new Q4()), pq: BONES.map(() => new Q4()), my: 0, pw: 0, tr: 0, lk: 0, fresh: true, ph: Math.random() * 6, v: 0, px: 0, pz: 0, kickU: 1 };
+    man.traverse(o => { const m = /^Bip01_([LR])_Finger(\d)(\d?)$/.exec(o.name); if (m) { const fc = [0, 0, -.5]; o.rotateX(fc[0] * (m[2] === '0' ? .4 : 1)); o.rotateY(fc[1] * (m[2] === '0' ? .4 : 1)); o.rotateZ(fc[2] * (m[2] === '0' ? .4 : 1)); } });   // 손가락을 살짝 말아 쥔다(펴진 손은 인형 같다)
     for (const n of BONES) { const b = man.getObjectByName('Bip01_' + n); rig.bones.push(b); rig.rest.push(b.quaternion.clone()); rig.par.push(b.parent === root ? -1 : BI[b.parent.name.replace('Bip01_', '')]); }
     rig.hands = [man.getObjectByName('Bip01_L_Hand'), man.getObjectByName('Bip01_R_Hand')]; rig.arms = ['L', 'R'].map(s => [man.getObjectByName('Bip01_' + s + '_UpperArm'), man.getObjectByName('Bip01_' + s + '_Forearm')]);
     return rig;
@@ -103,7 +104,7 @@ export async function createLook(cv, onLoad = () => { }) {
     for (let i = 0; i < BONES.length; i++) { const par = rig.par[i] < 0 ? rig.base : rig.cq[rig.par[i]]; q2.copy(par).multiply(from[i]); if (use[i]) q2.premultiply(R[i]); rig.cq[i].copy(q2); rig.bones[i].quaternion.copy(q3.copy(par).invert()).multiply(q2); use[i] = false; }
   }
   // ---- 녹화한 사람 동작(걷기·조깅·전력 질주·슬라이딩·맞고 비틀거리기·춤). 뼈마다 돌림값을 1/30초 간격으로 담아 두었다
-  const NB = BONES.length, MV = {}; for (const k in moves.clips) { const c = moves.clips[k]; MV[k] = { d: c.d, n: c.n, loop: c.loop, st: c.st * (k === 'sprint' ? 1.5 : 1.15), q: Float32Array.from(c.q), y: c.y.map(v => v * (k === 'jog' ? .5 : k === 'sprint' ? .7 : 1)) }; }
+  const NB = BONES.length, MV = {}; for (const k in moves.clips) { const c = moves.clips[k]; MV[k] = { d: c.d, n: c.n, loop: c.loop, hit: c.hit, st: c.st * (k === 'sprint' ? 1.5 : 1.15), q: Float32Array.from(c.q), y: c.y.map(v => v * (k === 'jog' ? .5 : k === 'sprint' ? .7 : 1)) }; }
   const TQ = BONES.map(() => new Q4()), TB = BONES.map(() => new Q4()), qa = new Q4();
   // u: 0~1(되풀이 동작은 넘으면 처음으로). out에 뼈 돌림값을 채우고 골반 높이 차를 돌려준다
   function samp(c, u, out) {
@@ -113,10 +114,10 @@ export async function createLook(cv, onLoad = () => { }) {
   }
   const sm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
   // 한 선수의 동작: 빠르기에 맞춰 걷기·조깅·질주를 섞고, 차기·뺏기·밀기는 손으로 만든 동작을 얹는다. 머리는 공을 본다
-  function animate(rig, p, dt, hasBall, time, B) {
-    const h = Math.max(dt, .001), mvd = hyp(p.x - rig.px, p.z - rig.pz), jumped = mvd > 2.5 || rig.tp, v = jumped ? rig.v : mvd / h; rig.px = p.x; rig.pz = p.z; if (jumped) { rig.fresh = true; rig.pd = p.dir; rig.pw = 0; rig.tp = false; } rig.v += (Math.min(v, 11) - rig.v) * Math.min(1, 10 * dt);
+  function animate(rig, p, dt, hasBall, time, B, wind = -1) {
+    const h = Math.max(dt, .001), mvd = hyp(p.x - rig.px, p.z - rig.pz), jumped = mvd > 2.5 || rig.tp, v = jumped ? rig.v : mvd / h; rig.px = p.x; rig.pz = p.z; if (jumped) { rig.fresh = true; rig.pd = p.dir; rig.pw = 0; rig.tp = false; } const v0 = rig.v; rig.v += (Math.min(v, 11) - rig.v) * Math.min(1, 10 * dt); rig.ac = (rig.ac || 0) + (clamp((rig.v - v0) / h, -14, 14) - (rig.ac || 0)) * Math.min(1, 6 * dt);
     let dd = p.dir - (rig.pd === undefined ? p.dir : rig.pd); dd = Math.atan2(Math.sin(dd), Math.cos(dd)); rig.pd = p.dir; rig.tr += (clamp(dd / h, -5, 5) - rig.tr) * Math.min(1, 5 * dt);
-    const act = p.act, sp = rig.v; let yM = 0, low = false;
+    const act = p.act, sp = rig.v; let yM = 0, low = false, fast = false;
     if (act === 'tackle') { yM = samp(MV.slideA, clamp(1 - p.actT / .42, 0, 1) * .96, TQ); low = true; }
     else if (act === 'down') { yM = samp(MV.slideC, sm(clamp(1 - p.actT / .5, 0, 1)), TQ); low = true; }
     else if (act === 'stun') yM = samp(MV.hit, clamp(1 - p.actT / .45, 0, 1), TQ);
@@ -125,10 +126,15 @@ export async function createLook(cv, onLoad = () => { }) {
       let a, b, t, ua; if (sp < 1.7) { a = MV.idle; b = MV.walk; t = sm(sp / 1.7); } else if (sp < 4.2) { a = MV.walk; b = MV.jog; t = sm((sp - 1.7) / 2.5); } else { a = MV.jog; b = MV.sprint; t = sm((sp - 4.2) / 2.4); }
       const st = lerp(a === MV.idle ? b.st : a.st, b.st, t); if (sp > .25) rig.ph += dt * 6.283 * Math.min(sp / st, 2.15); const u = rig.ph / 6.283; ua = a === MV.idle ? time / a.d + p.i * .13 : u;
       const ya = samp(a, a === MV.jog ? u : ua, TQ), yb = samp(b, b === MV.sprint ? u - .11 : u, TB); for (let i = 0; i < NB; i++) TQ[i].slerp(TB[i], t); yM = lerp(ya, yb, t);
+      // 차기: 녹화한 사람의 차는 동작. 공은 누르는 순간 나가므로 발이 닿는 때부터 틀고, 슛을 모으는 동안에는 다리를 뒤로 뺀다
+      const kc = MV.kick11_01; let kw = 0, kt = 0;
+      if (act === 'kick') { if (!rig.kOn) { rig.kOn = true; const bs = B && isFinite(B.vx) ? hyp(B.vx, B.vz) : 16; rig.kW = clamp(.5 + (bs - 8) / 20, .5, 1); } kw = rig.kW * sm(p.actT / .1); kt = kc.hit * kc.d - .03 + (.38 - p.actT); fast = true; }
+      else { rig.kOn = false; if (wind >= 0) { kw = Math.min(1, wind / .14) * .9; kt = kc.hit * kc.d - .3 + Math.min(wind, .21); } }
+      if (kw > 0) { const yk = samp(kc, kt / kc.d, TB); for (let i = 0; i < NB; i++) TQ[i].slerp(TB[i], kw); yM = lerp(yM, yk, kw); }
     }
-    const k = rig.fresh ? 1 : 1 - Math.exp(-(low ? 30 : 20) * dt); rig.fresh = false; for (let i = 0; i < NB; i++) rig.mq[i].slerp(TQ[i], k); rig.my += (yM - rig.my) * k;
+    const k = rig.fresh ? 1 : 1 - Math.exp(-(low || fast ? 34 : 20) * dt); rig.fresh = false; for (let i = 0; i < NB; i++) rig.mq[i].slerp(TQ[i], k); rig.my += (yM - rig.my) * k;
     // 차기·뺏기·밀기·두 팔 든 환호는 손으로 만든 동작: 잠깐 섞어 넣었다가 뺀다
-    const wantP = act === 'kick' || act === 'poke' || act === 'push' || (act === 'cheer' && !(p.i & 1)) ? 1 : 0; rig.pw += (wantP - rig.pw) * Math.min(1, (wantP ? 30 : act ? 40 : 12) * dt); let yP = rig.yp || 0;
+    const wantP = act === 'poke' || act === 'push' || (act === 'cheer' && !(p.i & 1)) ? 1 : 0; rig.pw += (wantP - rig.pw) * Math.min(1, (wantP ? 30 : act ? 40 : 12) * dt); let yP = rig.yp || 0;
     if (wantP) {   // 끝난 뒤에는 마지막 손동작 자세에서 녹화 동작으로 스르르 넘어간다
     const A = Math.min(1, sp / 6.5);
     const s = Math.sin(rig.ph), c = Math.cos(rig.ph); let thL = A * (.85 * s - .12), thR = A * (-.85 * s - .12), knL = A * (.25 + 1.15 * Math.max(0, -c)), knR = A * (.25 + 1.15 * Math.max(0, c));
@@ -147,7 +153,7 @@ export async function createLook(cv, onLoad = () => { }) {
     let lk = 0; if (B && !low && act !== 'cheer' && !hasBall) { const a = Math.atan2(B.z - p.z, B.x - p.x) - p.dir; lk = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.15, 1.15) * (sp > 5 ? .45 : .9); }
     rig.lk += (lk - rig.lk) * Math.min(1, 6 * dt); if (Math.abs(rig.lk) > .02) { set('Spine2', 0, 0, -rig.lk * .15); set('Neck', 0, 0, -rig.lk * .3); set('Head', 0, 0, -rig.lk * .5); }
     applyPose(rig, rig.mq); if (rig.pw > .01) for (let i = 0; i < NB; i++) rig.bones[i].quaternion.slerp(rig.pq[i], rig.pw);
-    rig.g.position.set(p.x, lerp(rig.my * 1.15, yP, rig.pw), p.z); rig.g.rotation.y = Math.PI / 2 - p.dir; rig.tilt.rotation.x = 0; rig.tilt.rotation.z = low ? 0 : clamp(rig.tr * sp * .022, -.3, .3); if (p.gk) rig.tilt.position.set(0, 0, 0);
+    rig.g.position.set(p.x, lerp(rig.my * 1.15, yP, rig.pw), p.z); rig.g.rotation.y = Math.PI / 2 - p.dir; rig.tilt.rotation.x = low || jumped ? 0 : clamp(rig.ac * .022, -.16, .2); rig.tilt.rotation.z = low ? 0 : clamp(rig.tr * sp * .022, -.3, .3); if (p.gk) rig.tilt.position.set(0, 0, 0);
   }
 
   // ---- 골키퍼 동작: 준비 자세·옆걸음·몸 던지기·일어나기·잡기·굴리기·던지기·차기.
@@ -393,17 +399,17 @@ export async function createLook(cv, onLoad = () => { }) {
     if (dt > Math.max(.024, want * 1.45)) { if (++slow > 50 && drop > .5) { before = avg; drop = Math.max(.5, drop * .8); slow = 0; check = 90; fit(); } } else slow = Math.max(0, slow - 2); }
 
   // ---- 카메라: 옆줄 위 중계 화면
-  const camPos = new V3(0, 30, 60), camAt = new V3(), want = new V3(), wantAt = new V3(), tmp = new V3(); let zoom = 0, shake = 0, time = 0, spin = 0, jump = false, rpZ = 0, view = 'mid';
+  const camPos = new V3(0, 30, 60), camAt = new V3(), want = new V3(), wantAt = new V3(), tmp = new V3(); let zoom = 0, shake = 0, time = 0, spin = 0, jump = false, rpZ = 0, rpF = 0, view = 'mid'; const rpB = new V3();
   // 시점: 멀리(경기장 넓게) · 중간 · 가깝게(선수 크게). 가까울수록 공을 더 바짝 따라간다
   const VIEW = { far: [1, 1, .62, .7], mid: [.72, .7, .74, .8], near: [.5, .46, .86, .9] };
   function camera(S, dt, me) {
     const B = S.ball, k7 = F.L < 90, V = VIEW[view] || VIEW.mid, back = (k7 ? 36 : 44) * Math.max(1, 1.55 / cam.aspect) * V[0], hgt = (k7 ? 26 : 32) * Math.max(1, 1.55 / cam.aspect) * V[1]; let fov = 30;
-    if (S.rp) { const s = S.rp.side, gx = s * HL; if (jump) { rpZ = (B.z > 0 ? -1 : 1) * (F.gw * .5 + 10); } want.set(gx - s * (k7 ? 21 : 26), 1.5, rpZ); const near = clamp(1 - Math.abs(gx - B.x) / 30, 0, 1); wantAt.set(gx - s * (2 + (1 - near) * 9), 1.25 + Math.max(0, B.y - 1.2) * .4, B.z * (.35 + .3 * (1 - near))); fov = 31; }
+    if (S.rp) { const s = S.rp.side, gx = s * HL; if (jump) { rpZ = (B.z > 0 ? -1 : 1) * (F.gw * .5 + 10); } const sg = rpZ > 0 ? 1 : -1, bs = jump ? 0 : hyp(B.x - rpB.x, B.z - rpB.z) / Math.max(dt, .004); rpB.set(B.x, 0, B.z); rpF += ((bs > 10 ? 1 : 0) - rpF) * Math.min(1, (bs > 10 ? 30 : 1.2) * dt); if (jump) rpF = 0; if (rpF < .5) want.set(clamp(B.x + s * 2.2, -HL + 2, HL - 5), 1.1, B.z + sg * 7); wantAt.set(B.x, .95 + Math.max(0, B.y - .9) * .6, B.z); fov = 27; }
     else
     if (S.phase === 'goal' && S.scorer >= 0 && S.phT < 3.1) { const p = S.P[S.scorer]; spin += dt * .35; wantAt.set(p.x, 1.2, p.z); want.set(p.x + Math.sin(spin) * 9, 3.2, p.z + 11 + Math.cos(spin) * 2); fov = 30; }
     else { spin = 0; let lead = 0, lz = 0; if (B.owner >= 0) lead = (S.P[B.owner].team ? -1 : 1) * 4 * V[0]; else if (S.recv >= 0) { const r = S.P[S.recv], w = .5 * (1 - V[0]) + .12; lead = clamp((r.x - B.x) * w, -9, 9); lz = clamp((r.z - B.z) * w, -6, 6); } const tx = clamp(B.x * .9 + lead, -HL + 7, HL - 7), tz = clamp((B.z + lz) * V[2], -HW * (V[2] + .05), HW * (V[2] - .05)); wantAt.set(tx, Math.max(0, B.y - 2) * (1 - V[0]) * .9, tz - 1); want.set(tx * V[3], hgt, tz + back);
       const inBox = Math.abs(B.x) > HL - F.boxL - 4; zoom += ((inBox ? 1 : 0) - zoom) * Math.min(1, 2 * dt); fov = 30 - 3 * zoom; }
-    const a = jump ? 1 : 1 - Math.exp(-(S.phase === 'goal' ? 2.2 : S.rp ? 6 : 4.5) * dt); camPos.lerp(want, a); camAt.lerp(wantAt, a); if (jump) { cam.fov = fov; cam.updateProjectionMatrix(); jump = false; }
+    const a = jump ? 1 : 1 - Math.exp(-(S.phase === 'goal' ? 2.2 : S.rp ? 6 : 4.5) * dt); camPos.lerp(want, S.rp && !jump ? 1 - Math.exp(-2.4 * dt) : a); camAt.lerp(wantAt, S.rp && !jump ? 1 - Math.exp(-16 * dt) : a); if (jump) { cam.fov = fov; cam.updateProjectionMatrix(); jump = false; }
     if (Math.abs(cam.fov - fov) > .01) { cam.fov += (fov - cam.fov) * Math.min(1, 3 * dt); cam.updateProjectionMatrix(); }
     cam.position.copy(camPos); if (shake > 0) { shake -= dt; cam.position.x += (Math.random() - .5) * shake * .8; cam.position.y += (Math.random() - .5) * shake * .8; } cam.lookAt(camAt);
   }
@@ -414,7 +420,7 @@ export async function createLook(cv, onLoad = () => { }) {
   function cull(S) { cam.updateMatrixWorld(); seenM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); seen.setFromProjectionMatrix(seenM); for (const p of S.P) { seenS.center.set(p.x, 1, p.z); rigs[p.i].g.visible = seen.intersectsSphere(seenS); } }
   function frame(S, dt, me = [0], local = [true, false]) {
     time += dt; const B = S.ball;
-    for (const p of S.P) { const r = rigs[p.i]; if (p.gk && !FIELD[p.act]) animateKeeper(r, p, dt, B.owner === p.i && (B.y > .5 || p.act === 'dive'), time, B); else { r.ball = null; animate(r, p, dt, B.owner === p.i, time, B); } r.blob.position.x = p.x; r.blob.position.z = p.z; }
+    for (const p of S.P) { const r = rigs[p.i]; if (p.gk && !FIELD[p.act]) animateKeeper(r, p, dt, B.owner === p.i && (B.y > .5 || p.act === 'dive'), time, B); else { r.ball = null; const hm = S.hum && S.hum[p.team]; animate(r, p, dt, B.owner === p.i, time, B, hm && S.ctrl[p.team] === p.i && B.owner === p.i && hm.sT >= 0 ? hm.sT : -1); } r.blob.position.x = p.x; r.blob.position.z = p.z; }
     let bx = B.x, bz = B.z, by = B.y, held = false;
     if (B.owner >= 0) { const p = S.P[B.owner], r = rigs[p.i];
       if (r.ball) { held = true; bx = r.ball.x; bz = r.ball.z; by = Math.max(.11, r.ball.y - .045); }   // 골키퍼가 손에 든 공
