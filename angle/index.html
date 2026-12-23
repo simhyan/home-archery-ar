@@ -1997,6 +1997,7 @@ const prefs = {
   mic: true,
   scope: "인물",
   back: false, // 마지막에 뒷면 카메라를 썼는지
+  lens: "", // 뒷면의 보통 렌즈(브라우저가 이 앱에만 주는 임의의 이름)
   ...readPrefs(),
 };
 // 예전 판에서 저장한 설정에는 턱 밑살 값이 없어서 지금 고른 강도의 값으로 채웁니다.
@@ -2231,7 +2232,7 @@ $("settings").onclick = () => {
   $("effects").onclick = settingsPanel;
   $("about").onclick = () => {
     modal(
-      "Angle 0.3.1 · LAB1150",
+      "Angle 0.3.2 · LAB1150",
       '<p>사진과 영상은 기기 안에서 처리해요. 등록용 사진은 선택 후 버리고, 촬영 각도와 거리 비율, 턱 모양 수치, 설정 수치만 이 기기에 보관해요. 촬영 결과는 저장을 눌러야 남아요.</p><p>2년·5년·10년은 보정 강도 이름이에요. 카메라 높이와 각도는 화면 속 위치와 휴대폰 기울기를 이용한 안내예요. 인물이 여럿이면 한 명만 추적하므로 혼자 사용해 주세요.</p><p>녹화는 최대 30초이며 음성 안내는 녹화 중 멈춰요. 손이 가리거나 측면을 볼 때는 보정이 약해질 수 있어요.</p><p id="perfNote"></p><details><summary>오픈소스 라이선스</summary><pre id="license"></pre></details>',
     );
     $("license").textContent = licenses;
@@ -2246,7 +2247,8 @@ $("settings").onclick = () => {
         "ms · 늦춤 " +
         Math.round(delay) +
         "ms" +
-        (perf.recFps ? " · 지난 녹화 화면 " + Math.round(perf.recFps) + "장/초" : "")
+        (perf.recFps ? " · 지난 녹화 화면 " + Math.round(perf.recFps) + "장/초" : "") +
+        (perf.lens ? " · 렌즈 " + perf.lens : "")
       : "";
   };
   if ($("erase"))
@@ -2465,17 +2467,31 @@ async function openCamera(front, alive) {
         }
     };
   if (front) return open({ facingMode: { ideal: "user" } });
-  // 뒷면에는 렌즈가 여럿이라 넓은 화면·망원 렌즈가 열리는 기기가 있습니다. 안드로이드는 이름표("camera2 0, facing back")의
-  // 번호가 가장 작은 것이 보통 렌즈입니다. 이름표는 카메라를 한 번 허용한 뒤에만 보입니다.
+  // 뒷면에는 렌즈가 여럿입니다. 그냥 "뒷면"을 달라고 하면 안드로이드(크로미움)는 번호가 가장 큰 렌즈(초광각 등)를 먼저 고르므로,
+  // 이름표("camera 0, facing back")의 번호가 가장 작은 보통 렌즈를 콕 집어 엽니다. 앱 안 브라우저에서는 이름표가 앱을 켠 뒤
+  // 카메라를 한 번 열어야 보이므로, 지난번에 알아 둔 렌즈(prefs.lens)로 먼저 열어 보고 열린 다음 다시 확인합니다.
   const usual = async () =>
-    (await md.enumerateDevices())
-      .map((d) => [/camera2?\s+(\d+),.*back/i.exec(d.label)?.[1], d.deviceId])
+    (await md.enumerateDevices().catch(() => []))
+      .map((d) => [/camera2?\s+(\d+),(?!.*infrared).*back/i.exec(d.label)?.[1], d.deviceId])
       .filter(([n, id]) => n && id)
       .sort((a, b) => a[0] - b[0])[0]?.[1];
-  const want = await usual().catch(() => null);
-  const live =
-    (want && (await open({ deviceId: { exact: want } }).catch(() => null))) ||
-    (await open({ facingMode: { ideal: "environment" } }));
+  const any = () => open({ facingMode: { ideal: "environment" } }),
+    exact = async (id) =>
+      id &&
+      open({ deviceId: { exact: id } }).catch((e) => {
+        if (e.name === "NotAllowedError") throw e;
+        return null;
+      });
+  let live = (await exact((await usual()) || prefs.lens)) || (await any());
+  const main = await usual();
+  if (main && main !== live.getVideoTracks()[0].getSettings().deviceId) {
+    live.getTracks().forEach((t) => t.stop());
+    live = (await exact(main)) || (await any());
+  }
+  if (main && prefs.lens !== main) {
+    prefs.lens = main;
+    persist();
+  }
   const track = live.getVideoTracks()[0],
     side = lensSide(track);
   if (side === "user" || (!side && (await md.enumerateDevices()).filter((d) => d.kind === "videoinput").length < 2)) {
@@ -2527,6 +2543,7 @@ async function start(enrolling, front = !prefs.back) {
     }
     stream = live;
     mirror = (lensSide(live.getVideoTracks()[0]) || (front ? "user" : "environment")) === "user";
+    perf.lens = live.getVideoTracks()[0].label;
     rear = !mirror;
     flipLabel();
     if (!enrolling && prefs.back !== rear) {
