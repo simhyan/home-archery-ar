@@ -1,11 +1,11 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.6.4';
-import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.6.4';
-import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.6.4';
-import { createNet } from './net.js?v=0.6.4';
-import { createSound } from './snd.js?v=0.6.4';
+import { createLook } from './look.js?v=0.7.0';
+import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.7.0';
+import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.7.0';
+import { createNet } from './net.js?v=0.7.0';
+import { createSound } from './snd.js?v=0.7.0';
 
-const VERSION = '0.6.4', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.7.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', view: 'mid', team: 'KOR', music: 1, voice: 1 }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
@@ -198,14 +198,17 @@ function replayStart(team) {
     S: { F: S.F, P: S.P.map(p => ({ i: p.i, team: p.team, slot: p.slot, gk: p.gk, num: p.num, x: p.x, z: p.z, dir: p.dir, act: '', actT: 0, side: 0 })), ball: { x: 0, y: .11, z: 0, owner: -1 }, ctrl: [-1, -1], recv: -1, phase: 'replay', scorer: -1, score: S.score, rp: { side: team ? -1 : 1 } } };
 }
 function replayTick(dt) { // 참을 돌려주면 이번 화면은 다시 보기가 그렸다
-  if (rp.wait > 0) { rp.wait -= dt; if (rp.wait <= 0) { const n = S.P.length; rp.frames = hist.slice(); rp.t = Math.max(rp.frames[0][n * 6], rp.goalT - 3.1); rp.end = rp.frames[rp.frames.length - 1][n * 6] - .03; $('replay').classList.add('on'); $('hud').classList.add('rp'); $('banner').classList.remove('on'); look.cut(); } return false; }
-  rp.t += dt * .55; const R = rp.S, n = R.P.length, fr = rp.frames; while (rp.i < fr.length - 2 && fr[rp.i + 1][n * 6] < rp.t) rp.i++;
+  if (rp.wait > 0) { rp.wait -= dt; if (rp.wait <= 0) { const n = S.P.length; rp.frames = hist.slice(); rp.t = Math.max(rp.frames[0][n * 6], rp.goalT - 2.7); rp.end = rp.frames[rp.frames.length - 1][n * 6] - .03; $('replay').classList.add('on'); $('hud').classList.add('rp'); $('banner').classList.remove('on'); look.cut(); } return false; }
+  const sp = rp.S.rp.cam ? .36 : .55; rp.t += dt * sp; const R = rp.S, n = R.P.length, fr = rp.frames; while (rp.i < fr.length - 2 && fr[rp.i + 1][n * 6] < rp.t) rp.i++;
   const A = fr[rp.i], Bf = fr[Math.min(rp.i + 1, fr.length - 1)], u = clamp((rp.t - A[n * 6]) / (Bf[n * 6] - A[n * 6] || 1), 0, 1), mix = (a, b) => a + (b - a) * u;
   for (let i = 0; i < n; i++) { const p = R.P[i], o = i * 6; p.x = mix(A[o], Bf[o]); p.z = mix(A[o + 1], Bf[o + 1]); let d = Bf[o + 2] - A[o + 2]; d = Math.atan2(Math.sin(d), Math.cos(d)); p.dir = A[o + 2] + d * u; p.act = ACTS[A[o + 3]] || ''; p.actT = mix(A[o + 4], A[o + 3] === Bf[o + 3] ? Bf[o + 4] : A[o + 4]); p.side = A[o + 5]; }
   R.ball.x = mix(A[n * 6 + 1], Bf[n * 6 + 1]); R.ball.y = mix(A[n * 6 + 2], Bf[n * 6 + 2]); R.ball.z = mix(A[n * 6 + 3], Bf[n * 6 + 3]); R.ball.owner = A[n * 6 + 4];
-  look.frame(R, dt * .55, me, [false, false]);
+  if (!rp.hit && rp.t >= rp.goalT) { rp.hit = true; look.netHit(rp.side, R.ball.z, R.ball.y); }   // 다시 보기에서도 골망이 출렁인다
+  look.frame(R, dt * sp, me, [false, false]);
   const skip = (mode === 'solo' || mode === 'local') && (inp[0].pass || inp[0].shoot || inp[0].thru || inp[1].pass || inp[1].shoot || inp[1].thru);
-  if (rp.t >= rp.end || skip) { rp = null; $('replay').classList.remove('on'); $('hud').classList.remove('rp'); look.cut(); }
+  // 옆에서 한 번 본 뒤, 골망 뒤에서 더 느리게 한 번 더
+  if (rp.t >= rp.end && !skip && !rp.S.rp.cam) { rp.S.rp.cam = 1; rp.t = Math.max(rp.frames[0][n * 6], rp.goalT - .62); rp.i = 0; rp.hit = false; rp.end = Math.min(rp.end, rp.goalT + .45); look.cut(); }
+  else if (rp.t >= rp.end || skip) { rp = null; $('replay').classList.remove('on'); $('hud').classList.remove('rp'); look.cut(); }
   return true;
 }
 // ---- 되풀이. 경기 계산은 1초에 60번이라 그보다 자주 그려도 달라지는 게 없다: 화면이 120Hz여도 60장만 그린다(두 번에 한 번).
