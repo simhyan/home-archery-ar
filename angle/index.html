@@ -333,6 +333,22 @@ small svg {
   height: 50px;
   border-radius: 50%;
 }
+.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 72px;
+  color: #c5cdd0;
+  font-size: 13px;
+  font-weight: 560;
+}
+.tool button {
+  color: #f4f7f6;
+}
+.tool button:disabled + span {
+  opacity: 0.35;
+}
 #shutter {
   padding: 4px;
   border: 3px solid #fff;
@@ -364,6 +380,15 @@ small svg {
   flex: 1;
   min-height: 47px;
   font-size: 15px;
+}
+#save svg {
+  flex: none;
+}
+/* 글이 긴 "갤러리에서 보기"는 좁은 화면에서 그림을 빼서 한 줄로 */
+@media (max-width: 379px) {
+  #save.long svg {
+    display: none;
+  }
 }
 #compare,
 #again,
@@ -554,7 +579,7 @@ pre {
 <section id="cam" hidden>
 <div id="stage"><canvas id="output" width="720" height="1280"></canvas><div id="grid" hidden></div><div id="ring" hidden></div><div id="guide" role="status"></div><div id="rec" hidden></div><div id="progress" hidden></div><div id="hud"><button id="exit" aria-label="나가기" data-i="X"></button><button id="preset">5년</button></div></div>
 <div id="controls"><div class="tabs"><button id="photo" class="active">사진</button><button id="movie">동영상</button></div>
-<div class="row shutterRow"><button id="adjust" data-i="SlidersHorizontal" aria-label="보정 설정"></button><button id="shutter" aria-label="촬영"><b></b></button><button id="flip" data-i="SwitchCamera" aria-label="카메라 전환"></button></div></div>
+<div class="row shutterRow"><label class="tool"><button id="adjust" data-i="SlidersHorizontal" aria-label="보정 설정"></button><span>보정</span></label><button id="shutter" aria-label="촬영"><b></b></button><label class="tool"><button id="flip" data-i="SwitchCamera" aria-label="뒷면 카메라로 바꾸기"></button><span id="flipTo">뒷면으로</span></label></div></div>
 <div id="scanActions" hidden><b id="count"></b><button id="stopScan">등록 취소</button></div>
 </section>
 <section id="review" hidden><div id="result"></div><div class="row" id="reviewControls"><button id="again" data-i="Undo2" aria-label="돌아가기"></button><button id="compare">원본 보기</button><button id="retune" data-i="SlidersHorizontal" aria-label="다시 보정"></button><button class="primary" id="save"><i data-i="Download"></i>저장</button></div></section>
@@ -1666,6 +1691,284 @@ function analyzeStill(pic) {
   return d;
 }
 
+// 녹화기(MediaRecorder)가 만드는 mp4 는 몇 초짜리 조각(moof)이 이어진 꼴이고, 머리말(moov)에는 첫 조각의 길이만 적혀 있습니다.
+// 갤러리는 머리말만 보고 거기까지만(대개 3초쯤) 보여 줍니다. 그래서 조각마다 있는 장면 표를 모아 머리말을 새로 쓴 보통 mp4 로 바꿉니다.
+// 그림과 소리는 다시 압축하지 않고 그대로 옮기므로 화질이 떨어지지 않고 금방 끝납니다.
+// 이미 보통 mp4 이거나 webm 이거나 처음 보는 꼴이면 손대지 않고 받은 파일을 그대로 돌려줍니다.
+async function wholeMp4(blob) {
+  try {
+    return (await joinMp4(blob)) || blob;
+  } catch (e) {
+    console.warn("mp4", e);
+    return blob;
+  }
+}
+async function joinMp4(blob) {
+  const buf = await blob.arrayBuffer(),
+    v = new DataView(buf),
+    name = (o) => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3)),
+    u64 = (o) => v.getUint32(o) * 4294967296 + v.getUint32(o + 4);
+  if (buf.byteLength < 16 || name(4) !== "ftyp") return null;
+
+  // ── 읽기 ── from~to 사이의 상자 목록. t 이름, at 상자 시작, in 내용 시작, end 끝
+  const kids = (from, to) => {
+    const out = [];
+    for (let o = from; o < to; ) {
+      let n = v.getUint32(o),
+        h = 8;
+      if (n === 1) {
+        n = u64(o + 8);
+        h = 16;
+      } else if (n === 0) n = to - o;
+      if (n < h || o + n > to) throw Error("상자 크기 " + o);
+      out.push({ t: name(o + 4), at: o, in: o + h, end: o + n });
+      o += n;
+    }
+    return out;
+  };
+  const get = (list, t) => list.find((b) => b.t === t),
+    inside = (b) => kids(b.in, b.end),
+    copy = (b) => new Uint8Array(buf.slice(b.at, b.end)),
+    v1 = (b) => v.getUint8(b.in) === 1; // 시각을 64비트로 적은 꼴
+  const top = kids(0, buf.byteLength),
+    moov = get(top, "moov");
+  if (!moov || !get(top, "moof")) return null;
+  const head = inside(moov),
+    mvhd = get(head, "mvhd"),
+    mvScale = v.getUint32(mvhd.in + (v1(mvhd) ? 20 : 12)),
+    usual = {}; // 조각에 값이 적혀 있지 않을 때 쓰는 기본값(트랙 번호별)
+  for (const x of inside(get(head, "mvex")))
+    if (x.t === "trex")
+      usual[v.getUint32(x.in + 4)] = {
+        dur: v.getUint32(x.in + 12),
+        size: v.getUint32(x.in + 16),
+        flags: v.getUint32(x.in + 20),
+      };
+  let tracks = head
+    .filter((b) => b.t === "trak")
+    .map((b) => {
+      const k = inside(b),
+        tkhd = get(k, "tkhd"),
+        mdia = inside(get(k, "mdia")),
+        mdhd = get(mdia, "mdhd"),
+        hdlr = get(mdia, "hdlr"),
+        minf = inside(get(mdia, "minf")),
+        stbl = inside(get(minf, "stbl")),
+        edts = get(k, "edts"),
+        elst = edts && get(inside(edts), "elst"),
+        // 앞을 비우는 시간(lead, 초)과 앞에서 건너뛸 만큼(skip: 소리 압축기가 앞에 붙이는 빈 소리 등)이 적혀 있으면 그대로 옮깁니다.
+        edits = Array.from({ length: elst ? v.getUint32(elst.in + 4) : 0 }, (_, i) => {
+          const w = v1(elst) ? 20 : 12,
+            o = elst.in + 8 + i * w;
+          return v1(elst) ? [u64(o), v.getInt32(o + 8) * 4294967296 + v.getUint32(o + 12)] : [v.getUint32(o), v.getInt32(o + 4)];
+        }),
+        lead = edits[0]?.[1] === -1 ? edits.shift()[0] / mvScale : 0;
+      if (v.getUint32(get(stbl, "stsz").in + 8)) throw Error("머리말에도 장면이 있음");
+      if (edits.length > 1 || edits[0]?.[1] < 0) throw Error("처음 보는 편집 목록");
+      return {
+        id: v.getUint32(tkhd.in + (v1(tkhd) ? 20 : 12)),
+        kind: name(hdlr.in + 8),
+        scale: v.getUint32(mdhd.in + (v1(mdhd) ? 20 : 12)),
+        lead,
+        skip: edits.length ? edits[0][1] : 0,
+        tkhd,
+        mdhd,
+        hdlr,
+        minf,
+        stsd: get(stbl, "stsd"),
+        list: [],
+        chunks: [],
+      };
+    });
+  for (const f of top) {
+    if (f.t !== "moof") continue;
+    let after = f.at; // 자리가 적혀 있지 않은 두 번째 트랙부터는 앞 트랙 자료가 끝난 곳에서 이어짐
+    for (const g of inside(f)) {
+      if (g.t !== "traf") continue;
+      const k = inside(g),
+        h = get(k, "tfhd"),
+        hf = v.getUint32(h.in) & 0xffffff,
+        id = v.getUint32(h.in + 4),
+        tr = tracks.find((x) => x.id === id),
+        d = { dur: 0, size: 0, flags: 0, ...usual[id] };
+      let o = h.in + 8,
+        base = hf & 0x20000 ? f.at : after;
+      if (hf & 1) {
+        base = u64(o);
+        o += 8;
+      }
+      if (hf & 2) o += 4;
+      if (hf & 8) {
+        d.dur = v.getUint32(o);
+        o += 4;
+      }
+      if (hf & 16) {
+        d.size = v.getUint32(o);
+        o += 4;
+      }
+      if (hf & 32) d.flags = v.getUint32(o);
+      const last = tr.list[tr.list.length - 1],
+        tfdt = get(k, "tfdt");
+      let t = tfdt ? (v1(tfdt) ? u64(tfdt.in + 4) : v.getUint32(tfdt.in + 4)) : last ? last.t + last.dur : 0,
+        pos = base;
+      for (const r of k) {
+        if (r.t !== "trun") continue;
+        const rf = v.getUint32(r.in) & 0xffffff,
+          n = v.getUint32(r.in + 4);
+        let q = r.in + 8,
+          first = null;
+        const next = () => v.getUint32((q += 4) - 4);
+        if (rf & 1) {
+          pos = base + v.getInt32(q);
+          q += 4;
+        }
+        if (rf & 4) first = next();
+        for (let i = 0; i < n; i++) {
+          const x = { at: pos, t, dur: rf & 0x100 ? next() : d.dur, size: rf & 0x200 ? next() : d.size, shift: 0 };
+          const flags = rf & 0x400 ? next() : i || first === null ? d.flags : first;
+          x.key = !(flags & 0x10000); // 혼자서도 그릴 수 있는 장면(건너뛸 때 여기로 감)
+          if (rf & 0x800) {
+            x.shift = v.getUint8(r.in) ? v.getInt32(q) : v.getUint32(q);
+            q += 4;
+          }
+          if (x.at < 0 || x.at + x.size > buf.byteLength) throw Error("자료가 모자람");
+          t += x.dur;
+          pos += x.size;
+          tr.list.push(x);
+        }
+      }
+      after = pos;
+    }
+  }
+  tracks = tracks.filter((tr) => tr.list.length);
+  if (!tracks.some((tr) => tr.kind === "vide")) throw Error("그림이 없음");
+
+  // ── 시간 맞추기 ── 장면의 길이는 다음 장면이 시작할 때까지로 다시 셉니다(조각 사이에 틈이나 겹침이 있어도 어긋나지 않게).
+  const zero = Math.min(...tracks.map((tr) => tr.list[0].t / tr.scale + tr.lead));
+  let whole = 0;
+  for (const tr of tracks) {
+    const a = tr.list;
+    for (let i = 0; i + 1 < a.length; i++) {
+      if (a[i + 1].t <= a[i].t) a[i + 1].t = a[i].t + 1;
+      a[i].dur = a[i + 1].t - a[i].t;
+    }
+    // 늦게 시작한 트랙: 그림은 첫 장면을 그만큼 더 보여 주고, 소리는 앞을 비워 둡니다(late).
+    const gap = Math.round(a[0].t + (tr.lead - zero) * tr.scale);
+    tr.late = 0;
+    if (gap > 0 && tr.kind === "vide") {
+      a[0].dur += gap;
+      a[0].t -= gap;
+    } else if (gap > 0) tr.late = gap / tr.scale;
+    tr.length = a.reduce((n, x) => n + x.dur, 0);
+    tr.shown = Math.round((tr.late + (tr.length - tr.skip) / tr.scale) * mvScale);
+    whole = Math.max(whole, tr.shown);
+    // 그림과 소리를 0.5초씩 번갈아 놓습니다(재생할 때 파일을 멀리 오가지 않게).
+    let c = null;
+    for (const x of a) {
+      if (!c || x.t - c.t >= tr.scale / 2) tr.chunks.push((c = { t: x.t, when: x.t / tr.scale, n: 0, size: 0, parts: [], at: 0 }));
+      const p = c.parts[c.parts.length - 1];
+      if (p && p[1] === x.at) p[1] += x.size;
+      else c.parts.push([x.at, x.at + x.size]);
+      c.n++;
+      c.size += x.size;
+    }
+  }
+  const order = tracks.flatMap((tr) => tr.chunks).sort((a, b) => a.when - b.when);
+
+  // ── 쓰기 ──
+  const u32 = (list) => {
+    const out = new Uint8Array(list.length * 4),
+      w = new DataView(out.buffer);
+    list.forEach((x, i) => w.setUint32(i * 4, x)); // 음수는 저절로 2의 보수로 적힘
+    return out;
+  };
+  const box = (t, ...parts) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 8));
+    new DataView(out.buffer).setUint32(0, out.length);
+    for (let i = 0; i < 4; i++) out[4 + i] = t.charCodeAt(i);
+    let o = 8;
+    for (const p of parts) {
+      out.set(p, o);
+      o += p.length;
+    }
+    return out;
+  };
+  // 받은 상자를 베끼되 길이만 새로 적음(at0·at1: 내용에서 길이가 적힌 자리, 32비트 꼴·64비트 꼴)
+  const timed = (b, at0, at1, value) => {
+    const out = copy(b),
+      w = new DataView(out.buffer),
+      h = b.in - b.at;
+    if (v1(b)) {
+      w.setUint32(h + at1, Math.floor(value / 4294967296));
+      w.setUint32(h + at1 + 4, value % 4294967296);
+    } else w.setUint32(h + at0, value);
+    return out;
+  };
+  // 같은 값이 이어지면 [몇 번, 값]으로 줄임
+  const runs = (list) => {
+    const out = [];
+    for (const x of list)
+      if (out.length && out[out.length - 1] === x) out[out.length - 2]++;
+      else out.push(1, x);
+    return out;
+  };
+  const table = (t, rows, wide, version = 0) => box(t, u32([version * 16777216, rows.length / wide, ...rows]));
+  const trak = (tr) => {
+    const a = tr.list,
+      keys = a.flatMap((x, i) => (x.key ? [i + 1] : [])),
+      per = tr.chunks.flatMap((c, i) => (i && tr.chunks[i - 1].n === c.n ? [] : [i + 1, c.n, 1])),
+      edits = [
+        ...(tr.late ? [Math.round(tr.late * mvScale), 0xffffffff, 65536] : []),
+        ...(tr.late || tr.skip ? [tr.shown - Math.round(tr.late * mvScale), tr.skip, 65536] : []),
+      ],
+      stbl = box(
+        "stbl",
+        copy(tr.stsd),
+        table("stts", runs(a.map((x) => x.dur)), 2),
+        ...(a.some((x) => x.shift)
+          ? [table("ctts", runs(a.map((x) => x.shift)), 2, a.some((x) => x.shift < 0) ? 1 : 0)]
+          : []),
+        ...(keys.length < a.length ? [table("stss", keys, 1)] : []),
+        table("stsc", per, 3),
+        box("stsz", u32([0, 0, a.length, ...a.map((x) => x.size)])),
+        table("stco", tr.chunks.map((c) => c.at), 1),
+      );
+    return box(
+      "trak",
+      timed(tr.tkhd, 20, 28, tr.shown),
+      ...(edits.length ? [box("edts", table("elst", edits, 3))] : []),
+      box(
+        "mdia",
+        timed(tr.mdhd, 16, 24, tr.length),
+        copy(tr.hdlr),
+        box("minf", ...tr.minf.filter((b) => b.t !== "stbl").map(copy), stbl),
+      ),
+    );
+  };
+  const movie = () =>
+      box(
+        "moov",
+        timed(mvhd, 16, 24, whole),
+        ...tracks.map(trak),
+        ...head.filter((b) => !["mvhd", "trak", "mvex"].includes(b.t)).map(copy),
+      ),
+    ftyp = box("ftyp", new TextEncoder().encode("isom\0\0\x02\0isomiso2avc1mp41"));
+  // 머리말의 크기는 자리 값과 상관없이 같으므로, 한 번 만들어 크기를 재고 자리를 채워 다시 만듭니다.
+  let at = ftyp.length + movie().length + 8;
+  const from = at;
+  for (const c of order) {
+    c.at = at;
+    at += c.size;
+  }
+  if (at > 4294967295) throw Error("너무 큼");
+  const start = new Uint8Array(8);
+  new DataView(start.buffer).setUint32(0, at - from + 8);
+  start.set([109, 100, 97, 116], 4); // mdat
+  return new Blob([ftyp, movie(), start, ...order.flatMap((c) => c.parts.map(([a, b]) => blob.slice(a, b)))], {
+    type: blob.type || "video/mp4",
+  });
+}
+
 const $ = (id) => document.getElementById(id),
   icon = (id) => icons[id] || "",
   native = window.AngleNative;
@@ -1693,6 +1996,7 @@ const prefs = {
   grid: false,
   mic: true,
   scope: "인물",
+  back: false, // 마지막에 뒷면 카메라를 썼는지
   ...readPrefs(),
 };
 // 예전 판에서 저장한 설정에는 턱 밑살 값이 없어서 지금 고른 강도의 값으로 채웁니다.
@@ -1730,8 +2034,10 @@ function chinEdge() {
 // 지금 자세에서 잰 값이 있으면(고개를 숙여 두 번째 턱이 길어졌을 때 등) 쌓아 둔 내 값과 견줘 더 긴 쪽을 씁니다.
 // 실시간(live)에서는 그 값이 바뀔 때 턱 아래가 한 번에 튀지 않게 0.3초쯤에 걸쳐 따라갑니다.
 let edgeEase = 0;
+// 뒷면 카메라로 찍는 중인지. 뒷면에는 다른 사람이 찍힐 수 있어서 내 턱 기록에 쌓지도, 그 기록을 쓰지도 않습니다.
+let rear = false;
 const look = (nowEdge, live) => {
-  const target = Math.max(chinEdge(), nowEdge || 0);
+  const target = Math.max(rear ? 1.22 : chinEdge(), nowEdge || 0);
   if (live) edgeEase = edgeEase ? edgeEase + (target - edgeEase) * 0.1 : target;
   return { ...prefs.values, edge: live ? edgeEase : target };
 };
@@ -1925,7 +2231,7 @@ $("settings").onclick = () => {
   $("effects").onclick = settingsPanel;
   $("about").onclick = () => {
     modal(
-      "Angle 0.3.0 · LAB1150",
+      "Angle 0.3.1 · LAB1150",
       '<p>사진과 영상은 기기 안에서 처리해요. 등록용 사진은 선택 후 버리고, 촬영 각도와 거리 비율, 턱 모양 수치, 설정 수치만 이 기기에 보관해요. 촬영 결과는 저장을 눌러야 남아요.</p><p>2년·5년·10년은 보정 강도 이름이에요. 카메라 높이와 각도는 화면 속 위치와 휴대폰 기울기를 이용한 안내예요. 인물이 여럿이면 한 명만 추적하므로 혼자 사용해 주세요.</p><p>녹화는 최대 30초이며 음성 안내는 녹화 중 멈춰요. 손이 가리거나 측면을 볼 때는 보정이 약해질 수 있어요.</p><p id="perfNote"></p><details><summary>오픈소스 라이선스</summary><pre id="license"></pre></details>',
     );
     $("license").textContent = licenses;
@@ -2102,8 +2408,8 @@ function home() {
   screen("home");
 }
 $("exit").onclick = $("stopScan").onclick = home;
-$("quick").onclick = () => start(!!prefs.profile, true);
-$("enroll").onclick = () => start(!prefs.profile, true);
+$("quick").onclick = () => start(!!prefs.profile);
+$("enroll").onclick = () => start(!prefs.profile);
 $("flip").onclick = () => start(false, !mirror);
 function guide(msg, ok = false, urgent = false) {
   const now = performance.now();
@@ -2138,8 +2444,55 @@ function startRenderer() {
     resetAll();
   });
 }
-async function start(enrolling, front) {
+// 열린 카메라가 어느 쪽인지("user" 앞, "environment" 뒤, "" 모름). 알려 주지 않는 기기에서는 이름표를 봅니다.
+const lensSide = (track) =>
+  track.getSettings().facingMode ||
+  (/back|rear|후면/i.test(track.label) ? "environment" : /front|전면/i.test(track.label) ? "user" : "");
+// 카메라를 엽니다. 뒷면을 달라고 했는데 앞면이 열렸거나 카메라가 하나뿐이면 "NoRear" 오류를 냅니다.
+async function openCamera(front, alive) {
+  const md = navigator.mediaDevices,
+    size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    open = async (which) => {
+      for (let n = 1; ; n++)
+        try {
+          // 기다리는 사이 다른 화면으로 갔거나 다시 바꿨으면 열지 않습니다(새로 여는 카메라와 부딪힘).
+          if (!alive()) throw Error("그만둠");
+          return await md.getUserMedia({ video: { ...which, ...size }, audio: false });
+        } catch (e) {
+          // 방금 끈 반대쪽 카메라가 아직 덜 닫힌 기기에서는 잠깐 뒤에 다시 엽니다.
+          if (n > 3 || !/NotReadable|Abort|TrackStart/.test(e.name)) throw e;
+          await new Promise((done) => setTimeout(done, n * 250));
+        }
+    };
+  if (front) return open({ facingMode: { ideal: "user" } });
+  // 뒷면에는 렌즈가 여럿이라 넓은 화면·망원 렌즈가 열리는 기기가 있습니다. 안드로이드는 이름표("camera2 0, facing back")의
+  // 번호가 가장 작은 것이 보통 렌즈입니다. 이름표는 카메라를 한 번 허용한 뒤에만 보입니다.
+  const usual = async () =>
+    (await md.enumerateDevices())
+      .map((d) => [/camera2?\s+(\d+),.*back/i.exec(d.label)?.[1], d.deviceId])
+      .filter(([n, id]) => n && id)
+      .sort((a, b) => a[0] - b[0])[0]?.[1];
+  const want = await usual().catch(() => null);
+  const live =
+    (want && (await open({ deviceId: { exact: want } }).catch(() => null))) ||
+    (await open({ facingMode: { ideal: "environment" } }));
+  const track = live.getVideoTracks()[0],
+    side = lensSide(track);
+  if (side === "user" || (!side && (await md.enumerateDevices()).filter((d) => d.kind === "videoinput").length < 2)) {
+    track.stop();
+    throw Object.assign(Error("뒷면 카메라가 없어요"), { name: "NoRear" });
+  }
+  return live;
+}
+// 전환 단추 아래 글: 누르면 어느 쪽으로 바뀌는지
+function flipLabel() {
+  $("flipTo").textContent = mirror ? "뒷면으로" : "앞면으로";
+  $("flip").setAttribute("aria-label", (mirror ? "뒷면" : "앞면") + " 카메라로 바꾸기");
+}
+// front 를 안 주면 마지막에 쓰던 쪽. 얼굴 등록은 화면을 보며 해야 하므로 늘 앞면입니다.
+async function start(enrolling, front = !prefs.back) {
   if (rec || busy) return;
+  if (enrolling) front = true;
   release();
   let id = job;
   scan = enrolling;
@@ -2149,6 +2502,8 @@ async function start(enrolling, front) {
   resetAll();
   lastAnalysis = -999;
   mirror = front;
+  rear = !front;
+  flipLabel();
   dismiss();
   screen("cam");
   autoLock = performance.now() + 1500;
@@ -2157,21 +2512,13 @@ async function start(enrolling, front) {
   $("settings").disabled = scan;
   $("count").textContent = "정면을 바라봐 주세요";
   $("progress").innerHTML = "<b></b>".repeat(5);
-  guide("카메라 준비 중…", false, true);
+  guide(front ? "카메라 준비 중…" : "뒷면 카메라 준비 중…", false, true);
   output.width = 720;
   output.height = 1280;
   try {
     if (!navigator.mediaDevices?.getUserMedia)
       throw Error("카메라를 열 수 없어요. 앱 또는 HTTPS 환경을 사용해 주세요.");
-    const live = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: front ? "user" : "environment" },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 30 },
-      },
-      audio: false,
-    });
+    const live = await openCamera(front, () => job === id);
     // 권한 창이 떠 있는 동안 다른 화면으로 갔거나 앱이 가려졌으면 카메라를 켜 두지 않습니다.
     if (job !== id || document.hidden) {
       live.getTracks().forEach((t) => t.stop());
@@ -2179,8 +2526,13 @@ async function start(enrolling, front) {
       return;
     }
     stream = live;
-    mirror =
-      (live.getVideoTracks()[0].getSettings().facingMode || (front ? "user" : "environment")) === "user";
+    mirror = (lensSide(live.getVideoTracks()[0]) || (front ? "user" : "environment")) === "user";
+    rear = !mirror;
+    flipLabel();
+    if (!enrolling && prefs.back !== rear) {
+      prefs.back = rear;
+      persist();
+    }
     input.srcObject = live;
     await input.play();
     if (job !== id) return;
@@ -2198,6 +2550,12 @@ async function start(enrolling, front) {
   } catch (e) {
     if (id !== job) return;
     console.error(e);
+    if (!front && e.name !== "NotAllowedError") {
+      // 뒷면이 없거나 열리지 않으면 멈추지 않고 앞면으로 돌아갑니다.
+      toast(e.name === "NoRear" ? "뒷면 카메라를 찾지 못했어요" : "뒷면 카메라를 열지 못해 앞면으로 돌아왔어요");
+      start(false, true);
+      return;
+    }
     home();
     modal(
       "카메라를 확인해 주세요",
@@ -2316,7 +2674,7 @@ function choose() {
     prefs.scope = "인물";
     persist();
     steps = [];
-    start(false, true);
+    start(false);
   };
 }
 function feedback(d) {
@@ -2344,8 +2702,11 @@ function feedback(d) {
     if (Math.abs(m.x - 0.5) > 0.13) return guide("얼굴을 화면 가운데로 옮겨주세요");
     if (Math.abs(m.roll) > 0.18) return guide("고개를 똑바로 세워주세요");
     const turn = ((p?.yaw || 0) - m.yaw) * (mirror ? -1 : 1);
-    if (Math.abs(turn) > 0.105)
+    if (Math.abs(turn) > 0.105) {
+      // 뒷면은 찍히는 사람이 화면을 볼 수 없으므로, 찍히는 사람 쪽에서 본 방향으로 말합니다.
+      if (rear) return guide(turn > 0 ? "고개를 본인 왼쪽으로 돌려주세요" : "고개를 본인 오른쪽으로 돌려주세요");
       return guide(turn > 0 ? "코를 화면 오른쪽으로 돌려주세요" : "코를 화면 왼쪽으로 돌려주세요");
+    }
     if (p && m.pitch > p.pitch + 0.053) return guide("턱을 살짝 들어주세요");
     if (p && m.pitch < p.pitch - 0.053) return guide("턱을 살짝 내려주세요");
   }
@@ -2453,7 +2814,7 @@ function step(now, ft) {
       .then(() => switchMode("VIDEO"))
       .catch(() => {})
       .finally(() => (rescue = null));
-  if (detect && current.probe) learn(current.probe);
+  if (detect && current.probe && !rear) learn(current.probe);
   // 몇 장 늦출지: 그리려는 화면의 "다음 인식"이 도착해 있을 만큼(인식에 걸리는 시간 + 인식 간격의 3/4, 최대 0.185초
   // = 1초 30장일 때 다섯 장). 모자라면 앞뒤를 잇지 못하고 미리 짚게 되어 어긋남이 2~3배가 되므로 넉넉한 쪽으로 올림합니다.
   // 빠른 기기는 두세 장(0.07~0.1초)이면 되고, 인식이 0.09초쯤 걸리는 기기는 다섯 장이 되어야 어긋남이 2.3% → 1.5%로 줄었습니다
@@ -2728,6 +3089,7 @@ function clearReview() {
   blob = null;
   original = null;
   reviewData = null;
+  kept = { fixed: 0, plain: 0, look: "" };
   $("result").replaceChildren();
   $("settings").disabled = false;
 }
@@ -2755,10 +3117,22 @@ function swapClip(raw) {
   $("compare").textContent = raw ? "보정 보기" : "원본 보기";
   saveLabel();
 }
-// 동영상을 원본으로 보고 있을 때는 저장 버튼이 원본을 저장한다는 것을 글로 알려 줍니다.
+// 이번 결과 가운데 갤러리에 저장한 것의 번호(0 = 아직 저장하지 않음). look 은 사진을 저장할 때 걸려 있던 보정 값입니다.
+let kept = { fixed: 0, plain: 0, look: "" };
+const lookNow = () => original && JSON.stringify(look(reviewData.edgeNow, false));
+const plainShown = () => !original && !!rawBlob && $("compare").classList.contains("active");
+// 지금 보고 있는 것을 이미 저장했으면 그 번호. 사진은 저장한 뒤 보정을 바꿨으면 다시 저장할 수 있게 0 입니다.
+function keptNow() {
+  if (plainShown()) return kept.plain;
+  return original && kept.look !== lookNow() ? 0 : kept.fixed;
+}
+// 동영상을 원본으로 보고 있을 때는 원본을 저장한다는 것을, 이미 저장했으면 갤러리에서 볼 수 있다는 것을 단추 글로 알려 줍니다.
 function saveLabel() {
-  const plain = !original && rawBlob && $("compare").classList.contains("active");
-  $("save").innerHTML = icon("Download") + (plain ? "원본 저장" : "저장");
+  const done = !!keptNow();
+  $("save").classList.toggle("long", done);
+  $("save").innerHTML = done
+    ? icon("Images") + "갤러리에서 보기"
+    : icon("Download") + (plainShown() ? "원본 저장" : "저장");
 }
 function paintPhoto(raw) {
   if (!original) return;
@@ -2767,6 +3141,7 @@ function paintPhoto(raw) {
   dst.getContext("2d").drawImage(output, 0, 0);
   $("compare").classList.toggle("active", raw);
   $("compare").textContent = raw ? "보정 보기" : "원본 보기";
+  if (!busy) saveLabel();
 }
 $("compare").onclick = () => {
   const raw = !$("compare").classList.contains("active");
@@ -2826,7 +3201,7 @@ function capture() {
       cancelShot();
       // 기다리는 사이 다른 일을 시작했으면(영상 모드로 바꿈, 설정 창을 엶, 카메라를 끔) 찍지 않습니다.
       if (id !== job || page !== "cam" || !stream || busy || mode === "movie" || !$("shade").hidden) return;
-      keepLearned(true);
+      keepLearned(!rear);
       const hit = current.at && lastFt - current.at <= delay + 300 ? frames.find((f) => f.t === current.at) : null;
       if (!hit) {
         // 인식이 오지 않음(워커가 멈췄거나 아주 느림): 화면에 보이던 장면을 찍고, 갤러리 사진처럼 정지 사진 방식으로
@@ -2906,6 +3281,7 @@ $("file").onchange = async (e) => {
   busy = true;
   const id = ++job;
   priorPage = "home";
+  rear = false;
   $("load").disabled = true;
   toast("사진을 분석하고 있어요");
   try {
@@ -3058,19 +3434,24 @@ async function record() {
       recDrop = null;
       holdDelay = false;
       rec = null;
-      recordingUI(false);
-      busy = false;
       if (!parts.length) {
+        recordingUI(false);
+        busy = false;
         home();
         toast("녹화된 영상이 없어요");
         return;
       }
-      keepLearned(true);
-      const type = (parts[0].type || recorder.mimeType).split(";")[0],
-        file = new Blob(parts, { type });
+      keepLearned(!rear);
+      const type = (parts[0].type || recorder.mimeType).split(";")[0];
       priorPage = "cam";
       release();
-      showReview(null, null, false, file, plainOK && plainParts.length ? new Blob(plainParts, { type }) : null);
+      // 녹화기가 준 조각난 mp4 는 갤러리에서 첫 조각(3초쯤)만 보이므로, 보통 mp4 로 이어서 보여 주고 저장합니다.
+      const [file, plain] = await Promise.all(
+        [parts, plainOK && plainParts.length ? plainParts : null].map((p) => p && wholeMp4(new Blob(p, { type }))),
+      );
+      recordingUI(false);
+      busy = false;
+      showReview(null, null, false, file, plain);
     };
     recorder.start(1000);
     rec = recorder;
@@ -3148,15 +3529,22 @@ const asData = (chunk) =>
     f.onerror = reject;
     f.readAsDataURL(chunk);
   });
+window.viewFailed = () => toast("갤러리를 열지 못했어요. 갤러리 앱의 Angle 앨범에서 볼 수 있어요.");
 $("save").onclick = async () => {
   if (busy) return;
+  if (keptNow()) {
+    // 방금 저장한 것을 갤러리에서 바로 엽니다. 이 화면의 영상은 소리가 겹치지 않게 멈춥니다.
+    for (const v of $("result").querySelectorAll("video")) v.pause();
+    native.view(keptNow());
+    return;
+  }
   busy = true;
   $("save").disabled = true;
   $("save").textContent = "저장 중…";
   try {
     if (original) paintPhoto(false);
     // 동영상은 "원본 보기" 상태에서 저장하면 원본을 저장합니다.
-    const plainSave = !original && rawBlob && $("compare").classList.contains("active");
+    const plainSave = plainShown();
     const f = plainSave
       ? rawBlob
       : blob || (await new Promise((r) => $("result").firstChild.toBlob(r, "image/jpeg", 0.96)));
@@ -3167,7 +3555,9 @@ $("save").onclick = async () => {
         if (!native.append(await asData(f.slice(i, i + 240000)))) throw Error("write");
       }
       if (!native.finish()) throw Error("save");
-      toast(plainSave ? "원본을 갤러리의 Angle 폴더에 저장했어요" : "갤러리의 Angle 폴더에 저장했어요");
+      kept[plainSave ? "plain" : "fixed"] = native.savedCount?.() || 0;
+      if (!plainSave) kept.look = lookNow();
+      toast(plainSave ? "원본을 갤러리의 Angle 앨범에 저장했어요" : "갤러리의 Angle 앨범에 저장했어요");
     } else {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(f);
