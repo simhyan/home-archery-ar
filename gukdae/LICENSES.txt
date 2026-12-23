@@ -1,6 +1,7 @@
 국대축구 재료 출처
 
 사람 모델: Microsoft Rocketbox Avatar Library (MIT, 전문은 LICENSE-ROCKETBOX.txt)
+선수 동작(걷기·달리기·슬라이딩·부딪힘·춤): Quaternius Universal Animation Library (CC0)를 선수 뼈대에 옮겨 담음 (a/moves.json)
 잔디 사진 재질: 이전에 만든 내리막·우리동네에서 가져옴 (원 출처 Poly Haven, ambientCG / CC0)
 관중 함성·웅성거림, 공 차는 소리·호루라기: 우리집게임에서 가져옴 (실제 녹음, Freesound / CC0)
 경기장, 유니폼, 국기 그림, 공, 광고판: 새로 만듦 (국기는 단순하게 그린 것)

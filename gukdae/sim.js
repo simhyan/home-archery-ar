@@ -180,7 +180,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
   function hands(t, I, dt) {
     const h = S.hum[t], mx = I.mx || 0, mz = I.mz || 0, own = B.owner >= 0 ? P[B.owner].team : -1, live = S.phase === 'play';
     // 아무것도 누르지 않으면 조금 뒤부터 인공지능이 대신 뛴다. 누르는 순간 다시 사람 차례
-    const busy = hyp(mx, mz) > .12 || I.pass || I.shoot || I.thru || I.push; h.idle = busy ? 0 : h.idle + dt; h.auto = h.idle > .3;   // 달리기·침투·압박만 누르고 있을 때는 컴퓨터가 계속 움직여 준다
+    const busy = hyp(mx, mz) > .12 || I.pass || I.shoot || I.thru; h.idle = busy ? 0 : h.idle + dt; h.auto = h.idle > .3;   // 달리기·침투·압박만 누르고 있을 때는 컴퓨터가 계속 움직여 준다
     const c0 = P[S.ctrl[t]], dB = hyp(B.x - c0.x, B.z - c0.z), near = own < 0 && dB < 1.9 && B.y < 2.1;
     // 주인 없는 공이 내 선수에게 가장 가까우면(상대보다 먼저 닿으면) 그것도 공격이다: 슛 버튼이 태클이 되지 않게
     let first = false; if (own < 0 && S.recv < 0 && !near && dB < 4.5 && B.y < 2.5) { let od = 1e9; for (const o of team(1 - t)) if (o.act !== 'down') od = Math.min(od, hyp(o.x - B.x, o.z - B.z)); first = od > dB + .6; }
@@ -188,26 +188,29 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     if (live && !attack) { h.pT = h.sT = h.tT = -1; if (own === 1 - t) h.buf = null; }   // 공격이 끝나면 누르던 것은 버리고, 상대가 잡으면 예약한 것도 버린다
     if (attack && !h.att && live) h.flip = .35; else if (h.flip > 0) h.flip -= dt;
     if (!attack && h.att && live) h.flop = .22; else if (h.flop > 0) h.flop -= dt; h.att = attack; const hot = h.flip > 0, far = Math.abs(sg(t) * HL - c0.x) > 32;   // flop: 방금 뺏겼을 때 슛 버튼이 태클이 되지 않게 잠깐 쉰다
-    // 공격: 패스 / 슛 / 스루패스 / 침투.  수비: 선수 바꾸기 / 태클 / 뺏기 / 압박
+    // 버튼 넷. 공격: 패스 / 슛 / 스루패스 / 달리기.  수비: 선수 바꾸기 / 수비(누르고 있으면 따라붙어 뺏는다) / 태클 / 달리기
     if (I.pass && !h.pass) { if (attack || !live) h.pT = 0; else { switchTo(t); h.pT = -1; } }
-    if (I.shoot && !h.shoot) { if (attack || !live || near) { if (!(hot && far) || near) h.sT = 0; } else { if (!(h.flop > 0)) tackle(P[S.ctrl[t]]); h.sT = -1; } }
-    if (I.thru && !h.thru) { if (attack || !live) { if (!hot) h.tT = 0; } else { poke(P[S.ctrl[t]]); h.tT = -1; } }
-    if (I.mate && !h.mate && live && attack) callRun(t, mx, mz); h.press = !!I.mate && live && !attack;
+    if (I.shoot && !h.shoot) { if (attack || !live || near) { if (!(hot && far) || near) h.sT = 0; } else h.sT = -1; } h.def = !!I.shoot && live && !attack && h.sT < 0;
+    if (I.thru && !h.thru) { if (attack || !live) { if (!hot) h.tT = 0; } else { tackle(P[S.ctrl[t]]); h.tT = -1; } }
     if (h.pT >= 0) { if (I.pass) h.pT += dt; if (!I.pass || h.pT > .95) { act(t, h.pT < .22 ? 'g' : 'l', clamp((h.pT - .22) / .6, 0, 1), mx, mz); h.pT = -1; } }
     if (h.tT >= 0) { if (I.thru) h.tT += dt; if (!I.thru || h.tT > .5) { act(t, h.tT < .22 ? 't' : 'T', clamp((h.tT - .22) / .28, .05, 1), mx, mz); h.tT = -1; } }
     if (h.sT >= 0) { if (I.shoot) h.sT += dt; if (!I.shoot || h.sT > .85) { act(t, 's', clamp(.3 + h.sT / .75, .3, 1), mx, mz); h.sT = -1; } }
     const cp = P[S.ctrl[t]], mine = B.owner === cp.i;
-    if (I.push && !h.push && live && !mine && !attack) charge(cp); h.shield = !!I.push && mine;   // 공격 중(패스를 기다릴 때 포함)에는 밀지 않고, 공을 잡는 순간부터 버틴다
-    const moving = hyp(mx, mz) > .3, run = !!I.run && moving && !h.tired && !h.shield && live; cp.run = run;
+    // 버티기·침투는 버튼 없이 저절로: 공을 잡고 천천히 움직일 때 상대가 붙으면 몸으로 지킨다. 침투는 동료가 스스로 판단해 뛴다(brains)
+    let od = 9, oc = null; for (const o of team(1 - t)) { if (o.gk || o.act === 'down') continue; const d = hyp(o.x - cp.x, o.z - cp.z); if (d < od) { od = d; oc = o; } }
+    h.shield = mine && live && od < (h.shield ? 2.4 : 1.9) && !I.run && hyp(mx, mz) < (h.shield ? .62 : .5); h.press = false;
+    // 수비 버튼: 공 쪽으로 저절로 따라붙고(움직임은 아래 step에서), 닿을 만하면 발을 뻗고, 어깨가 붙으면 민다
+    if (h.def && !cp.act && !(h.flop > 0)) { const dB2 = hyp(B.x - cp.x, B.z - cp.z), ow = B.owner >= 0 ? P[B.owner] : null; if (ow && ow.team !== t && !ow.gk) { if (dB2 < 1.75 && !(cp.scd > 0)) poke(cp); else if (oc === ow && od < 1.25 && !(cp.pcd > 0) && cp.scd > .3) charge(cp); } }
+    const moving = hyp(mx, mz) > .3 || h.def, run = (!!I.run || (h.def && hyp(B.x - cp.x, B.z - cp.z) > 3.5)) && moving && !h.tired && !h.shield && live; cp.run = run;
     h.st = clamp(h.st + (run ? -.2 : moving ? .09 : .16) * dt, 0, 1); if (h.st <= 0) h.tired = true; else if (h.st > .3) h.tired = false;
     for (const q of team(t)) if (q !== cp) q.run = false;
-    h.pass = !!I.pass; h.shoot = !!I.shoot; h.thru = !!I.thru; h.mate = !!I.mate; h.push = !!I.push; if (h.sw > 0) h.sw -= dt;
+    h.pass = !!I.pass; h.shoot = !!I.shoot; h.thru = !!I.thru; if (h.sw > 0) h.sw -= dt;
     if (h.buf) { h.buf.t -= dt; const p = P[S.ctrl[t]]; if (h.buf.t <= 0) h.buf = null; else if (B.owner === p.i && live) { const b = h.buf, now = hyp(mx, mz) > .25; h.buf = null; act(t, b.kind, b.pow, now ? mx : b.mx, now ? mz : b.mz); } }
   }
 
   function seek(p, x, z, sp, slow = 1.2) { const dx = x - p.x, dz = z - p.z, d = hyp(dx, dz); if (d < .15) { p.tx = p.tz = 0; return; } const v = sp * Math.min(1, d / slow); p.tx = dx / d * v; p.tz = dz / d * v; }
   const isCtrl = p => human[p.team] && S.ctrl[p.team] === p.i && !S.hum[p.team].auto;
-  const maxSp = p => RUN * K[p.team].spd * (human[p.team] ? 1 : ai(p.team).sp) * (B.owner === p.i ? .94 : 1) * (p.gk ? .8 : 1) * (isCtrl(p) ? (p.run ? 1.13 : S.hum[p.team].shield ? .66 : .9) : 1);
+  const maxSp = p => RUN * K[p.team].spd * (human[p.team] ? 1 : ai(p.team).sp) * (B.owner === p.i ? .94 : 1) * (p.gk ? .8 : 1) * (isCtrl(p) ? (p.run ? 1.13 : .9) : 1);
   function ballAt(t) { return { x: B.x + B.vx * t, z: B.z + B.vz * t }; }
   // 받을 사람이 뛰어갈 자리: 뜬 공은 떨어질 곳, 스루패스는 앞 빈자리, 굴러오는 공은 가장 빨리 만나는 곳
   function recvSpot(p, sp) {
@@ -420,6 +423,10 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
       const hum = isCtrl(p) && !p.gk, I = hum ? inp[p.team] || {} : null;
       if (hum && S.phase !== 'goal') { const m = hyp(I.mx || 0, I.mz || 0), sp = maxSp(p);
         if (S.recv === p.i && B.owner < 0) { const q = recvSpot(p, sp); seek(p, q.x, q.z, sp, .4); if (m > .12) { const w = AS(p.team).rc, k = Math.min(1, m) / m; p.tx += ((I.mx || 0) * k * sp - p.tx) * w; p.tz += ((I.mz || 0) * k * sp - p.tz) * w; } }   // 스틱을 다른 쪽으로 밀고 있어도 공을 놓치지 않게
+        else if (S.hum[p.team].def && S.phase === 'play') {   // 수비 버튼: 공 가진 상대와 우리 골대 사이로 파고들며 따라붙는다. 방향을 넣으면 그쪽으로 조금 치우친다
+          const o = B.owner >= 0 ? P[B.owner] : null, gx = -sg(p.team) * HL; let qx = B.x + B.vx * .2, qz = B.z + B.vz * .2;
+          if (o) { const d = hyp(o.x - p.x, o.z - p.z), gd = hyp(gx - o.x, o.z) || 1, k = clamp(d * .22, 0, 1.2); qx = o.x + o.vx * .22 + (gx - o.x) / gd * k; qz = o.z + o.vz * .22 - o.z / gd * k; }
+          seek(p, qx, qz, sp, .5); if (m > .12) { const k = Math.min(1, m) / m; p.tx = p.tx * .75 + (I.mx || 0) * k * sp * .25; p.tz = p.tz * .75 + (I.mz || 0) * k * sp * .25; } }
         else if (m > .12) { const k = Math.min(1, m) / m; p.tx = (I.mx || 0) * k * sp; p.tz = (I.mz || 0) * k * sp; } else p.tx = p.tz = 0; }
       else if (hum) p.tx = p.tz = 0;
       if (p.actT > 0) { p.actT -= dt; if (p.actT <= 0) { if (p.act === 'tackle') { p.act = 'down'; p.actT = .5; } else if (p.act === 'dive') { p.act = 'up'; p.actT = GK.up; } else { p.act = ''; p.actT = 0; } } }

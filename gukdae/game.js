@@ -1,23 +1,23 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.5.0';
-import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.5.0';
-import { TEAMS, teamById, kits, flagUrl, lineup } from './teams.js?v=0.5.0';
-import { CLUBS } from './clubs.js?v=0.5.0';
-import { createNet } from './net.js?v=0.5.0';
-import { createSound } from './snd.js?v=0.5.0';
+import { createLook } from './look.js?v=0.6.0';
+import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.6.0';
+import { TEAMS, teamById, kits, flagUrl, lineup } from './teams.js?v=0.6.0';
+import { CLUBS } from './clubs.js?v=0.6.0';
+import { createNet } from './net.js?v=0.6.0';
+import { createSound } from './snd.js?v=0.6.0';
 
-const VERSION = '0.5.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.6.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', team: 'KOR', kind: 'nat' }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
+const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', view: 'mid', team: 'KOR', kind: 'nat' }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
 const snd = createSound();
 let loaded = 0; const look = await createLook($('cv'), () => { $('loadBar').style.width = Math.min(100, ++loaded * 34) + '%'; });
-look.setQuality(opt.quality); $('load').remove(); window.__look = look;
+look.setQuality(opt.quality); look.setView(opt.view); $('load').remove(); window.__look = look;
 
 // ---- 화면 바꾸기
 const screens = ['home', 'teams', 'lobby', 'paused', 'end', 'help'];
 function show(id) { for (const s of screens) $(s).classList.toggle('on', s === id); }
-for (const seg of document.querySelectorAll('.seg')) { const k = seg.dataset.opt, mark = () => { for (const b of seg.children) b.classList.toggle('on', String(opt[k]) === b.dataset.v); }; mark(); seg.onclick = e => { const v = e.target.dataset.v; if (v === undefined) return; opt[k] = isNaN(v) ? v : +v; save(); mark(); if (k === 'quality') look.setQuality(v); if (k === 'size') demo(); if (k === 'kind') { gridFill(); pickSel = pool().find(t => !(pickStep === 1 && t.id === ids[0])).id; pickDraw(); } }; }
+for (const seg of document.querySelectorAll('.seg')) { const k = seg.dataset.opt, mark = () => { for (const g of document.querySelectorAll('.seg[data-opt="' + k + '"]')) for (const b of g.children) b.classList.toggle('on', String(opt[k]) === b.dataset.v); }; mark(); seg.onclick = e => { const v = e.target.dataset.v; if (v === undefined) return; opt[k] = isNaN(v) ? v : +v; save(); mark(); if (k === 'quality') look.setQuality(v); if (k === 'view') look.setView(v); if (k === 'size') demo(); if (k === 'kind') { gridFill(); pickSel = pool().find(t => !(pickStep === 1 && t.id === ids[0])).id; pickDraw(); } }; }
 if (touch) $('localBtn').style.display = 'none';
 
 // ---- 경기 상태
@@ -60,14 +60,14 @@ const keys = new Set();
 addEventListener('keydown', e => { if (e.repeat) return; keys.add(e.code); ktap.add(e.code); if (e.code === 'Escape' && running && !demoOn) pause(); if (running && !demoOn && /^(Arrow|Space)/.test(e.code)) e.preventDefault(); snd.unlock(); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 const ktap = new Set(), K = (...c) => c.some(k => keys.has(k) || ktap.has(k));
-// 버튼 여섯 개. 공격할 때와 수비할 때 하는 일이 다르다: 패스/선수 바꾸기, 슛/태클, 스루패스/뺏기, 달리기, 버티기/몸싸움, 침투/압박
+// 버튼 네 개. 공격할 때와 수비할 때 하는 일이 다르다: 패스/선수 바꾸기, 슛/수비(따라붙어 뺏기), 스루패스/태클, 달리기. 버티기와 침투는 저절로 된다
 const SET = [{ u: ['KeyW'], d: ['KeyS'], l: ['KeyA'], r: ['KeyD'], p: ['KeyF'], s: ['KeyG'], t: ['KeyR'], n: ['ShiftLeft'], b: ['KeyH'], m: ['KeyT'] }, { u: ['ArrowUp'], d: ['ArrowDown'], l: ['ArrowLeft'], r: ['ArrowRight'], p: ['KeyK', 'Comma', 'Numpad1'], s: ['KeyL', 'Period', 'Numpad2'], t: ['KeyI', 'Numpad4'], n: ['ShiftRight', 'Numpad0'], b: ['Semicolon', 'Numpad3'], m: ['KeyO', 'Numpad5'] }];
 const ALL = { u: ['KeyW', 'ArrowUp'], d: ['KeyS', 'ArrowDown'], l: ['KeyA', 'ArrowLeft'], r: ['KeyD', 'ArrowRight'], p: ['KeyZ', 'KeyJ', 'KeyF', 'KeyK', 'Numpad1'], s: ['KeyX', 'Space', 'KeyG', 'KeyL', 'Numpad2'], t: ['KeyC', 'KeyR', 'KeyI', 'Numpad4'], n: ['ShiftLeft', 'ShiftRight', 'Numpad0'], b: ['KeyV', 'KeyH', 'Semicolon', 'Numpad3'], m: ['KeyB', 'KeyT', 'KeyO', 'Numpad5'] };
-const KEYCAP = { solo: ['Z', 'X', 'C', 'Shift', 'V', 'B'], left: ['F', 'G', 'R', '왼쪽 Shift', 'H', 'T'], right: ['K', 'L', 'I', '오른쪽 Shift', ';', 'O'], padB: ['A', 'B·X', 'Y', 'RT', 'LT', 'LB'] };
-const DO = [['패스', '선수 바꾸기', '짧게 = 땅볼 · 길게 = 롱패스', '공에 가까운 선수로'], ['슛', '태클', '오래 누를수록 세게 · 방향 쪽 구석으로', '미끄러져 뺏기 · 빗나가면 넘어짐'], ['스루패스', '뺏기', '달리는 동료 앞 빈자리로 · 길게 = 띄워서', '서서 발 뻗어 뺏기'], ['달리기', '달리기', '빨라지지만 힘이 닳음', '빨라지지만 힘이 닳음'], ['버티기', '몸싸움', '몸으로 공 지키기', '어깨로 밀기'], ['침투', '압박', '동료가 수비 뒤로 뛰어 들어감', '누르는 동안 동료가 달려듦']];
+const KEYCAP = { solo: ['Z', 'X', 'C', 'Shift'], left: ['F', 'G', 'R', '왼쪽 Shift'], right: ['K', 'L', 'I', '오른쪽 Shift'], padB: ['A', 'B·X', 'Y', 'RT'] };
+const DO = [['패스', '선수 바꾸기', '짧게 = 땅볼 · 길게 = 롱패스', '공에 가까운 선수로'], ['슛', '수비', '오래 누를수록 세게 · 방향 쪽 구석으로', '누르고 있으면 알아서 따라붙어 공을 뺏음'], ['스루패스', '태클', '달리는 동료 앞 빈자리로 · 길게 = 띄워서', '미끄러져 뺏기 · 빗나가면 넘어짐'], ['달리기', '달리기', '빨라지지만 힘이 닳음', '빨라지지만 힘이 닳음']];
 const stick = { id: -1, x0: 0, y0: 0, mx: 0, mz: 0 }, pad = { pass: false, shoot: false, thru: false, run: false, push: false, mate: false }, tap = {};
-function readKeys(s, o) { let x = (K(...s.r) ? 1 : 0) - (K(...s.l) ? 1 : 0), z = (K(...s.d) ? 1 : 0) - (K(...s.u) ? 1 : 0); const m = hyp(x, z) || 1; o.mx = x / m; o.mz = z / m; o.pass = K(...s.p); o.shoot = K(...s.s); o.thru = K(...s.t); o.run = K(...s.n); o.push = K(...s.b); o.mate = K(...s.m); }
-function readPad(g, o) { if (!g) return; const x = g.axes[0] || 0, z = g.axes[1] || 0, B = i => !!g.buttons[i]?.pressed, dx = (B(15) ? 1 : 0) - (B(14) ? 1 : 0), dz = (B(13) ? 1 : 0) - (B(12) ? 1 : 0); if (hyp(x, z) > .2) { o.mx = x; o.mz = z; } else if (dx || dz) { o.mx = dx; o.mz = dz; } o.pass = o.pass || B(0); o.shoot = o.shoot || B(1) || B(2); o.thru = o.thru || B(3); o.run = o.run || B(7) || B(5); o.push = o.push || B(6); o.mate = o.mate || B(4); }
+function readKeys(s, o) { let x = (K(...s.r) ? 1 : 0) - (K(...s.l) ? 1 : 0), z = (K(...s.d) ? 1 : 0) - (K(...s.u) ? 1 : 0); const m = hyp(x, z) || 1; o.mx = x / m; o.mz = z / m; o.pass = K(...s.p); o.shoot = K(...s.s); o.thru = K(...s.t); o.run = K(...s.n); }
+function readPad(g, o) { if (!g) return; const x = g.axes[0] || 0, z = g.axes[1] || 0, B = i => !!g.buttons[i]?.pressed, dx = (B(15) ? 1 : 0) - (B(14) ? 1 : 0), dz = (B(13) ? 1 : 0) - (B(12) ? 1 : 0); if (hyp(x, z) > .2) { o.mx = x; o.mz = z; } else if (dx || dz) { o.mx = dx; o.mz = dz; } o.pass = o.pass || B(0); o.shoot = o.shoot || B(1) || B(2); o.thru = o.thru || B(3); o.run = o.run || B(7) || B(5); }
 // 계산이 돌지 않는 동안(멈춤·다시 보기)에 쌓인 톡 치기와 친구 버튼은 마지막 모습만 남긴다
 function settle() { ktap.clear(); for (const k in tap) tap[k] = false; for (const k in gq) { const q = gq[k]; if (q.length) { inp[1][k] = q[q.length - 1]; q.length = 0; } } }
 function gather() {
@@ -80,7 +80,7 @@ function gather() {
   z.addEventListener('pointerdown', e => { if (stick.id >= 0) return; snd.unlock(); stick.id = e.pointerId; z.setPointerCapture(e.pointerId); const r = z.getBoundingClientRect(); stick.x0 = e.clientX; stick.y0 = e.clientY; base.style.left = e.clientX - r.left + 'px'; base.style.top = e.clientY - r.top + 'px'; base.style.display = knob.style.display = 'block'; put(e); });
   z.addEventListener('pointermove', e => { if (e.pointerId === stick.id) put(e); });
   const up = e => { if (e.pointerId !== stick.id) return; stick.id = -1; stick.mx = stick.mz = 0; base.style.display = knob.style.display = 'none'; }; z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
-  for (const [id, k] of [['bPass', 'pass'], ['bShoot', 'shoot'], ['bThru', 'thru'], ['bRun', 'run'], ['bPush', 'push'], ['bMate', 'mate']]) { const b = $(id), dn = e => { e.preventDefault(); snd.unlock(); try { b.setPointerCapture(e.pointerId); } catch { } pad[k] = tap[k] = true; b.classList.add('dn'); }, u = () => { pad[k] = false; b.classList.remove('dn'); }; b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('contextmenu', e => e.preventDefault()); } }
+  for (const [id, k] of [['bPass', 'pass'], ['bShoot', 'shoot'], ['bThru', 'thru'], ['bRun', 'run']]) { const b = $(id), dn = e => { e.preventDefault(); snd.unlock(); try { b.setPointerCapture(e.pointerId); } catch { } pad[k] = tap[k] = true; b.classList.add('dn'); }, u = () => { pad[k] = false; b.classList.remove('dn'); }; b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('contextmenu', e => e.preventDefault()); } }
 // 화면을 누르면 전체 화면으로(안드로이드·아이패드). 아이폰은 이 기능이 없어서 홈 화면에 추가해 연다(index.html의 안내)
 const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement; let fsBusy = false;
 function full() { if (!touch || fsBusy || fsOn()) return; try { const e = document.documentElement, p = e.requestFullscreen ? e.requestFullscreen({ navigationUI: 'hide' }) : e.webkitRequestFullscreen?.(); if (p?.then) { fsBusy = true; const done = () => { fsBusy = false; }; p.then(() => { done(); screen.orientation?.lock?.('landscape')?.catch?.(() => { }); }, done); } } catch { fsBusy = false; } }
@@ -180,7 +180,7 @@ function hud() {
   // 공격·수비에 따라 버튼 이름(폰)과 키 안내(PC)를 바꾼다
   { let key = 0; for (const q of me) key = key * 2 + (S.hum[q].att ? 1 : 0);
     if (hud.lab !== key) { hud.lab = key; const att = !!hm.att;
-      if (touch) { $('bPass').innerHTML = att ? '패스' : '선수<br>바꾸기'; $('bShoot').textContent = att ? '슛' : '태클'; $('bThru').innerHTML = att ? '스루<br>패스' : '뺏기'; $('bPush').textContent = att ? '버티기' : '몸싸움'; $('bMate').textContent = att ? '침투' : '압박'; }
+      if (touch) { $('bPass').innerHTML = att ? '패스' : '선수<br>바꾸기'; $('bShoot').textContent = att ? '슛' : '수비'; $('bThru').innerHTML = att ? '스루<br>패스' : '태클'; }
       else { const line = (keys, q, move) => { const a = !!S.hum[q].att; return `<div class="${a ? 'att' : 'def'}"><i>${a ? '공격' : '수비'}</i><span><kbd>${move}</kbd>이동</span>` + DO.map((d, i) => `<span><kbd>${keys[i]}</kbd>${d[a ? 0 : 1]}</span>`).join('') + '</div>'; };
         $('keys').innerHTML = mode === 'local' ? line(KEYCAP.left, 0, 'WASD') + line(KEYCAP.right, 1, '방향키') : line(KEYCAP.solo, t, '방향키'); } } }
   { const st = hm.st ?? 1, e = $('stam'); if (hud.st !== (st * 50 | 0)) { hud.st = st * 50 | 0; e.firstChild.style.width = st * 100 + '%'; e.style.opacity = st > .98 ? 0 : 1; e.classList.toggle('low', st < .3); } }

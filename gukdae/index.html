@@ -71,12 +71,10 @@ input#join{font:inherit;font-size:34px;font-weight:800;width:210px;text-align:ce
 #knob{width:58px;height:58px;background:rgba(255,255,255,.55)}
 .pad{position:absolute;border-radius:50%;pointer-events:auto;display:none;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:#fff;border:3px solid rgba(255,255,255,.55);text-shadow:0 1px 3px rgba(0,0,0,.5);line-height:1.1;text-align:center}
 #pads{position:absolute;right:max(0px,env(safe-area-inset-right));bottom:max(0px,env(safe-area-inset-bottom));width:310px;height:300px;transform-origin:100% 100%;transform:scale(var(--ps,1));pointer-events:none}
-#bShoot{right:24px;bottom:72px;width:96px;height:96px;background:rgba(226,62,48,.58)}
-#bPass{right:137px;bottom:21px;width:90px;height:90px;background:rgba(31,143,77,.58)}
-#bThru{right:126px;bottom:128px;width:80px;height:80px;background:rgba(24,150,160,.6);font-size:15px}
-#bRun{right:25px;bottom:185px;width:74px;height:74px;background:rgba(40,110,220,.58);font-size:14px}
-#bPush{right:116px;bottom:224px;width:68px;height:68px;background:rgba(232,150,30,.6);font-size:14px}
-#bMate{right:237px;bottom:81px;width:62px;height:62px;background:rgba(140,92,214,.6);font-size:14px}
+#bShoot{right:22px;bottom:70px;width:104px;height:104px;background:rgba(226,62,48,.58)}
+#bPass{right:142px;bottom:18px;width:96px;height:96px;background:rgba(31,143,77,.58)}
+#bThru{right:136px;bottom:132px;width:86px;height:86px;background:rgba(24,150,160,.6);font-size:15px}
+#bRun{right:30px;bottom:190px;width:84px;height:84px;background:rgba(40,110,220,.58);font-size:14px}
 #stam{position:absolute;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + min(15vh,120px) + 14px);width:120px;height:6px;margin-left:-60px;border-radius:3px;background:rgba(9,14,26,.7);overflow:hidden;transition:opacity .4s}#stam b{display:block;height:100%;background:#4fb3ff}#stam.low b{background:#ff6a4a}
 #hud.rp #who,#hud.rp #radar,#hud.rp #keys,#hud.rp #gauge,#hud.rp #stam,#hud.rp .pad,#hud.rp #stick{display:none!important}
 #replay{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(66px,calc(env(safe-area-inset-right) + 66px));padding:5px 12px;border-radius:6px;background:#e23e30;font-weight:900;font-size:15px;letter-spacing:.04em;display:none}#replay.on{display:block}
@@ -125,8 +123,6 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
     <button class="pad" id="bShoot">슛</button>
     <button class="pad" id="bThru">스루<br>패스</button>
     <button class="pad" id="bRun">달리기</button>
-    <button class="pad" id="bPush">몸싸움</button>
-    <button class="pad" id="bMate">침투</button>
   </div>
   <div id="stam"><b></b></div>
   <div id="replay">다시 보기</div>
@@ -146,6 +142,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
     <div class="opt">인원<div class="seg" data-opt="size"><button data-v="7">7명</button><button data-v="11">11명</button></div></div>
     <div class="opt">경기 시간<div class="seg" data-opt="minutes"><button data-v="2">2분</button><button data-v="4">4분</button><button data-v="6">6분</button></div></div>
     <div class="opt">상대 실력<div class="seg" data-opt="diff"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div></div>
+    <div class="opt">시점<div class="seg" data-opt="view"><button data-v="far">멀리</button><button data-v="mid">중간</button><button data-v="near">가깝게</button></div></div>
     <div class="opt">화질<div class="seg" data-opt="quality"><button data-v="auto">자동</button><button data-v="4k">4K</button><button data-v="low">절약</button></div></div>
   </div>
   <div class="row"><button class="big alt mini" id="helpBtn">조작법 보기</button><button class="big alt mini" id="a2h" style="display:none">전체 화면으로 하기</button></div>
@@ -172,6 +169,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
 
 <div class="screen" id="paused">
   <h2>잠깐 멈춤</h2>
+  <div class="row"><div class="opt">시점<div class="seg" data-opt="view"><button data-v="far">멀리</button><button data-v="mid">중간</button><button data-v="near">가깝게</button></div></div></div>
   <div class="row"><button class="big" id="resume">계속하기</button><button class="big alt" id="helpBtn2">조작법</button><button class="big alt" id="quit">그만하기</button></div>
 </div>
 
@@ -260,6 +258,6 @@ const gcopy = (c, n, u) => {
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script>if (!window.GATE) { const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.5.0'; document.body.append(s); }</script>
+<script>if (!window.GATE) { const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.6.0'; document.body.append(s); }</script>
 </body>
 </html>
