@@ -1,6 +1,9 @@
 국대축구 재료 출처
 
 사람 모델: Microsoft Rocketbox Avatar Library (MIT, 전문은 LICENSE-ROCKETBOX.txt)
+  몸통: Sports_Male_03. 머리: Sports_Male_01·02·03·04, Police_Male_06·07, Business_Male_02·03·05·06, Male_Adult_01·04·06·07·08·09·10·11·12·16·20.
+  옷 재질은 원본에서 주름만 남기고 새로 구웠고(상표 무늬는 지움), 얼굴은 실제 선수를 본뜬 것이 아닙니다.
+응원 북, 발소리, 경기장 울림: 코드로 직접 만든 소리
 선수 동작(걷기·달리기·슬라이딩·부딪힘·춤): Quaternius Universal Animation Library (CC0)를 선수 뼈대에 옮겨 담음 (a/moves.json)
 공 차는 동작: 카네기멜런대 그래픽스 연구실 동작 자료(mocap.cs.cmu.edu, 자유 이용·상업 이용 허용, NSF EIA-0196217 지원으로 만든 자료)를 선수 뼈대에 옮겨 담음
 잔디 사진 재질: 이전에 만든 내리막·우리동네에서 가져옴 (원 출처 Poly Haven, ambientCG / CC0)

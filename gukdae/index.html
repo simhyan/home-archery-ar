@@ -151,7 +151,8 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
     <div class="opt">경기 시간<div class="seg" data-opt="minutes"><button data-v="2">2분</button><button data-v="4">4분</button><button data-v="6">6분</button></div></div>
     <div class="opt">상대 실력<div class="seg" data-opt="diff"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div></div>
     <div class="opt">시점<div class="seg" data-opt="view"><button data-v="far">멀리</button><button data-v="mid">중간</button><button data-v="near">가깝게</button></div></div>
-    <div class="opt">화질<div class="seg" data-opt="quality"><button data-v="auto">자동</button><button data-v="4k">4K</button><button data-v="low">절약</button></div></div>
+    <div class="opt">조명<div class="seg" data-opt="light"><button data-v="day">낮</button><button data-v="night">밤</button></div></div>
+    <div class="opt">화질<div class="seg" data-opt="quality"><button data-v="auto">자동</button><button data-v="4k">4K</button><button data-v="mid">보통</button><button data-v="low">절약</button></div></div>
     <div class="opt opt-music" style="display:none">음악<div class="seg" data-opt="music"><button data-v="1">켬</button><button data-v="0">끔</button></div></div><div class="opt opt-voice" style="display:none">해설<div class="seg" data-opt="voice"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
   </div>
   <div class="row"><button class="big alt mini" id="helpBtn">조작법 보기</button><button class="big alt mini" id="a2h" style="display:none">전체 화면으로 하기</button></div>
@@ -275,6 +276,6 @@ const gcopy = (c, n, u) => {
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script>if (!window.GATE) { const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.7.0'; document.body.append(s); }</script>
+<script>if (!window.GATE) { const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.8.0'; document.body.append(s); }</script>
 </body>
 </html>

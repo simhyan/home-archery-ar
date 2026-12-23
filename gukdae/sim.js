@@ -10,6 +10,25 @@ const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sign = M
 // 굴러가는 공: 처음 빠르기 v로 t초 동안 가는 거리, d만큼 가서 ve로 닿게 하려면 처음에 차야 하는 빠르기
 const KR = .12;
 function rollDist(v, t) { const u = Math.min(t, Math.log(1 + KR * v / ROLL) / KR); return (v + ROLL / KR) * (1 - Math.exp(-KR * u)) / KR - ROLL / KR * u; }
+// ---- 뜬 공: 공기 저항, 회전에 휘는 힘(마그누스), 회전이 거의 없을 때 흔들리는 무회전, 잔디에 튈 때 회전과 미끄럼이 주고받는 힘
+const AIR = .0085, CURL = .0042;
+function fly(b, h) {
+  const v = hyp(b.vx, b.vy, b.vz), k = AIR * v, wx = b.wx || 0, wy = b.wy || 0, wz = b.wz || 0;
+  let ax = -k * b.vx + CURL * (wy * b.vz - wz * b.vy), ay = -k * b.vy + CURL * (wz * b.vx - wx * b.vz) - G, az = -k * b.vz + CURL * (wx * b.vy - wy * b.vx);
+  if (b.kn > 0) { b.kt += h; const g = b.kn * Math.min(1, v / 22), s = Math.sin(b.kt * 6.3 + b.kp), n = hyp(b.vx, b.vz) || 1; ax += -b.vz / n * g * s; az += b.vx / n * g * s; ay += g * .5 * Math.sin(b.kt * 8.1 + b.kp * 2); }
+  b.vx += ax * h; b.vy += ay * h; b.vz += az * h; const d = 1 - .25 * h; b.wx = wx * d; b.wy = wy * d; b.wz = wz * d; b.y += b.vy * h;
+}
+// 잔디에 튐. 앞으로 도는 공은 덜 느려지고 뒤로 도는 공은 확 죽는다. 튄 세기를 돌려준다
+function bounce(b) {
+  b.y = BR; b.kn = 0; if (b.vy >= -2) { b.vy = 0; return 0; } const hit = -b.vy, ux = b.vx + (b.wz || 0) * BR, uz = b.vz - (b.wx || 0) * BR, u = hyp(ux, uz); b.vy = hit * .55;
+  if (u > .01) { const q = Math.min(.34 * 1.55 * hit, u * .4) / u, dx = -ux * q, dz = -uz * q; b.vx += dx; b.vz += dz; b.wx = (b.wx || 0) - 1.5 * dz / BR; b.wz = (b.wz || 0) + 1.5 * dx / BR; } b.wy = (b.wy || 0) * .7; return hit;
+}
+// 이 회전으로 T초 뒤 (dx, 높이 y1, dz)에 닿게 차는 처음 빠르기. 실제로 굴려 보며 고쳐 나간다
+function launch(dx, y0, y1, dz, T, w) {
+  let vx = dx / T, vz = dz / T, vy = (y1 - y0 + .5 * G * T * T) / T; const n = Math.max(1, Math.round(T * 60)), h = T / n;
+  for (let q = 0; q < 5; q++) { const b = { x: 0, y: y0, z: 0, vx, vy, vz, wx: w[0], wy: w[1], wz: w[2], kn: 0 }; for (let i = 0; i < n; i++) { fly(b, h); b.x += b.vx * h; b.z += b.vz * h; } vx += (dx - b.x) / T; vy += (y1 - b.y) / T; vz += (dz - b.z) / T; }
+  return [vx, vy, vz];
+}
 function kickFor(d, ve) { let lo = ve, hi = 42; for (let i = 0; i < 18; i++) { const v = (lo + hi) / 2; if (rollDist(v, Math.log((ROLL + KR * v) / (ROLL + KR * ve)) / KR) < d) lo = v; else hi = v; } return hi; }
 // kre: 골키퍼가 슛을 알아채는 시간(초), kv: 몸을 던지는 힘(m/s), kerr: 공이 올 자리를 잘못 짚는 정도(m)
 // ko: 슛할 만한 거리에서 골키퍼가 앞으로 나와 각을 좁히는 정도
@@ -67,7 +86,9 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
   // 선에서 가장 가까운 상대까지의 거리(패스 길이 막혔는지)
   function lane(t, x0, z0, x1, z1) { const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1; let bd = 1e9; for (const p of team(1 - t)) { const u = clamp(((p.x - x0) * dx + (p.z - z0) * dz) / l2, .08, .95), d = hyp(p.x - x0 - dx * u, p.z - z0 - dz * u); if (d < bd) bd = d; } return bd; }
 
+  const spin = w => { B.wx = w[0]; B.wy = w[1]; B.wz = w[2]; B.kn = 0; B.kt = 0; B.kp = 0; };
   function release(p, vx, vy, vz, dirx, dirz) {
+    spin([0, 0, 0]);
     if (B.owner !== p.i) { B.y = Math.max(B.y, BR); } else { B.x = p.x + dirx * .6; B.z = p.z + dirz * .6; B.y = BR; }
     B.owner = -1; B.ovr = undefined; B.vx = vx; B.vy = vy; B.vz = vz; B.last = p.i; B.lastTeam = p.team; p.dir = Math.atan2(dirz, dirx); p.cd = .4; p.act = p.gk ? 'kick' : B.y > 1.3 ? 'head' : B.y > .75 && hyp(vx, vz) > 19 ? 'over' : 'kick'; p.actT = .38; p.held = 0; if (p.act === 'over') p.dir += Math.PI; ev('kick', hyp(vx, vz, vy));
   }
@@ -95,7 +116,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     let m = to || pickMate(p, dx, dz, true, free); if (!m && ASK(p.team)) { m = pickMate(p, dx, dz, false, free); if (m && hyp(m.x - p.x, m.z - p.z) < 16) return groundPass(p, dx, dz, free, m); }   // 멀리 줄 사람이 없으면 가까운 동료에게 땅볼로
     let d = 20 + pow * 26; drop();
     if (m) { d = hyp(m.x - p.x, m.z - p.z); const t = clamp(.55 + d / 24, .9, 2.4), tx = clamp(m.x + m.vx * t * .7, -HL + 2, HL - 2), tz = clamp(m.z + m.vz * t * .7, -HW + 2, HW - 2); dx = tx - p.x; dz = tz - p.z; d = hyp(dx, dz) || 1; dx /= d; dz /= d; give(p, m); S.land = { x: tx, z: tz }; }
-    const t = clamp(.55 + d / 24, .9, 2.4); release(p, dx * d / t, G * t / 2, dz * d / t, dx, dz); return m;
+    const t = clamp(.55 + d / 24, .9, 2.4); const w = [-dz * 30, 0, dx * 30], L = launch(dx * d, BR, BR, dz * d, t, w); release(p, L[0], L[1], L[2], dx, dz); spin(w); return m;
   }
   // 스루패스: 동료의 발밑이 아니라 달려갈 앞 빈자리로 찬다. 동료가 상대보다 먼저 닿는 자리를 고른다
   function thruPick(p, dx, dz, lob, free) {
@@ -119,7 +140,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     if (!c || (!pick && c.adv < -.5)) return lob ? lobPass(p, dx, dz, pow, free) : groundPass(p, dx, dz, free);   // 빈자리가 없으면 발밑으로
     drop(); ev('thru');
     const mine = B.owner === p.i; let ex = c.x - (mine ? p.x : B.x), ez = c.z - (mine ? p.z : B.z); const d = hyp(ex, ez) || 1; ex /= d; ez /= d; give(p, c.m); c.m.runT = Math.max(c.m.runT, 1.6);
-    if (lob) { const t = clamp(.5 + d / 25, .85, 2.3); S.land = { x: c.x, z: c.z }; release(p, ex * d / t, G * t / 2, ez * d / t, ex, ez); }
+    if (lob) { const t = clamp(.5 + d / 25, .85, 2.3); S.land = { x: c.x, z: c.z }; const w = [-ez * 26, 0, ex * 26], L = launch(ex * d, BR, BR, ez * d, t, w); release(p, L[0], L[1], L[2], ex, ez); spin(w); }
     else { S.thru = { x: c.x, z: c.z }; const sp = clamp(kickFor(d, 5), 11, 30); release(p, ex * sp, 0, ez * sp, ex, ez); }
     return c.m;
   }
@@ -130,8 +151,10 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     tz += gauss() * (.3 + dG * .032 * (1 + pow * .5)) * e;
     let h = .25 + Math.pow(pow, 2.2) * F.gh + gauss() * (.2 + dG * .012) * e; if (B.owner !== p.i && B.y > .6) h += .5;
     let dx = gx - fromX, dz = tz - fromZ, d = hyp(dx, dz) || 1; dx /= d; dz /= d;
-    const sp = 19 + 11 * pow, t = d / sp; let vy = (Math.max(.1, h) - Math.max(BR, B.owner === p.i ? BR : B.y) + .5 * G * t * t) / t; if (dG > HL * .9) vy = Math.min(vy, 12);
-    drop(); release(p, dx * sp, vy, dz * sp, dx, dz); B.shot = 1.5; ev('shot', p.i);
+    // 발이 공의 어디를 맞히느냐: 몸이 향한 쪽과 차는 쪽이 어긋날수록, 구석을 노릴수록 옆으로 감긴다. 세게 정통으로 때리면 회전이 거의 없어 흔들린다
+    const sp = 19 + 11 * pow, t = d / sp, y0 = Math.max(BR, B.owner === p.i ? BR : B.y), foot = B.owner === p.i, off = Math.atan2(Math.sin(p.dir - Math.atan2(dz, dx)), Math.cos(p.dir - Math.atan2(dz, dx))), inw = -sign(tz - fromZ * .5) * s, kn = foot && pow > .72 && dG > 15 && rnd() < .5;
+    const wy = !foot || kn ? 0 : clamp(inw * (16 + dG * .9) * (1 - pow * .45) + off * 14, -52, 52), top = kn ? 0 : foot ? (pow > .5 ? 14 : -8) : 22, w = [dz * top, wy, -dx * top], L = launch(d * dx, y0, Math.max(.1, h), d * dz, t, w); let vy = L[1]; if (dG > HL * .9) vy = Math.min(vy, 12);
+    drop(); release(p, L[0], vy, L[2], dx, dz); spin(w); if (kn) { B.kn = 7; B.kp = rnd() * 6.28; } B.shot = 1.5; ev('shot', p.i);
   }
   function tackle(p) {
     if (p.tcd > 0 || p.act) return; const dx = B.x - p.x, dz = B.z - p.z, d = hyp(dx, dz); if (d < 5 && d > .01) p.dir = Math.atan2(dz, dx);
@@ -246,13 +269,13 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
   // 골문 쪽으로 오는 공을 미리 굴려 본다: 골키퍼가 선 줄을 지나는 때(t)와 자리(z, y), 골문 안으로 가는지(on)
   function incoming(p) {
     const s = sg(p.team), gx = -s * HL; if (B.owner >= 0 || -B.vx * s < 6 || (B.x - p.x) * s < .3) return null;
-    let x = B.x, y = B.y, z = B.z, vx = B.vx, vy = B.vy, vz = B.vz, t = 0, r = null; const h = 1 / 60;
+    const b = { x: B.x, y: B.y, z: B.z, vx: B.vx, vy: B.vy, vz: B.vz, wx: B.wx, wy: B.wy, wz: B.wz, kn: 0 }, h = 1 / 60; let t = 0, r = null;   // 무회전으로 흔들리는 것은 골키퍼도 미리 모른다
     while (t < 2.6) {
-      if (y > BR + .001 || vy > 0) { vy -= G * h; y += vy * h; if (y < BR) { y = BR; if (vy < -2) { vy *= -.55; vx *= .78; vz *= .78; } else vy = 0; } }
-      else { const v = hyp(vx, vz); if (v < 1.5) break; const n = Math.max(0, v - (ROLL + v * .12) * h) / v; vx *= n; vz *= n; }
-      x += vx * h; z += vz * h; t += h;
-      if (!r && (x - p.x) * s <= 0) r = { t, z, y, on: false };
-      if ((x - gx) * s <= 0) { if (r) r.on = Math.abs(z) < F.gw / 2 + .7 && y < F.gh + .6; return r; }
+      if (b.y > BR + .001 || b.vy > 0) { fly(b, h); if (b.y < BR) bounce(b); }
+      else { const v = hyp(b.vx, b.vz); if (v < 1.5) break; const n = Math.max(0, v - (ROLL + v * .12) * h) / v; b.vx *= n; b.vz *= n; }
+      b.x += b.vx * h; b.z += b.vz * h; t += h;
+      if (!r && (b.x - p.x) * s <= 0) r = { t, z: b.z, y: b.y, on: false };
+      if ((b.x - gx) * s <= 0) { if (r) r.on = Math.abs(b.z) < F.gw / 2 + .7 && b.y < F.gh + .6; return r; }
     } return r;
   }
   // 몸 던지기: (ddx, ddz) 쪽으로 v의 빠르기로. 한번 던지면 떨어질 때까지 방향을 못 바꾼다. 가슴은 경기장 쪽을 보고 옆으로 눕는다
@@ -303,7 +326,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     let tx = m ? m.x : p.x + s * 40, tz = m ? m.z : p.z * .4 + (rnd() - .5) * 14, dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz) || 1;
     const t = roll ? d / 13 : thr ? clamp(d / 19, .45, 1.9) : clamp(.55 + d / 24, .9, 2.4), y0 = roll ? BR : thr ? 2 : .45;
     if (m) { tx = clamp(m.x + m.vx * t * .75, -HL + 2, HL - 2); tz = clamp(m.z + m.vz * t * .75, -HW + 2, HW - 2); dx = tx - p.x; dz = tz - p.z; d = hyp(dx, dz) || 1; }
-    if (roll) { const sp = clamp(kickFor(d, 6), 9, 21); B.vx = dx / d * sp; B.vz = dz / d * sp; B.vy = 0; } else { B.vx = dx / t; B.vz = dz / t; B.vy = (BR - y0 + .5 * G * t * t) / t; S.land = { x: tx, z: tz }; }
+    if (roll) { const sp = clamp(kickFor(d, 6), 9, 21); spin([0, 0, 0]); B.vx = dx / d * sp; B.vz = dz / d * sp; B.vy = 0; } else { const w = [-dz / d * 24, 0, dx / d * 24], L = launch(dx * (1 - .55 / d), y0, BR, dz * (1 - .55 / d), t, w); spin(w); B.vx = L[0]; B.vy = L[1]; B.vz = L[2]; S.land = { x: tx, z: tz }; }
     B.owner = -1; B.x = p.x + dx / d * .55; B.z = p.z + dz / d * .55; B.y = y0; B.last = p.i; B.lastTeam = p.team; B.shot = 0; p.cd = .5; p.held = 0; p.hand = false;
     ev(roll || thr ? 'throw' : 'kick', hyp(B.vx, B.vz, B.vy)); if (m) give(p, m); hush(p);
   }
@@ -467,10 +490,10 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
       if (S.phase === 'play' && !p.gk && !grace && (Math.abs(B.x) > HL || Math.abs(B.z) > HW)) { B.owner = -1; B.vx += fx * 2; B.vz += fz * 2; if (Math.abs(B.x) > HL) overLine(sign(B.x), B.z, B.y); else setDead('in', 1 - B.lastTeam, clamp(B.x, -HL + 1, HL - 1), sign(B.z) * (HW - .3)); }
       return; }
     const px = B.x, pz = B.z, py = B.y;
-    if (B.y > BR + .001 || B.vy > 0) { B.vy -= G * dt; B.y += B.vy * dt; if (B.y < BR) { B.y = BR; S.land = null; B.ovr = undefined; if (B.vy < -2) { B.vy *= -.55; B.vx *= .78; B.vz *= .78; ev('bounce', -B.vy); } else B.vy = 0; } }
-    else { const v = hyp(B.vx, B.vz); if (v > 0) { const n = Math.max(0, v - (ROLL + v * .12) * dt) / v; B.vx *= n; B.vz *= n; } }
+    if (B.y > BR + .001 || B.vy > 0) { fly(B, dt); if (B.y < BR) { S.land = null; B.ovr = undefined; const hit = bounce(B); if (hit) ev('bounce', hit); } }
+    else { const v = hyp(B.vx, B.vz); if (v > 0) { const n = Math.max(0, v - (ROLL + v * .12) * dt) / v; B.vx *= n; B.vz *= n; B.wx = B.vz / BR; B.wz = -B.vx / BR; B.wy = 0; B.kn = 0; } }
     B.x += B.vx * dt; B.z += B.vz * dt;
-    if (S.phase === 'goal') { const s = sign(B.x); if (Math.abs(B.x) > HL + 1.7) { B.x = s * (HL + 1.7); B.vx *= -.1; B.vz *= .3; } if (Math.abs(B.z) > F.gw / 2 - .2) { B.z = sign(B.z) * (F.gw / 2 - .2); B.vz *= -.2; } if (B.y > F.gh - .3) { B.y = F.gh - .3; B.vy = 0; } B.vx *= Math.exp(-3 * dt); B.vz *= Math.exp(-3 * dt); return; }
+    if (S.phase === 'goal') { const s = sign(B.x); const net = HL + F.gh * (.8 + .22 * (1 - clamp(B.y / F.gh, 0, 1))) - .12, pen = Math.abs(B.x) - net; if (pen > 0) { B.vx -= s * pen * 260 * dt; const q = Math.exp(-13 * dt); B.vx *= q; B.vz *= q; if (B.vy > 0) B.vy *= q; B.wx = B.wy = B.wz = 0; if (pen > .75) { B.x = s * (net + .75); B.vx = 0; } } if (Math.abs(B.z) > F.gw / 2 - .2) { B.z = sign(B.z) * (F.gw / 2 - .2); B.vz *= -.2; } if (B.y > F.gh - .3) { B.y = F.gh - .3; B.vy = 0; } { const q = Math.exp(-(B.y < .2 ? 3 : .4) * dt); B.vx *= q; B.vz *= q; } return; }
     if (S.phase !== 'play') return;
     if (Math.abs(B.x) > HL) { // 골라인을 넘었다(선 바로 앞에서 차서 처음부터 선 밖에 놓인 공도 여기서 처리한다)
       const s = sign(B.x), u = Math.abs(px) <= HL ? (s * HL - px) / (B.x - px || 1) : 1; overLine(s, pz + (B.z - pz) * u, py + (B.y - py) * u); return;
