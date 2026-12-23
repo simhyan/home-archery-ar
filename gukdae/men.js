@@ -8,7 +8,7 @@ const dark = c => { const k = new THREE.Color(c); return k.r * .3 + k.g * .59 + 
 export const BOOTS = ['#15171b', '#f3f3f3', '#e7402e', '#29c4d8', '#d8e21c', '#f07a1a'];
 
 export async function loadMen({ gltf, tex, phone, maxAni }) {
-  const s1 = phone ? '1' : '', [glb, idx, bin, kc, km, kn] = await Promise.all([gltf.loadAsync(P + 'body.glb?v=0.8.0'), fetch(P + 'heads.json?v=0.8.0').then(r => r.json()), fetch(P + 'heads.bin?v=0.8.0').then(r => r.arrayBuffer()), tex(P + `kit_c${s1}.webp`, 1), tex(P + 'kit_m.webp'), tex(P + `kit_n${s1}.webp`)]);
+  const s1 = phone ? '1' : '', [glb, idx, bin, kc, km, kn] = await Promise.all([gltf.loadAsync(P + 'body.glb?v=0.8.1'), fetch(P + 'heads.json?v=0.8.1').then(r => r.json()), fetch(P + 'heads.bin?v=0.8.1').then(r => r.arrayBuffer()), tex(P + `kit_c${s1}.webp`, 1), tex(P + 'kit_m.webp'), tex(P + `kit_n${s1}.webp`)]);
   for (const t of [kc, km, kn]) { t.flipY = false; t.needsUpdate = true; }
   const src = glb.scene; src.updateMatrixWorld(true); const J = n => src.getObjectByName('Bip01_' + n).getWorldPosition(new V3());
   const jKnee = J('L_Calf').y, jNeck = J('Neck').y, jWaist = J('Pelvis').y + .07, jSpZ = J('Spine2').z, jSh = J('L_UpperArm'); let kitScale = 1, skeleton = null;

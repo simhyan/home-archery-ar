@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { loadMen } from './men.js?v=0.8.0';
-import { GK, diveOf, diveShape } from './sim.js?v=0.8.0';
-import { makeEnv, makeBlades, makeBits, makeNet, makeReferees, makeScreens, makePost } from './stage.js?v=0.8.0';
-import { makeSky, makeStadium, grassMat, SUN } from './stadium.js?v=0.8.0';
+import { loadMen } from './men.js?v=0.8.1';
+import { GK, diveOf, diveShape } from './sim.js?v=0.8.1';
+import { makeEnv, makeBlades, makeBits, makeNet, makeReferees, makeScreens, makePost } from './stage.js?v=0.8.1';
+import { makeSky, makeStadium, grassMat, SUN } from './stadium.js?v=0.8.1';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, hyp = Math.hypot;
@@ -23,7 +23,7 @@ export async function createLook(cv, onLoad = () => { }) {
   const weak = (() => { try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); return (/intel|iris|uhd|swiftshader|basic render|vega \d|radeon\(tm\) graphics|radeon graphics/i.test(n) && !/arc/i.test(n)); } catch { return false; } })();
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 600), maxAni = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 4 : 16);
   const tl = new THREE.TextureLoader(), tex = async (u, rep) => { const t = await tl.loadAsync(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAni; if (rep) t.colorSpace = THREE.SRGBColorSpace; onLoad(); return t; };
-  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [grassC, grassN, fans, fansM, men, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), tex('a/fans.webp', 1), tex('a/fans_m.webp'), loadMen({ gltf, tex, phone, maxAni }), fetch('a/moves.json?v=0.8.0').then(r => r.json())]);
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [grassC, grassN, fans, fansM, men, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), tex('a/fans.webp', 1), tex('a/fans_m.webp'), loadMen({ gltf, tex, phone, maxAni }), fetch('a/moves.json?v=0.8.1').then(r => r.json())]);
 
   // 하늘과 빛: 해 하나가 왼쪽 앞에서 낮고 따뜻하게, 그늘은 하늘빛으로 푸르게
   const hemi = new THREE.HemisphereLight(0xc3d6f5, 0x7a7058, 1), KEY = SUN.clone(); scene.add(hemi); let sky = null, env = null, night = false, wantNight = false;
@@ -354,7 +354,7 @@ export async function createLook(cv, onLoad = () => { }) {
     men.reset(); rigs = S.P.map(p => { const r = makePlayer(kit[p.team], p.num, p.gk, p.team, p.i); r.px = p.x; r.pz = p.z; field.add(r.g); const b = flat(new THREE.PlaneGeometry(1.5, 1.5), keep(new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, opacity: .72 }))); b.position.y = .025; field.add(b); r.blob = b; return r; });
     refs = phone && quality === 'low' ? null : makeReferees(F, makePlayer, field, kit, () => { const b = flat(new THREE.PlaneGeometry(1.5, 1.5), keep(new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, opacity: .72 }))); b.position.y = .025; return b; }); refJump = true;
     const sc = sun.shadow.camera; sc.left = -HL - 8; sc.right = HL + 8; sc.top = HW + 8; sc.bottom = -HW - 8; sc.near = 20; sc.far = 330; sc.updateProjectionMatrix(); sun.target.position.set(0, 0, 0);
-    camPos.set(0, 30, HW + 45); camAt.set(0, 0, 0); zoom = 0; conf.m.visible = false; conf.t = 0;
+    camPos.set(0, 30, HW + 45); camAt.set(0, 0, 0); zoom = 0; conf.m.visible = false; conf.t = 0; shade(true);
   }
 
   // ---- 화질. 자동: 폰은 긴 변 1600점까지(PC는 화면 그대로), 느리면 스스로 더 낮춘다. 4K: 3840점까지(폰은 화면 그대로). 절약: 1280점, 그림자는 발밑 둥근 것만
@@ -365,10 +365,12 @@ export async function createLook(cv, onLoad = () => { }) {
     cssW = cv.clientWidth || innerWidth; cssH = cv.clientHeight || innerHeight; const dpr = Math.max(devicePixelRatio || 1, 1), long = Math.max(cssW, cssH * 16 / 9), cap = 3840 / long;
     let pr = quality === '4k' ? (phone ? Math.min(dpr, cap) : cap) : quality === 'low' ? Math.min(dpr, 1280 / long) : quality === 'mid' ? Math.min(dpr, 1920 / long) : Math.min(dpr, phone || weak ? 1600 / long : cap); pr = Math.max(.35, pr * drop);
     if (cssW !== fitW || cssH !== fitH || pr !== fitP) { fitW = cssW; fitH = cssH; fitP = pr; renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); cam.aspect = cssW / cssH; cam.updateProjectionMatrix(); }
-    const sm = quality === 'low' ? 0 : (quality === '4k' || (!phone && !light())) && drop >= .7 ? 4096 : 2048;
-    if (!sm) { if (sun.castShadow) { sun.castShadow = false; sun.shadow.map?.dispose(); sun.shadow.map = null; } } else { sun.castShadow = true; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
+    const sm = (quality === '4k' || (!phone && !light())) && drop >= .7 ? 4096 : 2048;
+    if (quality !== 'low' && sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   }
-  function setQuality(q) { quality = q; drop = 1; slow = fast = 0; locked = false; check = 0; fit(); }
+  // 절약: 그림자를 그리지도 받지도 않는다. 해의 castShadow를 끄면 모든 재질을 새로 만드느라 몇 초씩 멈추므로, 받기만 끈다(재질은 그대로)
+  let flatOn = false; function shade(all) { const f = quality === 'low'; if (f === flatOn && !all) return; flatOn = f; scene.traverse(o => { if (!o.isMesh) return; if (f) { if (o.receiveShadow) { o.userData.rs = 1; o.receiveShadow = false; } } else if (o.userData.rs) { o.userData.rs = 0; o.receiveShadow = true; } }); if (f && !sun.shadow.map) renderer.shadowMap.needsUpdate = true; }
+  function setQuality(q) { quality = q; drop = 1; slow = fast = 0; locked = false; check = 0; fit(); shade(); }
   // 낮춰도 빨라지지 않으면(화면이 원래 느린 기기) 도로 올리고 더 낮추지 않는다
   let avg = .016, before = 0, check = 0, locked = false;
   function pace(dt, want = 1 / 60) { if (quality !== 'auto' || locked || dt <= 0 || want > .02) return; avg += (dt - avg) * .05;
@@ -423,9 +425,9 @@ export async function createLook(cv, onLoad = () => { }) {
     netTick(dt); for (const t of leds) t.offset.x += dt * .012; if (leds[0]) pitchU.uOff.value = leds[0].offset.x; stad.tick(dt, S.phase === 'goal' || !!S.rp, S.rp ? (S.rp.side > 0 ? 1 : 2) : ball.position.x > 0 ? 1 : 2); screens.tick(S); stad.near.visible = !(cam.position.y > 7 && cam.position.z > HW + 2); bits.tick(dt); if (refs) { refs.tick(S, dt, refJump, (r, p, d) => { animate(r, p, d, false, time, B); r.near = hyp(cam.position.x - p.x, cam.position.y, cam.position.z - p.z) < 60 && !phone; if (r.near) { feet(r, p, d); living(r, p, d, time); } }); refJump = false; }
     if (api.free) api.free(cam, S); else camera(S, dt, me); cull(S);
     if (blades) { feetL.length = 0; for (const p of S.P) { const r = rigs[p.i]; if (r.ft && r.near && r.g.visible) for (const L of r.ft) { const v = tmpF[feetL.length] || (tmpF[feetL.length] = new V3()); v.set(L.t.x, L.t.y - .05, L.t.z); feetL.push(v); } } blades.tick(cam, dt, feetL, ball.position); }
-    const lazy = phone && quality === 'auto'; renderer.shadowMap.autoUpdate = !lazy; if (lazy && (++shN & 1)) renderer.shadowMap.needsUpdate = true;
-    // PC에서는 넓은 밝기로 그린 뒤 마지막에 다듬는다. 절약 화질과 폰은 바로 그린다
-    if (!phone && quality !== 'low' && api.post) { if (!post) post = makePost(renderer, scene, cam); { const L = light(); post.O.ms = L ? 2 : 4; post.O.bloom = L ? 0 : 1; blades.few(L); } const close = cam.position.y < 6, f = close ? hyp(cam.position.x - focal.x, cam.position.y - focal.y, cam.position.z - focal.z) : 40; post.render(dt, f, close ? (S.rp ? .75 : 1) : 0, dt > 0 ? (S.rp ? .5 : .32) : 0, camCut); camCut = false; }
+    const lazy = phone && quality === 'auto'; renderer.shadowMap.autoUpdate = !lazy && quality !== 'low'; if (lazy && (++shN & 1)) renderer.shadowMap.needsUpdate = true;
+    // PC에서는 넓은 밝기로 그린 뒤 마지막에 다듬는다. 폰은 바로 그린다. 절약은 같은 길로 그리되 그늘·번짐·흐림을 뺀다(길을 바꾸면 재질을 새로 만들어 멈춘다)
+    if (!phone && api.post) { if (!post) post = makePost(renderer, scene, cam); { const L = light() || flatOn; post.O.ao = flatOn ? 0 : 1; post.O.ms = L ? 2 : 4; post.O.bloom = L ? 0 : 1; blades.few(L); } const close = cam.position.y < 6, f = close ? hyp(cam.position.x - focal.x, cam.position.y - focal.y, cam.position.z - focal.z) : 40; post.render(dt, f, close && !flatOn ? (S.rp ? .75 : 1) : 0, dt > 0 && !flatOn ? (S.rp ? .5 : .32) : 0, camCut); camCut = false; }
     else { if (post) { post.drop(); post = null; } renderer.render(scene, cam); }
   }
   // 화면 위 점(게이지를 선수 머리 위에 띄울 때)
