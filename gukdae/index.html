@@ -131,7 +131,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
 </div>
 
 <div class="screen" id="home">
-  <h1>국대축구<small>쉬운 조작으로 하는 국가대표 · 클럽 축구</small></h1>
+  <h1>국대축구<small>쉬운 조작으로 하는 국가대표 축구</small></h1>
   <div class="row">
     <button class="big" data-mode="solo">혼자 하기<small>컴퓨터와 겨루기</small></button>
     <button class="big alt" data-mode="host">친구와 · 방 만들기<small>각자 폰이나 PC로</small></button>
@@ -144,6 +144,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
     <div class="opt">상대 실력<div class="seg" data-opt="diff"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div></div>
     <div class="opt">시점<div class="seg" data-opt="view"><button data-v="far">멀리</button><button data-v="mid">중간</button><button data-v="near">가깝게</button></div></div>
     <div class="opt">화질<div class="seg" data-opt="quality"><button data-v="auto">자동</button><button data-v="4k">4K</button><button data-v="low">절약</button></div></div>
+    <div class="opt opt-music" style="display:none">음악<div class="seg" data-opt="music"><button data-v="1">켬</button><button data-v="0">끔</button></div></div><div class="opt opt-voice" style="display:none">해설<div class="seg" data-opt="voice"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
   </div>
   <div class="row"><button class="big alt mini" id="helpBtn">조작법 보기</button><button class="big alt mini" id="a2h" style="display:none">전체 화면으로 하기</button></div>
   <div class="note">손을 떼고 있으면 컴퓨터가 대신 뛰고, 누르는 순간 내 조작으로 바뀝니다</div>
@@ -151,11 +152,8 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
 
 <div class="screen" id="teams">
   <h2 id="pickTitle">내 팀 고르기</h2>
-  <div class="seg" data-opt="kind" id="kind"><button data-v="nat">국가대표</button><button data-v="club">클럽</button></div>
   <div id="grid"></div>
   <div id="pickInfo"></div>
-  <div id="squad"></div>
-  <div id="src" style="display:none">2026–27 챔피언스리그 본선 · 명단 위키백과 2026-12-22 · 선발은 어림</div>
   <div class="row"><button class="big alt" id="pickBack">뒤로</button><button class="big alt" id="pickAny" style="display:none">아무 팀</button><button class="big" id="pickOk">이 팀으로</button></div>
 </div>
 
@@ -169,7 +167,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:4px;border-
 
 <div class="screen" id="paused">
   <h2>잠깐 멈춤</h2>
-  <div class="row"><div class="opt">시점<div class="seg" data-opt="view"><button data-v="far">멀리</button><button data-v="mid">중간</button><button data-v="near">가깝게</button></div></div></div>
+  <div class="row"><div class="opt">시점<div class="seg" data-opt="view"><button data-v="far">멀리</button><button data-v="mid">중간</button><button data-v="near">가깝게</button></div></div><div class="opt opt-music" style="display:none">음악<div class="seg" data-opt="music"><button data-v="1">켬</button><button data-v="0">끔</button></div></div><div class="opt opt-voice" style="display:none">해설<div class="seg" data-opt="voice"><button data-v="1">켬</button><button data-v="0">끔</button></div></div></div>
   <div class="row"><button class="big" id="resume">계속하기</button><button class="big alt" id="helpBtn2">조작법</button><button class="big alt" id="quit">그만하기</button></div>
 </div>
 
@@ -258,6 +256,6 @@ const gcopy = (c, n, u) => {
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script>if (!window.GATE) { const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.6.0'; document.body.append(s); }</script>
+<script>if (!window.GATE) { const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.6.1'; document.body.append(s); }</script>
 </body>
 </html>

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
-import { GK, diveOf, diveShape } from './sim.js?v=0.6.0';
+import { GK, diveOf, diveShape } from './sim.js?v=0.6.1';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, hyp = Math.hypot;
@@ -20,7 +20,7 @@ export async function createLook(cv, onLoad = () => { }) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 600), maxAni = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 4 : 16);
   const tl = new THREE.TextureLoader(), tex = async (u, rep) => { const t = await tl.loadAsync(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAni; if (rep) t.colorSpace = THREE.SRGBColorSpace; onLoad(); return t; };
-  const [grassC, grassN, glb, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('a/man.glb').then(g => (onLoad(), g)), fetch('a/moves.json?v=0.6.0').then(r => r.json())]);
+  const [grassC, grassN, glb, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('a/man.glb').then(g => (onLoad(), g)), fetch('a/moves.json?v=0.6.1').then(r => r.json())]);
 
   // 하늘: 해 질 무렵
   { const [c, g] = canvas(16, 512), q = g.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, '#0b1730'); q.addColorStop(.45, '#27406f'); q.addColorStop(.62, '#7f7f9c'); q.addColorStop(.7, '#e0a071'); q.addColorStop(1, '#3a3340'); g.fillStyle = q; g.fillRect(0, 0, 16, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, toneMapped: false })); scene.add(m); }

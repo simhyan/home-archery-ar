@@ -1,0 +1,25 @@
+{
+ "music": {
+  "menu": [],
+  "match": []
+ },
+ "voice": {
+  "kickoff": [],
+  "goal": [],
+  "goal_us": [],
+  "goal_them": [],
+  "shot": [],
+  "save": [],
+  "post": [],
+  "tackle": [],
+  "corner": [],
+  "goalkick": [],
+  "half": [],
+  "golden": [],
+  "end": []
+ },
+ "volume": {
+  "music": 0.35,
+  "voice": 1
+ }
+}

@@ -21,5 +21,26 @@ export function createSound() {
     if (!ac || !mu) { hum = 'want'; return; } if (hum && hum.s) return;
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = mu; s.loop = true; s.loopStart = .1; s.loopEnd = 18.1; g.gain.value = 0; s.connect(g).connect(out); s.start(ac.currentTime, .2); g.gain.setTargetAtTime(.55, ac.currentTime, .6); hum = { s, g };
   }
-  return { unlock, play, ambience };
+  // ---- 음악·해설(준비만 해 둠): a/sound.json 에 파일 이름을 적으면 켜진다. 파일은 a/music, a/voice 에 넣는다
+  // 음악은 차례 없이 골라 이어 틀고, 해설은 한 번에 하나만 말한다. 더 중요한 말(골)이 오면 하던 말을 끊는다
+  let cfg = null, want = '', mKind = '', mEl = null, vEl = null, vPri = 0, vAt = 0; const on = { music: true, voice: true }, lastPick = {};
+  const ready = fetch('a/sound.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { cfg = j; return has(); });
+  const list = (kind, k) => { const l = cfg && cfg[kind] && cfg[kind][k]; return Array.isArray(l) ? l : []; };
+  const has = () => ({ music: !!cfg && Object.values(cfg.music || {}).some(l => l.length), voice: !!cfg && Object.values(cfg.voice || {}).some(l => l.length) });
+  const pick = (id, l) => { let i = Math.random() * l.length | 0; if (l.length > 1 && i === lastPick[id]) i = (i + 1) % l.length; lastPick[id] = i; return l[i]; };
+  const vol = k => (cfg && cfg.volume && cfg.volume[k] != null ? +cfg.volume[k] : k === 'music' ? .35 : 1);
+  function music(kind) {   // 'menu' | 'match' | ''
+    want = kind || ''; const l = on.music && want ? list('music', want) : [];
+    if (!l.length) { if (mEl) { mEl.pause(); mEl = null; } mKind = ''; return; } if (mKind === want && mEl) { if (mEl.paused) mEl.play().catch(() => { }); return; }
+    if (mEl) mEl.pause(); mKind = want; const el = mEl = new Audio('a/music/' + pick('m' + want, l)); el.volume = vol('music'); el.onended = () => { if (mEl === el) { mEl = null; mKind = ''; music(want); } }; el.play().catch(() => { });
+  }
+  function say(key, pri = 1) {
+    if (!on.voice) return false; const l = list('voice', key); if (!l.length) return false; const now = performance.now();
+    if (vEl && !vEl.ended && !vEl.paused) { if (pri <= vPri) return false; vEl.pause(); } else if (pri < 2 && now - vAt < 2500) return false;
+    const el = vEl = new Audio('a/voice/' + pick('v' + key, l)); vPri = pri; vAt = now; el.volume = vol('voice'); if (mEl) mEl.volume = vol('music') * .45;
+    el.onended = el.onerror = () => { if (vEl === el) { vEl = null; vPri = 0; vAt = performance.now(); if (mEl) mEl.volume = vol('music'); } }; el.play().catch(() => { }); return true;
+  }
+  function hush() { if (vEl) { vEl.pause(); vEl = null; vPri = 0; } if (mEl) mEl.volume = vol('music'); }
+  function set(k, v) { on[k] = !!v; if (k === 'music') music(want); else if (!v) hush(); }
+  return { unlock, play, ambience, music, say, set, hush, ready };
 }
