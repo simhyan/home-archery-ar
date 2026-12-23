@@ -31,7 +31,9 @@ export const STATIC=1,MOVING=2;
 function sunLight(sx,sy,half,k,layer,I){const l=new THREE.DirectionalLight(0xffe3bd,I);l.castShadow=true;l.shadow.mapSize.set(sx,sy);Object.assign(l.shadow.camera,{left:-half,right:half,top:half*k,bottom:-half*k,near:1,far:760});l.shadow.camera.layers.set(layer);l.shadow.normalBias=.05;l.shadow.bias=-.0004;l.shadow.radius=1.9;scene.add(l,l.target);return l}
 export const sunS=sunLight(HI?8192:4096,HI?6144:4096,214,.8,STATIC,7.4),sunD=sunLight(HI?2048:1024,HI?2048:1024,27,1,MOVING,0);
 sunS.position.copy(sunDir).multiplyScalar(380);sunS.shadow.autoUpdate=false;sunS.shadow.normalBias=.17;sunS.shadow.bias=-.00025;
-export const refreshStatic=()=>{sunS.shadow.needsUpdate=true};
+export const refreshStatic=()=>{sunS.shadow.needsUpdate=true},staticDirty=()=>sunS.shadow.needsUpdate;
+/* 섬으로 가면 움직이지 않는 그림자를 섬에 맞춰 다시 굽는다 */
+let sunX=0;export function sunAt(x){const n=sunX?x>315?500:0:x>335?500:0;if(n==sunX)return;sunX=n;sunS.target.position.set(n,0,0);sunS.position.copy(sunDir).multiplyScalar(380);sunS.position.x+=n;refreshStatic()}
 scene.add(new THREE.HemisphereLight(0xa9c6ee,0x8a7660,.5));
 
 /* 셰이더에서 같이 쓰는 함수 */
@@ -61,7 +63,7 @@ export function std(o={}){const{glsl={},uni={},key='',...p}=o;const m=new(p.clea
   vW=(modelMatrix*q).xyz;}`).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(glsl.vert||''));
   let f=s.fragmentShader;const add=(k,c)=>{if(c)f=f.replace(`#include <${k}>`,`#include <${k}>\n${c}`)};
   add('color_fragment',glsl.color);add('roughnessmap_fragment',glsl.rough);add('metalnessmap_fragment',glsl.metal);add('normal_fragment_maps',glsl.normal);add('emissivemap_fragment',glsl.emis);add('lights_physical_fragment',glsl.phys);
-  add('aomap_fragment',`{vec3 wN=inverseTransformDirection(normal,viewMatrix),q=vW+wN*.9;if(vW.z>300.){float up=clamp(wN.y*.5+.5,0.,1.);reflectedLight.directDiffuse=vec3(0.);reflectedLight.directSpecular=vec3(0.);reflectedLight.indirectDiffuse=diffuseColor.rgb*vec3(1.,.95,.86)*(.5+.55*up)*mix(.72,1.,smoothstep(0.,1.3,vW.y))*INK;reflectedLight.indirectSpecular*=.12;}else{float sk=texture(skyVol,vec3(q.x/324.+.5,q.z/324.+.5,(pow(clamp(q.y,.2,55.)/56.,.625)*32.-.0)/32.)).r;float up=clamp(wN.y*.5+.5,0.,1.);sk=mix(sk*(.55+.75*up),sk,abs(wN.y));sk=mix(.1,1.,pow(sk,1.3));reflectedLight.indirectDiffuse*=sk;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.30,.25,.19)*(1.-up*.75)*(.25+.75*max(dot(normalize(wN.xz+1e-4),-normalize(sunD_.xz)),0.))*sk*.55;reflectedLight.indirectSpecular*=mix(smoothstep(.04,.8,sk),1.,mix(.12,.6,rstep(.2,.05,roughnessFactor)));}}`.replace('INK','1.05'));
+  add('aomap_fragment',`{vec3 wN=inverseTransformDirection(normal,viewMatrix),q=vW+wN*.9;if(vW.z>300.&&vW.y>-1.5){float up=clamp(wN.y*.5+.5,0.,1.);reflectedLight.directDiffuse=vec3(0.);reflectedLight.directSpecular=vec3(0.);reflectedLight.indirectDiffuse=diffuseColor.rgb*vec3(1.,.95,.86)*(.5+.55*up)*mix(.72,1.,smoothstep(0.,1.3,vW.y))*INK;reflectedLight.indirectSpecular*=.12;}else{float sk=texture(skyVol,vec3(q.x/324.+.5,q.z/324.+.5,(pow(clamp(q.y,.2,55.)/56.,.625)*32.-.0)/32.)).r;if(vW.x>300.)sk=.96;float up=clamp(wN.y*.5+.5,0.,1.);sk=mix(sk*(.55+.75*up),sk,abs(wN.y));sk=mix(.1,1.,pow(sk,1.3));reflectedLight.indirectDiffuse*=sk;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.30,.25,.19)*(1.-up*.75)*(.25+.75*max(dot(normalize(wN.xz+1e-4),-normalize(sunD_.xz)),0.))*sk*.55;reflectedLight.indirectSpecular*=mix(smoothstep(.04,.8,sk),1.,mix(.12,.6,rstep(.2,.05,roughnessFactor)));}}`.replace('INK','1.05'));
   f=f.replace('#include <fog_fragment>',`{vec3 d=vW-cameraPosition;gl_FragColor.rgb=mix(gl_FragColor.rgb,haze(d,sunD_),fogK(d,vW.y)*.95);}`);
   s.fragmentShader=`varying vec3 vW;uniform highp sampler3D skyVol;uniform vec3 sunD_;uniform float tm;${GLSL}\n`+f.replace('void main() {',(glsl.head||'')+'\nvoid main() {')};
  m.customProgramCacheKey=()=>key;return m}
