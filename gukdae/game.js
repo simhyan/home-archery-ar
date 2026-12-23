@@ -1,11 +1,11 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.6.2';
-import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.6.2';
-import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.6.2';
-import { createNet } from './net.js?v=0.6.2';
-import { createSound } from './snd.js?v=0.6.2';
+import { createLook } from './look.js?v=0.6.3';
+import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.6.3';
+import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.6.3';
+import { createNet } from './net.js?v=0.6.3';
+import { createSound } from './snd.js?v=0.6.3';
 
-const VERSION = '0.6.2', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.6.3', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', view: 'mid', team: 'KOR', music: 1, voice: 1 }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };

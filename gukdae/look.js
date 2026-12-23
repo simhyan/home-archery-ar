@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
-import { GK, diveOf, diveShape } from './sim.js?v=0.6.2';
+import { GK, diveOf, diveShape } from './sim.js?v=0.6.3';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, hyp = Math.hypot;
@@ -20,7 +20,7 @@ export async function createLook(cv, onLoad = () => { }) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 600), maxAni = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 4 : 16);
   const tl = new THREE.TextureLoader(), tex = async (u, rep) => { const t = await tl.loadAsync(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAni; if (rep) t.colorSpace = THREE.SRGBColorSpace; onLoad(); return t; };
-  const [grassC, grassN, glb, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('a/man.glb').then(g => (onLoad(), g)), fetch('a/moves.json?v=0.6.2').then(r => r.json())]);
+  const [grassC, grassN, glb, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('a/man.glb').then(g => (onLoad(), g)), fetch('a/moves.json?v=0.6.3').then(r => r.json())]);
 
   // 하늘: 해 질 무렵
   { const [c, g] = canvas(16, 512), q = g.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, '#0b1730'); q.addColorStop(.45, '#27406f'); q.addColorStop(.62, '#7f7f9c'); q.addColorStop(.7, '#e0a071'); q.addColorStop(1, '#3a3340'); g.fillStyle = q; g.fillRect(0, 0, 16, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, toneMapped: false })); scene.add(m); }
@@ -117,8 +117,10 @@ export async function createLook(cv, onLoad = () => { }) {
   function animate(rig, p, dt, hasBall, time, B, wind = -1) {
     const h = Math.max(dt, .001), mvd = hyp(p.x - rig.px, p.z - rig.pz), jumped = mvd > 2.5 || rig.tp, v = jumped ? rig.v : mvd / h; rig.px = p.x; rig.pz = p.z; if (jumped) { rig.fresh = true; rig.pd = p.dir; rig.pw = 0; rig.tp = false; } const v0 = rig.v; rig.v += (Math.min(v, 11) - rig.v) * Math.min(1, 10 * dt); rig.ac = (rig.ac || 0) + (clamp((rig.v - v0) / h, -14, 14) - (rig.ac || 0)) * Math.min(1, 6 * dt);
     let dd = p.dir - (rig.pd === undefined ? p.dir : rig.pd); dd = Math.atan2(Math.sin(dd), Math.cos(dd)); rig.pd = p.dir; rig.tr += (clamp(dd / h, -5, 5) - rig.tr) * Math.min(1, 5 * dt);
-    const act = p.act, sp = rig.v; let yM = 0, low = false, fast = false;
+    const act = p.act, sp = rig.v; let yM = 0, low = false, fast = false, flip = false, hop = 0;
     if (act === 'tackle') { yM = samp(MV.slideA, clamp(1 - p.actT / .42, 0, 1) * .96, TQ); low = true; }
+    else if (act === 'over') { const u = clamp(1 - p.actT / .38, 0, 1); yM = samp(MV.knock, .1 + .3 * u, TQ) + .62 * Math.sin(Math.PI * (.35 + .65 * u)); set('R_Thigh', -1.5 * (1 - u) - .2); set('R_Calf', .15); set('L_Thigh', .5 * (1 - u)); set('L_Calf', .9 * (1 - u)); low = true; fast = true; }   // 오버헤드킥: 뒤로 넘어지는 녹화 동작을 공중에 띄우고 차는 다리를 머리 위로 올린다
+    else if (act === 'down' && p.side === 9) { const t = 1.2 - p.actT; yM = t < .22 ? samp(MV.knock, .4 + .6 * t / .22, TQ) : samp(MV.getup, (t - .22) / .98, TQ); low = true; }   // 등으로 떨어졌다가 일어난다
     else if (act === 'down') { yM = samp(MV.slideC, sm(clamp(1 - p.actT / .5, 0, 1)), TQ); low = true; }
     else if (act === 'stun') yM = samp(MV.hit, clamp(1 - p.actT / .45, 0, 1), TQ);
     else if (act === 'cheer' && (p.i & 1)) yM = samp(MV.dance, time / MV.dance.d + p.i * .37, TQ);
@@ -128,11 +130,16 @@ export async function createLook(cv, onLoad = () => { }) {
       const ya = samp(a, a === MV.jog ? u : ua, TQ), yb = samp(b, b === MV.sprint ? u - .11 : u, TB); for (let i = 0; i < NB; i++) TQ[i].slerp(TB[i], t); yM = lerp(ya, yb, t);
       // 차기: 녹화한 사람의 차는 동작. 공은 누르는 순간 나가므로 발이 닿는 때부터 틀고, 슛을 모으는 동안에는 다리를 뒤로 뺀다
       const kc = MV.kick11_01; let kw = 0, kt = 0;
-      if (act === 'kick') { if (!rig.kOn) { rig.kOn = true; const bs = B && isFinite(B.vx) ? hyp(B.vx, B.vz) : 16; rig.kW = clamp(.5 + (bs - 8) / 20, .5, 1); } kw = rig.kW * sm(p.actT / .1); kt = kc.hit * kc.d - .03 + (.38 - p.actT); fast = true; }
+      if (act === 'kick' && lastB) { if (!rig.kOn) { rig.kOn = true; const bs = B && isFinite(B.vx) ? hyp(B.vx, B.vz) : 16; rig.kW = clamp(.5 + (bs - 8) / 20, .5, 1); } kw = rig.kW * sm(p.actT / .1); kt = kc.hit * kc.d - .03 + (.38 - p.actT); fast = true; }
       else { rig.kOn = false; if (wind >= 0) { kw = Math.min(1, wind / .14) * .9; kt = kc.hit * kc.d - .3 + Math.min(wind, .21); } }
+      // 헤딩: 뜬 공이 가까이 오면 미리 뛰어오르며 몸을 젖히고, 맞히는 순간 이마를 앞으로 내민다
+      const near = B && !p.gk && B.owner < 0 && lastB.y > 1.45 && lastB.y < 3.4 && B.vy < 1.5 && !(rig.trT > 0) && hyp(B.x - p.x, B.z - p.z) < 1.8 ? 1 : 0; rig.hj = (rig.hj || 0) + ((act === 'head' || near ? 1 : 0) - (rig.hj || 0)) * Math.min(1, (act === 'head' ? 30 : near ? 7 : 5) * dt);
+      if (rig.hj > .02) { const w = rig.hj, snap = act === 'head' ? Math.sin(Math.PI * clamp((1 - p.actT / .38) * 1.6, 0, 1)) : 0, yj = samp(MV.jumpA, .42, TB); for (let i = 0; i < NB; i++) TQ[i].slerp(TB[i], w); yM = lerp(yM, yj, w); hop = w * .42; set('Spine1', (snap * .75 - (1 - snap) * .28) * w); set('Neck', snap * .35 * w); set('Head', (snap * .5 - .15) * w); fast = act === 'head'; }
+      // 가슴 트래핑: 뜬 공을 받는 순간 가슴을 뒤로 젖히고 두 팔을 벌려 죽인다
+      if (hasBall && !rig.had && lastB.y > .75 && !p.gk) rig.trT = .42; rig.had = hasBall; if (rig.trT > 0) { rig.trT -= dt; const w = Math.sin(Math.PI * clamp(rig.trT / .42, 0, 1)); set('Spine1', -.5 * w); set('Spine', -.2 * w); setArm('L_UpperArm', -.8 * w, .4 * w); setArm('R_UpperArm', .8 * w, -.4 * w); hop = Math.max(hop, .05 * w); }
       if (kw > 0) { const yk = samp(kc, kt / kc.d, TB); for (let i = 0; i < NB; i++) TQ[i].slerp(TB[i], kw); yM = lerp(yM, yk, kw); }
     }
-    const k = rig.fresh ? 1 : 1 - Math.exp(-(low || fast ? 34 : 20) * dt); rig.fresh = false; for (let i = 0; i < NB; i++) rig.mq[i].slerp(TQ[i], k); rig.my += (yM - rig.my) * k;
+    const k = rig.fresh ? 1 : 1 - Math.exp(-(low || fast ? 34 : 20) * dt); rig.fresh = false; for (let i = 0; i < NB; i++) rig.mq[i].slerp(TQ[i], k); rig.my += (yM + hop / 1.15 - rig.my) * k; rig.fl = (rig.fl || 0) + ((flip ? 1 : 0) - (rig.fl || 0)) * Math.min(1, (flip ? 26 : 9) * dt);
     // 차기·뺏기·밀기·두 팔 든 환호는 손으로 만든 동작: 잠깐 섞어 넣었다가 뺀다
     const wantP = act === 'poke' || act === 'push' || (act === 'cheer' && !(p.i & 1)) ? 1 : 0; rig.pw += (wantP - rig.pw) * Math.min(1, (wantP ? 30 : act ? 40 : 12) * dt); let yP = rig.yp || 0;
     if (wantP) {   // 끝난 뒤에는 마지막 손동작 자세에서 녹화 동작으로 스르르 넘어간다
@@ -153,7 +160,7 @@ export async function createLook(cv, onLoad = () => { }) {
     let lk = 0; if (B && !low && act !== 'cheer' && !hasBall) { const a = Math.atan2(B.z - p.z, B.x - p.x) - p.dir; lk = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.15, 1.15) * (sp > 5 ? .45 : .9); }
     rig.lk += (lk - rig.lk) * Math.min(1, 6 * dt); if (Math.abs(rig.lk) > .02) { set('Spine2', 0, 0, -rig.lk * .15); set('Neck', 0, 0, -rig.lk * .3); set('Head', 0, 0, -rig.lk * .5); }
     applyPose(rig, rig.mq); if (rig.pw > .01) for (let i = 0; i < NB; i++) rig.bones[i].quaternion.slerp(rig.pq[i], rig.pw);
-    rig.g.position.set(p.x, lerp(rig.my * 1.15, yP, rig.pw), p.z); rig.g.rotation.y = Math.PI / 2 - p.dir; rig.tilt.rotation.x = low || jumped ? 0 : clamp(rig.ac * .022, -.16, .2); rig.tilt.rotation.z = low ? 0 : clamp(rig.tr * sp * .022, -.3, .3); if (p.gk) rig.tilt.position.set(0, 0, 0);
+    rig.g.position.set(p.x, lerp(rig.my * 1.15, yP, rig.pw), p.z); rig.g.rotation.y = Math.PI / 2 - p.dir + Math.PI * (rig.fl || 0); rig.tilt.rotation.x = low || jumped ? 0 : clamp(rig.ac * .022, -.16, .2); rig.tilt.rotation.z = low ? 0 : clamp(rig.tr * sp * .022, -.3, .3); if (p.gk) rig.tilt.position.set(0, 0, 0);
   }
 
   // ---- 골키퍼 동작: 준비 자세·옆걸음·몸 던지기·일어나기·잡기·굴리기·던지기·차기.

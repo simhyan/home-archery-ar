@@ -69,7 +69,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
 
   function release(p, vx, vy, vz, dirx, dirz) {
     if (B.owner !== p.i) { B.y = Math.max(B.y, BR); } else { B.x = p.x + dirx * .6; B.z = p.z + dirz * .6; B.y = BR; }
-    B.owner = -1; B.vx = vx; B.vy = vy; B.vz = vz; B.last = p.i; B.lastTeam = p.team; p.dir = Math.atan2(dirz, dirx); p.cd = .4; p.act = 'kick'; p.actT = .38; p.held = 0; ev('kick', hyp(vx, vz, vy));
+    B.owner = -1; B.ovr = undefined; B.vx = vx; B.vy = vy; B.vz = vz; B.last = p.i; B.lastTeam = p.team; p.dir = Math.atan2(dirz, dirx); p.cd = .4; p.act = p.gk ? 'kick' : B.y > 1.3 ? 'head' : B.y > .75 && hyp(vx, vz) > 19 ? 'over' : 'kick'; p.actT = .38; p.held = 0; if (p.act === 'over') p.dir += Math.PI; ev('kick', hyp(vx, vz, vy));
   }
   function pickMate(p, dx, dz, lob, free, wide = 0) {
     let best = null, bs = 1e9; const as = ASK(p.team), maxA = wide || (free ? 1.25 : lob ? .62 : as ? as.cone : .75), aw = wide ? 3 : 9;
@@ -231,6 +231,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     p.think -= dt; if (p.think > 0 || p.held < .35 || (human[p.team] && S.ctrl[p.team] === p.i && S.hum[p.team].idle < .75)) return; p.think = A.th * (.7 + rnd() * .6);
     const inBox = Math.abs(p.z) < F.boxW / 2 + 1, range = F.L * .21, clear = lane(p.team, p.x, p.z, gx, clamp(p.z, -F.gw * .35, F.gw * .35));   // clear: 골문까지 길이 비었나
     if (dG < range && inBox && (dG < range * .6 || (clear > 1.6 && rnd() < A.sh) || rnd() < .12 || (near < 2.2 && rnd() < .5))) { shoot(p, 0, .5 + rnd() * .38); return; }
+    if (!S.restart && dG < range * 1.7 && Math.abs(p.z) > F.boxW * .3 && rnd() < .8) { let m = null, md = 1e9; for (const q of team(p.team)) { if (q === p || q.gk) continue; const dq = hyp(gx - q.x, q.z); if (dq < F.boxL + 3 && Math.abs(q.z) < F.boxW * .32 && dq < md) { md = dq; m = q; } } if (m) { lobPass(p, 0, 0, .3, true, m); return; } }   // 측면에서 골문 앞 동료에게 띄워 준다(크로스)
     if (!S.restart && dG > range * .7 && rnd() < .32) { let c = thruPick(p, s, 0, false, true); if (!c || c.adv < .3) { const l = thruPick(p, s, 0, true, true); if (l && l.adv > .55 && l.D > 18) c = l; } if (c && c.adv > .3 && (c.x - p.x) * s > 5) { throughPass(p, s, 0, c.lob ? .5 : 0, true, c); return; } }
     { let best = null, bs = -1e9, lob = false, bf = 0;
       for (const m of team(p.team)) { if (m === p || (m.gk && near > 2)) continue; const d2 = hyp(m.x - p.x, m.z - p.z); if (d2 < 5 || d2 > 55) continue; const ln = lane(p.team, p.x, p.z, m.x, m.z), open = Math.min(8, oppNear(p.team, m.x, m.z)), fw = (m.x - p.x) * s; const sc = fw * .45 + open * 1.1 - (ln < 1.6 ? (d2 > 16 ? 2 : 7) : 0) - d2 * .05 + rnd() * 2 - (m.gk ? 6 : 0); if (sc > bs) { bs = sc; best = m; lob = ln < 1.6 || d2 > 30; bf = fw; } }
@@ -429,7 +430,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
           seek(p, qx, qz, sp, .5); if (m > .12) { const k = Math.min(1, m) / m; p.tx = p.tx * .75 + (I.mx || 0) * k * sp * .25; p.tz = p.tz * .75 + (I.mz || 0) * k * sp * .25; } }
         else if (m > .12) { const k = Math.min(1, m) / m; p.tx = (I.mx || 0) * k * sp; p.tz = (I.mz || 0) * k * sp; } else p.tx = p.tz = 0; }
       else if (hum) p.tx = p.tz = 0;
-      if (p.actT > 0) { p.actT -= dt; if (p.actT <= 0) { if (p.act === 'tackle') { p.act = 'down'; p.actT = .5; } else if (p.act === 'dive') { p.act = 'up'; p.actT = GK.up; } else { p.act = ''; p.actT = 0; } } }
+      if (p.actT > 0) { p.actT -= dt; if (p.actT <= 0) { if (p.act === 'tackle') { p.act = 'down'; p.actT = .5; p.side = 0; } else if (p.act === 'over') { p.act = 'down'; p.actT = 1.2; p.side = 9; } else if (p.act === 'dive') { p.act = 'up'; p.actT = GK.up; } else { p.act = ''; p.actT = 0; } } }
       if (S.phase === 'kickoff') p.tx = p.tz = 0;
       if (p.gk) {   // 골키퍼: 순식간에 미끄러지지 않게 가속에 한계를 두고(13m/s²), 몸을 던진 뒤에는 그대로 날아가 떨어진다
         if (p.act === 'dive') { if (p.actT < p.dT * .56) { const f = Math.exp(-5 * dt); p.vx *= f; p.vz *= f; } }
@@ -438,8 +439,8 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
         if (p.face !== undefined && p.act !== 'kick' && p.act !== 'stun') { let d = p.face - p.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); const w = (p.act === 'dive' ? 12 : 7.5) * dt; p.dir += clamp(d, -w, w); }
       }
       else if (p.act === 'tackle') { p.vx = Math.cos(p.dir) * 9.5; p.vz = Math.sin(p.dir) * 9.5; }
-      else if (p.act === 'down' || p.act === 'stun') { p.vx *= Math.exp(-7 * dt); p.vz *= Math.exp(-7 * dt); }
-      else { const a = Math.min(1, (p.act === 'dive' ? 14 : 8.5) * dt); p.vx += (p.tx - p.vx) * a; p.vz += (p.tz - p.vz) * a; const v = hyp(p.vx, p.vz); if (v > 1 && p.act !== 'dive' && p.act !== 'kick') { let d = Math.atan2(p.vz, p.vx) - p.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); p.dir += d * Math.min(1, 13 * dt); } }
+      else if (p.act === 'down' || p.act === 'stun' || p.act === 'over') { p.vx *= Math.exp(-7 * dt); p.vz *= Math.exp(-7 * dt); }
+      else { const a = Math.min(1, (p.act === 'dive' ? 14 : 8.5) * dt); p.vx += (p.tx - p.vx) * a; p.vz += (p.tz - p.vz) * a; const v = hyp(p.vx, p.vz); if (v > 1 && p.act !== 'dive' && p.act !== 'kick' && p.act !== 'head') { let d = Math.atan2(p.vz, p.vx) - p.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); p.dir += d * Math.min(1, 13 * dt); } }
       p.x += p.vx * dt; p.z += p.vz * dt; p.x = clamp(p.x, -HL - 3, HL + 3); p.z = clamp(p.z, -HW - 3, HW + 3);
     }
     for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const p = P[a], q = P[b], dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz), foe = p.team !== q.team, pk = p.gk && B.owner === p.i, qk = q.gk && B.owner === q.i, R = (pk || qk) && foe ? 2.4 : .7; if (d < R && d > .001) { const k = (R - d) / d * ((pk || qk) && foe ? .2 : 1), wq = pk ? 1 : qk ? 0 : .5, wp = 1 - wq; p.x -= dx * k * wp; p.z -= dz * k * wp; q.x += dx * k * wq; q.z += dz * k * wq; } }
@@ -466,7 +467,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
       if (S.phase === 'play' && !p.gk && !grace && (Math.abs(B.x) > HL || Math.abs(B.z) > HW)) { B.owner = -1; B.vx += fx * 2; B.vz += fz * 2; if (Math.abs(B.x) > HL) overLine(sign(B.x), B.z, B.y); else setDead('in', 1 - B.lastTeam, clamp(B.x, -HL + 1, HL - 1), sign(B.z) * (HW - .3)); }
       return; }
     const px = B.x, pz = B.z, py = B.y;
-    if (B.y > BR + .001 || B.vy > 0) { B.vy -= G * dt; B.y += B.vy * dt; if (B.y < BR) { B.y = BR; S.land = null; if (B.vy < -2) { B.vy *= -.55; B.vx *= .78; B.vz *= .78; ev('bounce', -B.vy); } else B.vy = 0; } }
+    if (B.y > BR + .001 || B.vy > 0) { B.vy -= G * dt; B.y += B.vy * dt; if (B.y < BR) { B.y = BR; S.land = null; B.ovr = undefined; if (B.vy < -2) { B.vy *= -.55; B.vx *= .78; B.vz *= .78; ev('bounce', -B.vy); } else B.vy = 0; } }
     else { const v = hyp(B.vx, B.vz); if (v > 0) { const n = Math.max(0, v - (ROLL + v * .12) * dt) / v; B.vx *= n; B.vz *= n; } }
     B.x += B.vx * dt; B.z += B.vz * dt;
     if (S.phase === 'goal') { const s = sign(B.x); if (Math.abs(B.x) > HL + 1.7) { B.x = s * (HL + 1.7); B.vx *= -.1; B.vz *= .3; } if (Math.abs(B.z) > F.gw / 2 - .2) { B.z = sign(B.z) * (F.gw / 2 - .2); B.vz *= -.2; } if (B.y > F.gh - .3) { B.y = F.gh - .3; B.vy = 0; } B.vx *= Math.exp(-3 * dt); B.vz *= Math.exp(-3 * dt); return; }
@@ -477,21 +478,33 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     if (Math.abs(B.z) > HW) { setDead('in', 1 - B.lastTeam, clamp(B.x, -HL + 1, HL - 1), sign(B.z) * (HW - .3)); return; }
     touch();
   }
-  function own(p) {
+  function own(p) { B.ovr = undefined;
     const prev = B.owner; B.owner = p.i; p.held = 0; B.vy = 0; B.shot = 0; drop(); if (p.gk) { p.hand = gkIn(p); p.wait = .85 + rnd() * .5; p.plan = null; }
     if (human[p.team] && !p.gk) S.ctrl[p.team] = p.i;
     const o = 1 - p.team; if (human[o] && S.hum[o].sw <= 0 && !p.gk) { const c = P[S.ctrl[o]], n = nearest(o, p.x, p.z, -1); if (n !== c && hyp(c.x - p.x, c.z - p.z) > 11) { S.ctrl[o] = n.i; S.hum[o].sw = .8; } }
     return prev;
   }
+  // 뜬 공 바로 치기(컴퓨터가 뛰는 선수): 머리 높이로 오는 공은 헤딩으로 골문·동료·앞쪽에 보내고, 골문 앞에서 가슴 높이로 떨어지는 동료의 공은 가끔 오버헤드킥으로 찬다
+  function aerial() {
+    if (B.y < .8 || B.y > 2.25 || B.vy > 1.5 || S.phase !== 'play') return false; const high = B.y > 1.5; let p = null, bd = 1.05;
+    for (const q of P) { if (q.gk || q.cd > 0 || q.act || isCtrl(q)) continue; const d = hyp(q.x - B.x, q.z - B.z); if (d < bd) { bd = d; p = q; } } if (!p) return false;
+    for (const q of team(1 - p.team)) if (isCtrl(q) && hyp(q.x - B.x, q.z - B.z) < bd + .3) return false;   // 사람이 조종하는 상대가 더 가깝거나 비슷하면 가로채지 않는다
+    const s = sg(p.team), dG = hyp(s * HL - p.x, p.z), front = dG < F.boxL + 3 && Math.abs(p.z) < F.boxW / 2;
+    if (!high) { if (!front || B.vy >= 0 || B.last === p.i) return false; if (B.ovr === undefined) { B.ovr = rnd() < .65 ? p.i : -1; } if (B.ovr !== p.i || B.y > 1.22) return false; shoot(p, 0, .55 + rnd() * .25); return true; }
+    if (front) { shoot(p, 0, .1 + rnd() * .15); return true; }
+    let m = null, md = 1e9; for (const q of team(p.team)) { if (q === p || q.gk) continue; const fx = (q.x - p.x) * s, d = hyp(q.x - p.x, q.z - p.z); if (fx > 2 && d > 5 && d < 24 && d < md && lane(p.team, p.x, p.z, q.x, q.z) > 1.5) { md = d; m = q; } }
+    const own3 = -s * p.x > HL * .35, tx = m && !own3 ? m.x - p.x : s * 10, tz = m && !own3 ? m.z - p.z : sign(p.z || 1) * 4, d = hyp(tx, tz), sp = own3 ? 16 : clamp(7 + d * .5, 9, 15), t = d / sp;
+    drop(); release(p, tx / d * sp, own3 ? 6 : clamp((.3 - B.y + .5 * G * t * t) / t, -2, 6), tz / d * sp, tx / d, tz / d); if (m && !own3) give(p, m); return true;
+  }
   function touch() {
-    if (B.owner >= 0) return; let best = null, bd = 1e9; const v = hyp(B.vx, B.vz, B.vy);
+    if (B.owner >= 0) return; if (aerial()) return; let best = null, bd = 1e9; const v = hyp(B.vx, B.vz, B.vy);
     // 사람 편이 찬 패스는 상대 컴퓨터가 끊기 어렵다(난이도가 낮을수록, 공이 빠를수록). 받을 사람은 조금 넉넉하게 받는다
     const as = S.recv >= 0 && B.lastTeam === P[S.recv].team ? S.as : null, cut = as ? .95 * as.ic * (1 - clamp((v - 9) / 26, 0, .3)) : .95;
     for (const p of P) {
       if (p.cd > 0 || p.act === 'down' || p.act === 'stun' || p.act === 'cheer') continue;
       const d = hyp(p.x - B.x, p.z - B.z);
       if (p.gk && gkIn(p)) { if (gkTouch(p) && d < bd) { bd = d; best = p; } continue; }
-      if (B.y > 1.5) continue; if (d < (p.act === 'tackle' ? 1.3 : p.act === 'poke' ? 1.2 : p.i === S.recv ? 1.15 : as && p.team !== B.lastTeam && !isCtrl(p) ? cut : .95) && d < bd) { bd = d; best = p; }
+      if (B.y > 1.5 || (B.ovr === p.i && B.y > .8)) continue; if (d < (p.act === 'tackle' ? 1.3 : p.act === 'poke' ? 1.2 : p.i === S.recv ? 1.15 : as && p.team !== B.lastTeam && !isCtrl(p) ? cut : .95) && d < bd) { bd = d; best = p; }
     }
     if (!best) return; const p = best, rel = hyp(B.vx - p.vx, B.vz - p.vz, B.vy);
     if (p.gk && gkIn(p)) { keeperGets(p, rel); return; }
@@ -552,7 +565,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
 }
 
 // 다른 폰으로 보낼 만큼만 줄인 모습
-export const ACT = ['', 'kick', 'tackle', 'down', 'stun', 'dive', 'cheer', 'push', 'poke', 'up', 'jump', 'catch', 'roll', 'throw', 'punt', 'block'];
+export const ACT = ['', 'kick', 'tackle', 'down', 'stun', 'dive', 'cheer', 'push', 'poke', 'up', 'jump', 'catch', 'roll', 'throw', 'punt', 'block', 'head', 'over'];
 const PH = ['kickoff', 'play', 'goal', 'dead', 'half', 'end'];
 const r2 = v => Math.round(v * 100) / 100;
 export function pack(S) {
