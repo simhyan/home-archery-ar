@@ -2,7 +2,7 @@
 // 그리는 순서: ① 카메라 영상 ② 사람보다 먼 3D(그림자 포함) ③ 사람만 오려 덮기 ④ 사람보다 가까운 3D
 import * as T from './lib/three.module.js';
 import { openCamera } from './pose.js';
-import { edgeUniforms, manFrag, ManEdge } from './manedge.js?v=14';
+import { edgeUniforms, manFrag, ManEdge } from './manedge.js?v=15';
 const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21', Q = new URLSearchParams(location.search);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, damp = (dt, tau) => 1 - Math.exp(-dt / tau);
 const V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -78,7 +78,7 @@ const SPACE = `uniform sampler2D plt,pls; uniform vec4 plm,plq,plj; vec4 plate(s
   float fb(vec2 p){ return texture2D(nz,p*.0625).g; }
   vec3 stars(vec3 d){ float c=cos(.55),q=sin(.55); vec3 e=vec3(d.x*c+d.y*q,-d.x*q+d.y*c,d.z); c=cos(.2);q=sin(.2); e=vec3(e.x,e.y*c+e.z*q,-e.y*q+e.z*c); vec2 a=vec2(atan(e.x,-e.z),asin(clamp(e.y,-1.,1.)));
     vec3 m=texture2D(sky,vec2(.5+a.x/6.2832,.5+a.y/3.1416)).rgb; float n=fb(a*2.6+4.), n2=fb(a*3.7+11.), band=exp(-a.y*a.y*5.);
-    vec3 col=mix(vec3(.006,.008,.020),vec3(.018,.016,.045),smoothstep(.55,-.1,d.y))+pow(m,vec3(.95))*1.7; col+=vec3(.42,.20,.62)*pow(n,2.2)*band*.18+vec3(.05,.30,.55)*pow(n2,2.4)*(.35+band)*.20;
+    vec3 col=mix(vec3(.003,.005,.014),vec3(.010,.012,.034),smoothstep(.55,-.1,d.y))+pow(m*vec3(1.,.97,1.02),vec3(1.32))*.62; col+=vec3(.42,.20,.62)*pow(n,2.2)*band*.04+vec3(.05,.30,.55)*pow(n2,2.4)*(.35+band)*.11;
     vec2 g=a*vec2(46.,46.), i=floor(g), f=fract(g)-.5; float h=hh(i); vec2 o=(vec2(hh(i+3.1),hh(i+8.7))-.5)*.7; float r=length(f-o), z=step(.86,h)*(h-.86)/.14; float tw=.72+.28*sin(tm*(1.+h*3.)+h*90.);
     col+=mix(vec3(.7,.85,1.),vec3(1.,.86,.66),hh(i+5.))*(exp(-r*r*900.)*1.5+exp(-r*r*70.)*.16)*z*tw;
     for(int j=0;j<2;j++){ float T_=tm*.17+float(j)*.47, id=floor(T_)+float(j)*37., v=fract(T_)/.2; if(v<1.){ vec2 b=vec2(atan(d.x,-d.z),d.y), w=normalize(vec2(-.95,-.16-.12*hh(vec2(id,2.)))), o=vec2(hh(vec2(id,5.))*1.1-.1,.19+.12*hh(vec2(id,9.)))+w*v*.62, q=b-o; float l=dot(q,-w), p=length(q+w*l); col+=vec3(.85,.93,1.)*step(0.,l)*step(l,.4)*exp(-l*11.)*exp(-p*p*max(9e4-l*2e5,1e4))*smoothstep(0.,.15,v)*smoothstep(1.,.7,v)*1.5; } } // 가끔 떨어지는 별똥별
@@ -92,7 +92,7 @@ const SPACE = `uniform sampler2D plt,pls; uniform vec4 plm,plq,plj; vec4 plate(s
     if(d.y<-.004){ vec3 P=d*min(view.w/-d.y,60.); float D=length(P), sh=manSh(P); c*=mix(vec3(1.),vec3(.44,.52,.58),sh); c+=c*(ca(P.xz)-.26)*.46*exp(-D*.15)*(1.-.75*sh)*smoothstep(.02,-.12,sl); } // 바닥에 움직이는 물결빛
     if(sl>.0){ vec2 p=vec2(ax,1.)/max(sl,.02)*.55; c+=vec3(.5,.82,.86)*(ca(p*.32)-.2)*smoothstep(.10,.34,sl)*.10; }
     float a=(s.x-.32)*view.y/(1.75-s.y), y=clamp(s.y,0.,1.), r=texture2D(cau,vec2(a*.42+tm*.004,.31+tm*.006)).r*.6+texture2D(cau,vec2(a*.21-tm*.005,.77)).r*.6+.25*sin(a*17.+tm*.35)*sin(a*29.-tm*.27); c+=vec3(.5,.88,.86)*(max(0.,r-.12)*pow(y,1.6)*.17+(exp(-pow((a-.18-.03*sin(tm*.13))*9.,2.))+.7*exp(-pow((a+.34+.03*sin(tm*.11))*7.,2.)))*pow(y,1.3)*.045); return c; }
-  vec3 dive2(vec3 c,vec2 s){ if(wet<.01) return c; float e=edge(s), in_=smoothstep(e+.0025,e-.0025,s.y), m=open>.5?1.:smoothstep(0.,.35,far*1.75-length((s-vec2(.5,.42))*vec2(view.y,1.))); vec3 a=vec3(0.); if(m<.999) a=sea(c,s); if(m>.001) a=mix(a,wide(s),m); c=mix(c,mix(grd(a),a,m),in_*wet); float l=(1.-smoothstep(0.,.009,abs(s.y-e)))+.35*(1.-smoothstep(0.,.05,e-s.y))*step(s.y,e); return c+vec3(.65,.95,1.)*l*.55*wet*step(lvl,1.06); }
+  vec3 dive2(vec3 c,vec2 s){ if(wet<.01) return c; float e=edge(s), in_=smoothstep(e+.0025,e-.0025,s.y), m=open>.5?1.:smoothstep(0.,.35,far*1.75-length((s-vec2(.5,.42))*vec2(view.y,1.))); if(m<.999){ vec2 q_=(s-.5)*2.*view.x*vec2(view.y,1.); float cp_=cos(view.z), sp_=sin(view.z), A_=max(q_.y*sp_+cp_,.05), ax_=q_.x/A_, sl_=(q_.y*cp_-sp_)/A_+hor.x; m=max(m,smoothstep(.05,-.05,sl_+.115-.42*smoothstep(.42,.95,abs(ax_))+.022*sin(ax_*9.+1.)+.012*sin(ax_*23.))); } /* 바닥과 양옆 산호는 물이 차오를 때부터 보인다 */ vec3 a=vec3(0.); if(m<.999) a=sea(c,s); if(m>.001) a=mix(a,wide(s),m); c=mix(c,mix(grd(a),a,m),in_*wet); float l=(1.-smoothstep(0.,.009,abs(s.y-e)))+.35*(1.-smoothstep(0.,.05,e-s.y))*step(s.y,e); return c+vec3(.65,.95,1.)*l*.55*wet*step(lvl,1.06); }
   float crater(vec2 p){ return texture2D(nz,p*.125).b*2.-1.; }
   vec2 pit(vec2 p){ return texture2D(pits,vec2(p.x*.0625+.5,-p.y*.0833)).rg; } // 높이(m), 음영
   float nearPit(vec2 p){ return texture2D(pits,vec2(p.x*.0625+.5,-p.y*.0833)).b; } // 분화구 둘레 1m 안인가. 아니면 더듬지 않는다
@@ -240,7 +240,7 @@ const shiny = []; let envNow = null; export const ownEnv = (m, k) => { m.userDat
 export function studioLight(rgb = [0.55, 0.62, 0.5]) { const p = new Uint8ClampedArray(32 * 18 * 4); for (let i = 0; i < 576; i++) { const y = (i / 32 | 0) / 17, k = 1.25 - y * 0.85; for (let c = 0; c < 3; c++) p[i * 4 + c] = 255 * rgb[c] * k; } last = null; readLight(p, performance.now(), true); }
 const SEAC = new T.Color(0.74, 0.98, 1), SUNC = [new T.Color(1, 0.97, 0.92), new T.Color(1, 0.86, 0.66), new T.Color(1, 0.94, 0.82)]; function lightStep(dt) {
   const t = damp(dt, 0.6), P = body.have ? V3(body.x * 0.5, 0, -body.z - (space.on ? 1.4 : 0.4)) : V3(0, 0, -3.6); sun.target.position.lerp(P, t); sun.position.copy(sun.target.position).addScaledVector(light.dir, 10); const R = space.on ? 6.8 : 4.2, c = sun.shadow.camera; if (c.right !== R) { c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); }
-  sun.intensity = lerp(sun.intensity, 2.6 * light.strength * clamp(light.lum * 3.2, 0.5, 1.2) * sunOf()[2], t); scene.environmentIntensity = lerp(scene.environmentIntensity, sunOf()[1], t); sun.shadow.radius = sunOf()[3]; rimStep(t); rough_.value.fromArray(ROUGH[worldNow()] || ROUGH.dino); fine.value = power.lv ? 6 : 12; sun.color.lerp(water.on ? SEAC : space.on ? SUNC[space.kind] : light.warm, t); floor.material.opacity = water.on ? 0.58 : space.moon ? 0.76 : space.on ? (space.kind === 1 ? 0.66 : 0.62) : 0.46;
+  sun.intensity = lerp(sun.intensity, 2.6 * light.strength * clamp(light.lum * 3.2, 0.5, 1.2) * sunOf()[2], t); scene.environmentIntensity = lerp(scene.environmentIntensity, sunOf()[1], t); sun.shadow.radius = sunOf()[3]; rimStep(t); rough_.value.fromArray(ROUGH[worldNow()] || ROUGH.dino); fine.value = power.lv ? 6 : 12; sun.color.lerp(water.on ? SEAC : space.on ? SUNC[space.kind] : light.warm, t); floor.material.opacity = water.on ? 0.44 : space.moon ? 0.76 : space.on ? (space.kind === 1 ? 0.66 : 0.78) : 0.46;
 }
 
 // ───────── 카메라와 일꾼 ─────────

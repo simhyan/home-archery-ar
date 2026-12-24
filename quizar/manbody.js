@@ -3,7 +3,7 @@
 //            ③ 몸의 어느 쪽이 해를 보는지(면의 방향)를 작은 그림에 담아, manedge.js가 사람에게 그 세계의 빛을 입히게 한다
 // 거실이 그대로 보이는 공룡 월드에서는 사람의 빛은 그대로 두고, 숲에서 드는 해가 만드는 그림자와 발밑 그늘만 더한다. 몸 좌표는 기기 안에서만 쓰고 저장하거나 보내지 않는다.
 import { T, V3, scene, renderer, camera, body, pair, cal, power, standing } from './ar.js';
-import { edgeUniforms } from './manedge.js?v=14';
+import { edgeUniforms } from './manedge.js?v=15';
 
 const RAD = 8, TR = 14; // 팔다리 둘레, 몸통 둘레의 점 수
 // 팔다리: [시작 관절, 끝 관절, 시작 굵기, 끝 굵기](어른 키 1.7m의 m). 뒤에서 몸통 길이에 맞춰 늘이고 줄인다

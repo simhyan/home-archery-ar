@@ -29,7 +29,7 @@ export const WORLD = {
 export const RELIT = {
   dino:   { A: [1, 1, 1], G: [1, 1, 1], S: [0, 0, 0], T: [-0.2, 0.8], H: [0, 0, 0, 0], C: 0 },
   sea:    { A: [0.44, 0.86, 0.96], G: [0.28, 0.56, 0.62], S: [0.62, 0.98, 0.94], T: [-0.20, 0.90], H: [0.06, 0.45, 0.58, 0.17], C: 0.16 },
-  moon:   { A: [0.20, 0.21, 0.27], G: [0.40, 0.40, 0.41], S: [2.70, 2.72, 2.68], T: [-0.12, 0.80], H: [0, 0, 0, 0], C: 0.24, X: 0.70 },
+  moon:   { F: 0.28, A: [0.16, 0.17, 0.22], G: [0.33, 0.33, 0.34], S: [3.10, 3.12, 3.06], T: [-0.03, 0.68], H: [0, 0, 0, 0], C: 0.24, X: 0.70 },
   animal: { A: [0.36, 0.38, 0.44], G: [0.66, 0.46, 0.28], S: [3.05, 2.30, 1.42], T: [-0.36, 0.78], H: [0.93, 0.84, 0.70, 0.02], C: 0.23 },
   magic:  { X: 0.90, A: [0.36, 0.43, 0.36], G: [0.38, 0.42, 0.26], S: [2.80, 2.40, 1.45], T: [-0.34, 0.80], H: [0.80, 0.86, 0.62, 0.04], C: 0.23 },
 };
@@ -47,13 +47,13 @@ export const edgeUniforms = {
   eT: { value: new T.Vector4(1, 1, 1, 0) }, eG: { value: 0 }, eX: { value: 1 }, // 사람에 곱하는 색과 해 쪽 명암, 대비
   eP: { value: new T.Vector2(1 / 1280, 1 / 720) }, // 카메라 영상 한 점의 크기
   nB: { value: null }, nK: { value: 0 }, // 몸 면의 방향을 담은 작은 그림(manbody.js), 있는지
-  mA: { value: new T.Vector3(1, 1, 1) }, mG: { value: new T.Vector3(1, 1, 1) }, mS: { value: new T.Vector3(0, 0, 0) }, mD: { value: new T.Vector3(0, 1, 0) }, mT: { value: new T.Vector3(-.2, .8, 0) }, mH: { value: new T.Vector4(0, 0, 0, 0) }, eF: { value: [new T.Vector3(-9, 0, .1), new T.Vector3(-9, 0, .1)] }, eB: { value: [0, 0, 0, 0].map(() => new T.Vector4(-9, 0, .1, 0)) }, // eB: 두 사람 네 발의 화면 자리, 크기, 세기(땅에서 떨어지면 0).
+  mA: { value: new T.Vector3(1, 1, 1) }, mG: { value: new T.Vector3(1, 1, 1) }, mS: { value: new T.Vector3(0, 0, 0) }, mD: { value: new T.Vector3(0, 1, 0) }, mT: { value: new T.Vector3(-.2, .8, 0) }, mF: { value: .16 }, mH: { value: new T.Vector4(0, 0, 0, 0) }, eF: { value: [new T.Vector3(-9, 0, .1), new T.Vector3(-9, 0, .1)] }, eB: { value: [0, 0, 0, 0].map(() => new T.Vector4(-9, 0, .1, 0)) }, // eB: 두 사람 네 발의 화면 자리, 크기, 세기(땅에서 떨어지면 0).
   // 얼굴 자리와 크기, 하늘 빛, 땅에서 되비친 빛, 해, 해 방향, 밝고 어두운 경계의 너비와 세기, 공기 색
 };
 // 사람 영역 그림은 가로 512점뿐이라 신발·손가락·머리카락에서 2~4점씩 틀린다. 그래서 경계에서는 색을 믿는다:
 // 확실한 안쪽의 색 F와 확실한 바깥의 색 B를 둘레에서 모아 두고, 이 점의 색이 둘 사이 어디쯤인지(p)를 재면 그것이 곧 "사람이 덮은 만큼"이다.
 // manMat의 fragmentShader를 통째로 대신한다. LIFT와 SEA는 ar.js에 있는 글을 그대로 받는다.
-export const manFrag = (LIFT, SEA) => `varying vec2 u,s; uniform sampler2D map,mask,wld,tF,tB;` + LIFT + SEA + ` uniform vec2 px,eR,eD,eP; uniform float dim; uniform vec4 eA,eK,eT,mH; uniform float eG,nK,eX; uniform sampler2D nB; uniform vec3 mA,mG,mS,mD,mT,eF[2]; uniform vec4 eB[4];
+export const manFrag = (LIFT, SEA) => `varying vec2 u,s; uniform sampler2D map,mask,wld,tF,tB;` + LIFT + SEA + ` uniform vec2 px,eR,eD,eP; uniform float dim; uniform vec4 eA,eK,eT,mH; uniform float eG,nK,eX,mF; uniform sampler2D nB; uniform vec3 mA,mG,mS,mD,mT,eF[2]; uniform vec4 eB[4];
   vec4 near(sampler2D t,vec2 q){ return textureLod(t,q,0.)+textureLod(t,q,1.)*.35+textureLod(t,q,2.)*.10+textureLod(t,q,3.)*.03; }
   void main(){
     float m=texture2D(mask,u).r, lo=m, hi=m, s_; vec2 o[8]; o[0]=vec2(1.,0.);o[1]=vec2(-1.,0.);o[2]=vec2(0.,1.);o[3]=vec2(0.,-1.);o[4]=vec2(.7,.7);o[5]=vec2(-.7,.7);o[6]=vec2(.7,-.7);o[7]=vec2(-.7,-.7);
@@ -73,7 +73,7 @@ export const manFrag = (LIFT, SEA) => `varying vec2 u,s; uniform sampler2D map,m
       float n=length(N); N/=max(n,1e-3); rim=(1.-smoothstep(eR.x,eR.y,M))*smoothstep(.6,2.4,n)*band;
     } else al=smoothstep(.36,.66,m);
     if(nK>.5&&al>.004){ float g_=textureLod(nB,s,3.).a+textureLod(nB,s,4.5).a*.6; al*=max(smoothstep(.002,.03,g_),smoothstep(.22,.42,textureLod(tF,u,4.).a)); } // 몸에서 멀리 떨어진 작은 조각은 잘못 찾은 것이다. 큰 덩어리(함께 있는 사람)는 남긴다
-    if(al<.004) discard; c=up(c); vec3 n_=vec3(0.,0.,1.); float nk=0., fw_=0.; if(nK>.5){ vec4 q_=textureLod(nB,s,1.2)+textureLod(nB,s,2.4)*.10+textureLod(nB,s,4.2)*.01; if(q_.a>.0003){ n_=normalize(q_.rgb/q_.a*2.-1.); nk=mT.z; float wf=0., wh=0.; for(int i=0;i<4;i++) if(eB[i].x>-1.) wf=max(wf,smoothstep(2.6,.9,length((s-eB[i].xy-vec2(0.,eB[i].z*.7))*vec2(view.y,1.))/max(eB[i].z,.001))); for(int i=0;i<2;i++) wh=max(wh,smoothstep(1.35,.65,length((s-eF[i].xy)*vec2(view.y,1.))/eF[i].z)); n_=normalize(mix(n_,vec3(n_.x*.45,.22,.86),wf*.92)); n_=normalize(mix(n_,vec3(n_.x*.16,.32,.90),wh*.90)); fw_=wh; } }
+    if(al<.004) discard; c=up(c); vec3 n_=vec3(0.,0.,1.); float nk=0., fw_=0.; if(nK>.5){ vec4 q_=textureLod(nB,s,1.2)+textureLod(nB,s,2.4)*.10+textureLod(nB,s,4.2)*.01; if(q_.a>.0003){ n_=normalize(q_.rgb/q_.a*2.-1.); nk=mT.z; float wf=0., wh=0.; for(int i=0;i<4;i++) if(eB[i].x>-1.) wf=max(wf,smoothstep(2.6,.9,length((s-eB[i].xy-vec2(0.,eB[i].z*.7))*vec2(view.y,1.))/max(eB[i].z,.001))); for(int i=0;i<2;i++) wh=max(wh,smoothstep(1.35,.65,length((s-eF[i].xy)*vec2(view.y,1.))/eF[i].z)); n_=normalize(mix(n_,vec3(n_.x*.45,.22,.86),wf*.92)); n_=normalize(mix(n_,vec3(n_.x*mF,.32,.90),wh*.90)); fw_=wh; } }
     if(wet>.01){ float in_=smoothstep(edge(s)+.0025,edge(s)-.0025,s.y)*wet, w_=mix(.2*(.35+.65*s.y),.62*(.12+.88*smoothstep(-.15,.75,n_.y)),nk); float fc=1.; for(int i=0;i<2;i++) fc*=1.-.9*smoothstep(1.,.55,length((s-eF[i].xy)*vec2(view.y,1.))/eF[i].z); float cs=ca((s-.5)*vec2(view.y,1.)*2.2); cs=cs/(1.+cs*1.5); c=mix(c,c*mix(vec3(.84,.98,1.02),vec3(1.),nk)+c*cs*vec3(.75,1.,.95)*w_*1.25*fc,in_); } // 물결 빛은 위를 보는 면에 내려앉는다
     if(nk>.002){ // 이 세계의 빛: 하늘 빛과 땅에서 되비친 빛, 해가 보이는 쪽의 햇빛을 면의 방향대로 곱한다(얼굴과 몸의 모양은 그대로다)
       vec3 e_=clamp((c-.02)/.98,0.,1.); e_=mix(e_,e_*e_*(3.-2.*e_),eG); vec3 l_=pow(e_,vec3(2.2)); float ot_=0., oc_=0.; for(int i=1;i<9;i++){ float a_=smoothstep(.05,.95,textureLod(nB,s+eD*vec2(1./view.y,1.)*.022*float(i),2.6).a); ot_=max(ot_,1.-a_); oc_+=ot_*a_*.34; } oc_=smoothstep(0.,1.,oc_)*nk*(1.-fw_); float d_=smoothstep(mT.x,mT.y,dot(n_,mD))*(1.-.30*oc_); vec3 m_=mix(mG,mA,n_.y*.5+.5)+mS*d_; m_/=1.+max(0.,dot(m_,vec3(.3,.6,.1))-1.10)*.45; l_*=mix(vec3(1.),m_,nk); l_=mix(vec3(dot(l_,vec3(.25,.65,.10))),l_,mix(1.,eX,nk)); { float fr_=pow(1.-clamp(n_.z,0.,1.),.85), sd_=smoothstep(.02,.70,dot(n_.xy,eD)); l_+=(l_*2.2+.035)*eK.rgb*eK.a*2.3*fr_*sd_*nk*(1.-fw_*.94)*(1.-oc_); } vec3 h_=max(l_-.62,0.); l_=min(l_,.62)+h_/(1.+h_*2.6); c=pow(l_,vec3(.4545)); c=mix(c,mH.rgb,mH.a*nk);
@@ -112,7 +112,7 @@ export class ManEdge {
     if (world !== this.key) { this.key = world; this.n = 0; }
     S.wrap += (wrap - S.wrap) * t; S.k += (k - S.k) * t; S.c.lerp(this.to.fromArray(P.c), t); if (!every) S.wrap = 0;
     { const q = off || OFF === 'clean' ? 0 : TUNE.tone * (world === 'dino' ? 1 : clamp(open, 0, 1)); S.t.lerp(this.to.set(1 + (P.t[0] - 1) * q, 1 + (P.t[1] - 1) * q, 1 + (P.t[2] - 1) * q), t); S.s += (P.s * q - S.s) * t; S.g += (P.g * q - S.g) * t; E.eT.value.set(S.t.x, S.t.y, S.t.z, S.s); E.eG.value = S.g;
-      const R = RELIT[world] || RELIT.dino, u = this.lit ? t : 1; this.lit = true; E.mA.value.lerp(this.to.fromArray(R.A), u); E.mG.value.lerp(this.to.fromArray(R.G), u); E.mS.value.lerp(this.to.fromArray(R.S), u); E.mD.value.copy(sun); S.m += ((world === 'dino' ? 0 : q) - S.m) * t; E.eX.value += ((R.X ?? 1) - E.eX.value) * u; E.mT.value.set(R.T[0], R.T[1], S.m); E.mH.value.set(...R.H); if (E.nK.value > 0.5) E.eG.value = R.C * q; }
+      const R = RELIT[world] || RELIT.dino, u = this.lit ? t : 1; this.lit = true; E.mA.value.lerp(this.to.fromArray(R.A), u); E.mG.value.lerp(this.to.fromArray(R.G), u); E.mS.value.lerp(this.to.fromArray(R.S), u); E.mD.value.copy(sun); S.m += ((world === 'dino' ? 0 : q) - S.m) * t; E.eX.value += ((R.X ?? 1) - E.eX.value) * u; E.mT.value.set(R.T[0], R.T[1], S.m); E.mF.value += ((R.F ?? .16) - E.mF.value) * u; /* 얼굴에 옆빛이 드는 정도 */ E.mH.value.set(...R.H); if (E.nK.value > 0.5) E.eG.value = R.C * q; }
     if (S.wrap > 0.002 || wrap > 0) { if (this.n <= 0) { this.draw(); this.n = amt < 1 ? Math.min(3, every) : every; } this.n--; }
     // 해의 방향을 화면 위의 방향으로 바꾼다. 해가 카메라 쪽에 있으면 테두리 빛은 약해진다
     const v = this.v.copy(sun).applyQuaternion(this.q.copy(camera.quaternion).invert()), len = Math.hypot(v.x, v.y); if (len > 0.05) E.eD.value.set(v.x / len, v.y / len);

@@ -1,6 +1,6 @@
 // 말 한 마리: 몸매 바꾸기, 갈기와 꼬리, 눈, 윤기, 걸음걸이
 import * as THREE from 'three';
-import {initBake,bakeCoat,rngOf,lin} from './ucoat.js';
+import {initBake,warmBake,bakeCoat,rngOf,lin} from './ucoat.js';
 export {rngOf};
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)},V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 let D=null,furTex=null,musTex=null,blobT=null,HT=null,eyeTex=null;
@@ -22,7 +22,7 @@ export async function loadHorse(r,base='a/'){
  for(let i=0;i<D.n;i++){const x=Math.abs(D.P0[i*3]),y=D.P0[i*3+1],z=D.P0[i*3+2],lat=ss(.05,.2,x);M[i*4]=Math.exp(-(((z+.22)/.30)**2))*ss(.95,1.1,y)*ss(1.66,1.4,y)*(.35+.65*lat);M[i*4+1]=bl(x,y,z,.24,1.22,.42,.22)+.6*bl(x,y,z,.18,1.1,.6,.16);M[i*4+2]=bl(x,y,z,.1,1.0,-.2,.30);M[i*4+3]=bl(x,y,z,.26,1.25,-.80,.27);M2[i*2]=bl(x,y,z,.06,1.56,1.36,.035);M2[i*2+1]=ss(2.055,2.085,y+(x-.06)*.25)*ss(.028,.045,x)*ss(1.03,1.07,z)}
  const TL=new THREE.TextureLoader();musTex?.dispose();furTex?.dispose();musTex=await twice(()=>TL.loadAsync(base+'tex/mus.webp'));musTex.anisotropy=8;
  furTex=await twice(()=>new THREE.TextureLoader().loadAsync(base+'tex/fur.webp'));furTex.wrapS=furTex.wrapT=THREE.RepeatWrapping;furTex.anisotropy=4;
- initBake(r,{...D,P:D.P0,N:D.N0});makeTex()}
+ initBake(r,{...D,P:D.P0,N:D.N0});await warmBake();makeTex()}
 
 /* ---------- 몸매 ---------- */
 export const SHAPE={h:1.56,leg:1,legL:1,barrel:1,belly:1,neckT:1,arch:0,neckL:1,head:1,dish:0,muzzle:1,croup:1,chest:1,mane:.5,wave:.2,dens:1,tail:.8,feather:0,tailUp:0,young:0};
@@ -66,7 +66,7 @@ function coatMaterial(rt,c,young,live,shell){const m=new THREE.MeshStandardMater
     #ifdef SHELL
     {float d=texture2D(fur,vF*6.1+vec2(.37,.11)).g+(texture2D(fur,vF*2.3).g-.5)*.5;float th=mix(.42,.80,uH);diffuseColor.a=smoothstep(th-.03,th+.05,d)*step(.3,vFu);if(diffuseColor.a<.3)discard;}
     #endif
-    vec3 c0=tx.rgb*tx.rgb;c0=mix(vec3(dot(c0,vec3(.3,.55,.15))),c0,.84-.22*smoothstep(.5,.9,(c0.r-c0.g)/(c0.r+.01)));c0=max(c0,vec3(.0105,.0092,.0085));float dk=1.-smoothstep(.01,.05,c0.r);vec3 N00=normalize(vNormal);c0*=mix(vec3(1.),vec3(1.42,1.40,1.46),smoothstep(.16,.34,c0.r)*(1.-smoothstep(.3,.6,uSat))*(1.-smoothstep(.5,.8,c0.b)));c0*=mix(vec3(1.),vec3(.80,.74,.70),smoothstep(-.1,.9,(vec4(N00,0.)*viewMatrix).y)*.75);{ float mt_=texture2D(fur,vF*.23+.1).g*.55+texture2D(fur,vF*.085+.4).g*.45, un_=(vec4(N00,0.)*viewMatrix).y; c0*=mix(.76,1.06,smoothstep(.34,.60,mt_)); c0*=mix(vec3(.60,.56,.56),vec3(1.),smoothstep(-.75,.45,un_)); } diffuseColor.rgb=c0*(1.+fd*.95)*(1.+uH*.10)*mix(.10,1.,smoothstep(.22,.43,vAO));float gloss=(tx.a-.25)/.75*uGl;`)
+    vec3 c0=tx.rgb*tx.rgb;c0=mix(vec3(dot(c0,vec3(.3,.55,.15))),c0,.84-.22*smoothstep(.5,.9,(c0.r-c0.g)/(c0.r+.01)));c0=max(c0,vec3(.0105,.0092,.0085));float dk=1.-smoothstep(.01,.05,c0.r);vec3 N00=normalize(vNormal);c0*=mix(vec3(1.),vec3(1.42,1.40,1.46),smoothstep(.16,.34,c0.r)*(1.-smoothstep(.3,.6,uSat))*(1.-smoothstep(.5,.8,c0.b)));c0*=mix(vec3(1.),vec3(.80,.74,.70),smoothstep(-.1,.9,(vec4(N00,0.)*viewMatrix).y)*.75);{ float mt_=texture2D(fur,vF*.23+.1).g*.55+texture2D(fur,vF*.085+.4).g*.45, un_=(vec4(N00,0.)*viewMatrix).y; c0*=mix(.93,1.05,smoothstep(.34,.60,mt_)); c0*=mix(vec3(.60,.56,.56),vec3(1.),smoothstep(-.75,.45,un_)); } diffuseColor.rgb=min(c0*vec3(1.24,1.08,1.20),vec3(.94))*(1.+fd*.55)*(1.+uH*.10)*mix(.10,1.,smoothstep(.22,.43,vAO));float gloss=(tx.a-.25)/.75*uGl;`)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(.95,mix(.78,.56,uSat),gloss)-fd*.30,.42,1.);')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=uSat*uSat*.28*uSheen*gloss;')
    .replace('#include <normal_fragment_maps>',`vec3 N0=normal;{vec3 dn=(texture2D(mus,vMapUv).rgb*255.-128.)/127.*.8;normal=normalize(normal+(vA*dn.x+vB*dn.y+vC*dn.z)*uMus*.62*(1.-.5*vHd));

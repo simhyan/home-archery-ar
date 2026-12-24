@@ -68,6 +68,7 @@ export function initBake(renderer,D){R=renderer;
  dil=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,blending:THREE.NoBlending,uniforms:{t:{value:null},px:{value:new THREE.Vector2}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`varying vec2 u;uniform sampler2D t;uniform vec2 px;void main(){vec4 c=texture2D(t,u);if(c.a<.2){for(float r=1.;r<13.;r+=2.){vec4 s=vec4(0.);for(float a=0.;a<6.28;a+=.785){vec4 k=texture2D(t,u+vec2(cos(a),sin(a))*r*px);if(k.a>.2)s+=vec4(k.rgb,1.);}if(s.a>.5){c=vec4(s.rgb/s.a,.6);break;}}}gl_FragColor=c;}`});
  dilScene=new THREE.Scene();const Q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),dil);Q.frustumCulled=false;dilScene.add(Q)}
+export async function warmBake(){const a=new THREE.WebGLRenderTarget(4,4,{depthBuffer:false}),t=R.getRenderTarget();R.setRenderTarget(a);const p=[R.compileAsync(scene,cam),R.compileAsync(dilScene,cam)];R.setRenderTarget(t);await Promise.all(p).catch(()=>0);a.dispose()} /* 털 굽는 셰이더를 미리 번역한다: 안 그러면 숲을 준비할 때 3초 멈춘다 */
 export function bakeCoat(c,size=1024){const u=mat.uniforms,r=rngOf(c.seed||5);
  for(const k of COL)u[k].value.copy(lin(c[k]));for(const k of NUM)u[k].value=c[k]||0;
  u.legs.value.set(...(c.legs||[0,0,0,0]));u.face.value.set(...(c.face||[0,0,0,0]));u.bald.value=c.bald||0;u.seed.value.set(r()*9,r()*9,r()*9);

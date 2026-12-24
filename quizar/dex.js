@@ -5,18 +5,18 @@ import { Contact } from './look.js';
 import { glb, dropGlb, fx, Dino, Ptera } from './actors.js';
 import { Swimmer } from './sea.js';
 import { Astro, Rover, Shuttle, planet, boxOf, prep } from './space.js';
-import { Beast } from './animal.js';
+import { Beast, KATFUR } from './animal.js'; import { fur } from './fur.js';
 import { Unicorn, Drake, bigCrystal } from './magic.js';
 
-const nop = () => {}, raw = (n, o = {}) => async () => { // 움직임이 없거나 스스로 도는 모형
-  const g = await glb(n), r = new T.Group(); r.add(g.scene); if (o.tilt) g.scene.rotation.x = o.tilt; if (o.only) { const L = []; g.scene.traverse(m => { if (m.isMesh && !o.only.test(m.name + m.parent.name)) L.push(m); }); L.forEach(m => m.removeFromParent()); } prep(g.scene, o.env || 1.1); g.scene.traverse(m => { if (m.isMesh) { m.material.metalness = Math.min(m.material.metalness, o.metal ?? 0.1); o.fix?.(m); } }); let mix = null; if (g.animations[0] && !o.still) { mix = new T.AnimationMixer(g.scene); mix.clipAction(g.animations[0]).play(); mix.update(0.01); } return { root: r, mix, sk: !!mix };
+let L_ = null; const nop = () => {}, raw = (n, o = {}) => async () => { // 움직임이 없거나 스스로 도는 모형
+  const g = await glb(n), r = new T.Group(); r.add(g.scene); if (o.tilt) g.scene.rotation.x = o.tilt; if (o.only) { const L = []; g.scene.traverse(m => { if (m.isMesh && !o.only.test(m.name + m.parent.name)) L.push(m); }); L.forEach(m => m.removeFromParent()); } prep(g.scene, o.env || 1.1); g.scene.traverse(m => { if (m.isMesh) { m.material.metalness = Math.min(m.material.metalness, o.metal ?? 0.1); o.fix?.(m); } }); o.end?.(); let mix = null; if (g.animations[0] && !o.still) { mix = new T.AnimationMixer(g.scene); mix.clipAction(g.animations[0]).play(); mix.update(0.01); } return { root: r, mix, sk: !!mix };
 }, cls = (C, kind) => async () => { const d = await C.make(kind, nop); d.sk = true; return d; };
 // [이름표, 이름, 읽어 줄 사실, 받을 파일, 만드는 법, { yaw 처음 방향, fly 띄우기, big 크기 }]
 export const DEX = {
   dino: [
     ['trex', '티라노사우루스', '큰 이빨은 바나나만큼 길었어요.', ['trex'], cls(Dino, 'trex')], ['tri', '트리케라톱스', '이름은 얼굴에 뿔이 셋이라는 뜻이에요.', ['tri'], cls(Dino, 'tri')],
-    ['ptera', '케찰코아틀루스', '공룡이 아니라 하늘을 날던 파충류예요.', ['ptera'], cls(Ptera), { fly: 1 }], ['sauro', '마멘키사우루스', '목이 몸길이의 절반쯤 됐어요.', ['sauro'], cls(Dino, 'sauro'), { sink: 0.05 }],
-    ['fern', '고사리', '고사리 무리는 공룡보다 먼저 지구에 나타났어요.', ['fern'], raw('fern', { only: /_b/ })], ['egg', '공룡 알', '공룡 아기는 알을 깨고 태어났어요.', [], null]],
+    ['ptera', '케찰코아틀루스', '공룡이 아니라 하늘을 날던 파충류예요.', ['ptera'], cls(Ptera), { fly: 1 }], ['sauro', '마멘키사우루스', '목이 몸길이의 절반쯤 됐어요.', ['sauro'], cls(Dino, 'sauro'), { sink: 0.19 }],
+    ['fern', '고사리', '고사리 무리는 공룡보다 먼저 지구에 나타났어요.', ['fern'], raw('fern', { only: /_b/ })], ['egg', '공룡 알', '공룡 아기는 알을 깨고 태어났어요.', [], null, { sink: 0.05 }]],
   sea: [
     ['dolphin', '돌고래', '물 위로 올라와 숨을 쉬어요. 물고기가 아니에요.', ['dolphin'], cls(Swimmer, 'dolphin'), { fly: 1 }], ['turtle', '바다거북', '엄마 거북은 바닷가 모래에 알을 낳아요.', ['turtle'], cls(Swimmer, 'turtle'), { fly: 1 }],
     ['whale', '혹등고래', '물속에서 노래하듯 긴 소리를 내요.', ['whale'], cls(Swimmer, 'whale'), { fly: 1 }], ['clown', '흰동가리', '말미잘의 촉수 사이에 숨어 살아요.', ['clown'], raw('clown'), { fly: 1 }],
@@ -27,10 +27,10 @@ export const DEX = {
     ['jupiter', '목성', '태양계에서 가장 큰 행성이에요.', [], async () => ({ root: planet('jupiter') }), { fly: 1, big: 0.8 }], ['earth', '지구', '겉은 절반이 넘게 바다로 덮여 있어요.', [], async () => ({ root: planet('earth') }), { fly: 1, big: 0.8 }]],
   animal: [
     ['elephant', '코끼리', '코로 물을 빨아올려 입에 넣어 마셔요.', ['elephant'], cls(Beast, 'elephant')], ['giraffe', '기린', '목뼈는 사람과 똑같이 일곱 개예요.', ['giraffe'], cls(Beast, 'giraffe')],
-    ['meerkat', '미어캣', '두 발로 서서 적이 오는지 살펴요.', ['meerkat'], raw('meerkat', { fix: m => { m.material.emissive.set(0); m.material.color.setRGB(0.92, 0.79, 0.6); } })], ['butterfly', '나비', '발로 맛을 느껴요.', ['butterfly'], raw('butterfly', { tilt: 0.95, fix: m => { m.material.side = T.DoubleSide; } }), { fly: 1, big: 0.8 }]],
+    ['meerkat', '미어캣', '두 발로 서서 적이 오는지 살펴요.', ['meerkat'], raw('meerkat', { fix: m => { if (m.name === 'fur') return; m.material.emissive.set(0); m.material.color.setRGB(0.92, 0.79, 0.6); L_ = [...(L_ || []), m]; }, end: () => { L_?.forEach(m => m.children.some(c => c.name === 'fur') || fur(m, KATFUR)); L_ = null; } })], ['butterfly', '나비', '발로 맛을 느껴요.', ['butterfly'], raw('butterfly', { tilt: 0.95, fix: m => { m.material.side = T.DoubleSide; } }), { fly: 1, big: 0.8 }]],
   magic: [
-    ['unicorn', '유니콘', '뿔이 하나 달린 상상 속의 말이에요.', [], cls(Unicorn)], ['dragon', '아기 용', '옛이야기에 나오는 상상 속 동물이에요.', ['dragon'], cls(Drake), { fly: 1 }],
-    ['mush', '버섯', '버섯은 식물이 아니라 곰팡이와 한 무리예요.', ['mush'], raw('mush')],
+    ['unicorn', '유니콘', '뿔이 하나 달린 상상 속의 말이에요.', [], cls(Unicorn)], ['dragon', '아기 용', '옛이야기에 나오는 상상 속 동물이에요.', ['dragon'], cls(Drake), { fly: 1, big: 1.35 }],
+    ['mush', '버섯', '버섯은 식물이 아니라 곰팡이와 한 무리예요.', ['mush'], raw('mush'), { sink: 0.035 }],
     ['crystal', '수정', '땅속에서 만들어진 반짝이는 돌이에요.', ['crystal'], async () => { const g = await glb('crystal'); let c = null; g.scene.updateMatrixWorld(true); g.scene.traverse(m => { if (m.isMesh) c = m; }); return { root: bigCrystal(c) }; }], ['stump', '나무 그루터기', '나이테를 세면 나무의 나이를 짐작할 수 있어요.', ['stump'], raw('stump')]],
 };
 export const DEXN = Object.values(DEX).flat().length, byId = Object.fromEntries(Object.entries(DEX).flatMap(([w, L]) => L.map(e => [e[0], { w, id: e[0], name: e[1], fact: e[2], files: e[3], make: e[4], o: e[5] || {} }])));
@@ -71,8 +71,8 @@ export class Stage {
   async show(id) { // 한 번에 하나만 올려 두고, 앞의 것은 그래픽 메모리에서 내린다
     const no = ++this.no, e = byId[id]; this.clear(); this.tint(e.w);
     const d = await this.h.load(async () => { if (no !== this.no) return null; e.files.forEach(dropGlb); const x = e.make ? await e.make() : { root: this.h.egg() }; e.files.forEach(dropGlb); return x; }); if (!d) return; if (no !== this.no) { this.h.drop(); return; }
-    this.d = d; this.e = e; this.y0 = 0; if (d.look !== undefined) d.look = null; if (d.put) d.put(0, 0, 0); d.root.visible = true; d.root.position.set(0, 0, 0); this.hold = new T.Group(); this.hold.add(d.root); d.root.traverse(m => { m.layers.set(0); if (m.isMesh) m.frustumCulled = false; }); for (let i = 0; i < 8; i++) this.act(0.04);
-    this.hold.updateMatrixWorld(true); const b = boxOf(d.root, d.sk && !!d.root.getObjectByProperty('isSkinnedMesh', true)), z = b.getSize(V3()), c = b.getCenter(V3()), low = d instanceof Dino ? Math.min(...d.feet.map(f => f.getWorldPosition(V3()).y)) - d.footY : d.sk && !e.o.fly && e.make !== null && !d.mix ? 0 : b.min.y, k = 1.62 * (e.o.big || 1) / Math.max(z.y * 1.5, Math.hypot(z.x, z.z) * 0.66); this.k = k; this.y0 = d.root.position.y; const y = e.o.fly ? 0.12 + Math.max(0, 0.56 - z.y * k / 2) : 0; this.hold.position.set(-c.x * k, y - low * k, -c.z * k); this.hold.scale.setScalar(k); this.spin.add(this.hold); /* 크기는 돌림판에 올리기 전에 잰다 */ d.root.traverse(m => { const u = m.isMesh && m.material.userData.U; if (u?.cT) { u.cT = this.U.plt; u.cM = { value: new T.Vector4(0.5, 1 - this.S.hy, KD, KD * 1.7778) }; u.cH = { value: V3(0, 0, 3) }; u.cO = { value: 0.8 }; } }); this.yaw = -0.6; this.pit = 0.055; this.vy = 0.45; this.pop = 0; this.base.visible = !d.root.ball; this.con.t = 9; this.con.n = 0;
+    this.d = d; this.e = e; this.y0 = 0; if (d.look !== undefined) d.look = null; if (d.put) d.put(0, 0, 0); if (d instanceof Swimmer) d.hover = () => d.root.position.y; /* 제자리에서 수평으로 떠 있게 */ d.root.visible = true; d.root.position.set(0, 0, 0); this.hold = new T.Group(); this.hold.add(d.root); d.root.traverse(m => { m.layers.set(0); if (m.isMesh) m.frustumCulled = false; }); for (let i = 0; i < 8; i++) this.act(0.04);
+    this.hold.updateMatrixWorld(true); const b = boxOf(d.root, d.sk && !!d.root.getObjectByProperty('isSkinnedMesh', true)), z = b.getSize(V3()), c = b.getCenter(V3()), low = d instanceof Dino ? Math.min(...d.feet.map(f => f.getWorldPosition(V3()).y)) - d.footY : d.sk && !e.o.fly && e.make !== null && !d.mix ? 0 : b.min.y, k = 1.62 * (e.o.big || 1) / Math.max(z.y * 1.5, Math.hypot(z.x, z.z) * 0.66); this.k = k; this.y0 = d.root.position.y; const y = e.o.fly ? 0.12 + Math.max(0, 0.56 - z.y * k / 2) : 0; this.hold.position.set(-c.x * k, y - low * k - (d instanceof Dino ? 0 : e.o.sink || 0), -c.z * k); this.hold.scale.setScalar(k); this.spin.add(this.hold); /* 크기는 돌림판에 올리기 전에 잰다 */ d.root.traverse(m => { for (const u of m.isMesh ? [].concat(m.material).map(x => x?.userData?.U) : []) if (u?.cT) { u.cT = this.U.plt; u.cM = { value: new T.Vector4(0.5, 1 - this.S.hy, KD, KD * 1.7778) }; u.cH = { value: V3(0, 0, 3) }; u.cO = { value: 0.8 }; } }); this.yaw = -0.6; this.pit = 0.055; this.vy = 0.45; this.pop = 0; this.base.visible = !d.root.ball; this.con.t = 9; this.con.n = 0;
   }
   act(dt) { const d = this.d; if (!d) return; const p = d.root.position, F = [fx.glow, fx.bub, fx.dust]; F.forEach(f => { f.add = nop; }); if (d.mix) d.mix.update(dt); else if (d instanceof Ptera) d.mixer.update(dt); else d.update?.(dt); F.forEach(f => { delete f.add; }); p.x = p.z = 0; if (this.e.id !== 'dragon') p.y = this.y0 || 0; for (const q of [d.shade, d.under, ...(d.blobs || [])]) if (q) q.visible = false; if (d.root.ball) d.root.ball.rotation.y += dt * 0.12; }
   drag(dx, dy) { this.yaw += dx * 0.009; this.vy = clamp(dx * 0.4, -6, 6); this.pit = clamp(this.pit + dy * 0.005, -0.15, 0.7); this.held = 1; }

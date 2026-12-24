@@ -1,10 +1,10 @@
-퀴즈월드 AR 0.25.0에 쓴 자료와 출처
+퀴즈월드 AR 0.35.0에 쓴 자료와 출처
 (모형은 면 수를 줄이고 그림을 작게 다시 저장했으며, 공룡의 걷기·쳐다보기 같은 움직임은 새로 더했습니다.) 0.8.0에서는 우주비행사·우주왕복선·목 긴 공룡 모형의 겹친 점을 합치고 산호·보물상자·돌의 그림을 작게 했습니다.
 
 [공룡 — Creative Commons Attribution 4.0 (CC BY 4.0), 만든 사람 표시 의무]
 https://creativecommons.org/licenses/by/4.0/
 - 티라노사우루스 a/trex.glb : Joel Anderson (joel3d) "Tyrannosaur Fight", https://sketchfab.com/3d-models/tyrannosaur-fight-1744f760164241fca5c906555433883a (두 마리 가운데 하나만 쓰고, 뼈대와 걷기·울부짖기·물기·꼬리 움직임은 새로 넣음)
-- 케찰코아틀루스(익룡) a/ptera.glb : seirogan "Pterosaur_Quetzalcoatlus", https://sketchfab.com/3d-models/pterosaur-quetzalcoatlus-5ef112b3208d4444a51e480beca56277 (면을 줄이고 그림을 다시 구움)
+- 케찰코아틀루스(익룡) a/ptera.glb : seirogan "Pterosaur_Quetzalcoatlus", https://sketchfab.com/3d-models/pterosaur-quetzalcoatlus-5ef112b3208d4444a51e480beca56277 (면을 줄이고 그림 자리를 새로 펴서 다시 구움)
 - 트리케라톱스 a/tri.glb : IagoMendez, https://sketchfab.com/3d-models/cb7bad2c70dc4748a9c58ef9db5fce5e
 
 [목 긴 공룡 — Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0), 만든 사람 표시·돈벌이에 쓰지 않기]
@@ -20,7 +20,7 @@ https://creativecommons.org/licenses/by/4.0/
 - 혹등고래 a/whale.glb : pepetrincado, https://sketchfab.com/3d-models/8554d9c0cea14e30a5ac1dc220cabf66
 - 흰동가리 a/clown.glb : zixisun51, https://sketchfab.com/3d-models/47ba2679d91a4f14b3fc0bf8e3805af5
 - 엔젤피시 a/angel.glb : polyplant3d, https://sketchfab.com/3d-models/ea8d002da75a4dd09658b962722279c5
-- 쏠배감펭 a/lionf.glb : ffish.asia / floraZia.com "ミノカサゴ Luna Lionfish, Pterois lunulata", https://sketchfab.com/3d-models/luna-lionfish-pterois-lunulata-701f33ba0db84058900232bf7ee91fec (면을 줄이고 그림을 다시 구움)
+- 쏠배감펭 a/lionf.glb : ffish.asia / floraZia.com "ミノカサゴ Luna Lionfish, Pterois lunulata", https://sketchfab.com/3d-models/luna-lionfish-pterois-lunulata-701f33ba0db84058900232bf7ee91fec (면을 줄이고 그림 자리를 새로 펴서 다시 구움)
 - 해마 a/horse.glb : ianchrisjohn, https://sketchfab.com/3d-models/952f35a14f2e4fc0937325ecc09f8175
 - 불가사리 a/starfish.glb : kodai100, https://sketchfab.com/3d-models/10d31cb05a1844bb89e83ec0827196d9
 - 관산호 a/tube.glb : sharonkunne, https://sketchfab.com/3d-models/bd879158d2c9496fa40eb9a8fd8e75f8
@@ -39,10 +39,12 @@ https://creativecommons.org/licenses/by/4.0/
 https://creativecommons.org/licenses/by/4.0/
 (면 수와 그림 크기를 줄이고 재질을 바꾸었습니다. 우주비행사 헬멧 유리의 반사는 새로 만들었습니다.)
 - 소행성·달 바위 a/rocks.glb : SebastianSosnowski, https://sketchfab.com/3d-models/adde1ecf129e4509be8af61b84bafa85
-- 행성·해·달·은하수 그림 a/tex/p_*.webp, a/tex/milky.webp : Solar System Scope, https://www.solarsystemscope.com/textures/ (NASA 자료를 바탕으로 만든 그림)
+- 은하수 그림 a/tex/milky.webp : 셈으로 직접 그림(은하수.py)
+- 나무 그루터기 a/stump.glb : 직접 만듦(그루터기.py, 블렌더)
+- 행성·해·달 그림 a/tex/p_*.webp : Solar System Scope, https://www.solarsystemscope.com/textures/ (NASA 자료를 바탕으로 만든 그림)
 
 [우주 — CC0 (자유 이용)]
-- 화성 탐사차 a/rover.glb : nebulousflynn 올림, https://sketchfab.com/3d-models/c1c94e1f69df45eeae4a0a1d0d27e85b
+- 화성 탐사차 a/rover.glb : nebulousflynn 올림, https://sketchfab.com/3d-models/c1c94e1f69df45eeae4a0a1d0d27e85b (그늘과 먼지 자리를 새로 구움)
 - 우주왕복선 디스커버리 a/shuttle.glb : 스미소니언 협회, https://sketchfab.com/3d-models/5f7176a2ae284d6b99fc970c9d265c04
 - 달 바닥 a/tex/ground.webp : Poly Haven moon_01, https://polyhaven.com/a/moon_01 (빛을 계산해 한 장으로 구움)
 
@@ -83,7 +85,7 @@ https://creativecommons.org/licenses/by/4.0/
 [식물·바위·사과·보물상자·돌 질감·첫 화면 배경 — Poly Haven, CC0 (자유 이용)]
 https://polyhaven.com
 fern_02, calathea_orbifolia_01, anthurium_botany_01, pachira_aquatica_01, namaqualand_boulder_05,
-namaqualand_stones_01, tree_stump_01, food_apple_01, treasure_chest, rock_face_03, rainforest_trail, coast_sand_01
+namaqualand_stones_01, food_apple_01, treasure_chest, rock_face_03, rainforest_trail, coast_sand_01
 
 [프로그램]
 - three.js 0.188 (MIT), 숫자 글꼴 helvetiker (three.js 저장소, Copyright (c) 2004 by MAGENTA Ltd., MgOpen 글꼴 조건. 조건 전문은 맨 아래)
@@ -113,9 +115,10 @@ namaqualand_stones_01, tree_stump_01, food_apple_01, treasure_chest, rock_face_0
 - 잡음 그림 a/tex/noise.png : 직접 만듦
 
 [0.12.0 뒤로 더한 그림]
-- 다섯 세계의 배경 사진 a/tex/pl_*.webp : 구글 제미나이로 만든 그림을 다듬음
-- 그 배경에서 앞뒤 가림을 재는 그림 a/tex/pd_*.webp, a/tex/pf_*.webp : 위 배경 사진을 보고 직접 계산해 만듦
+- 다섯 세계의 배경 사진 a/tex/pl_*.webp : 구글 제미나이로 만든 그림을 다듬음 (0.26.0에서 앞쪽 풀과 돌을 더함, 그것도 제미나이 그림)
 - 공룡 월드의 흙과 낙엽 바닥 a/tex/soil.webp : 구글 제미나이로 만든 그림을 다듬음
+- 티라노·트리케라톱스·목 긴 공룡·코끼리·기린·미어캣·용·돌고래·거북(0.26.0), 익룡·고래·우주비행사(0.27.0)의 비늘·주름·그늘 : 블렌더(무료, blender.org)로 직접 새겨 위에 적은 모형의 그림에 구워 넣음. 모형을 만든 사람과 조건은 위와 같음
+- 그 배경에서 앞뒤 가림을 재는 그림 a/tex/pd_*.webp, a/tex/pf_*.webp : 위 배경 사진을 보고 직접 계산해 만듦
 - 용 날개 막 a/tex/wing.webp : 코드로 직접 그림(모형의 날개 자리에 맞춤)
 - 살갗과 우주복 천 무늬 a/tex/hide_*.webp, 버섯 그림 a/tex/shr_*.webp, 화면 앞쪽의 흐린 풀 a/tex/fg_*.webp, 발자국 : 코드로 직접 그림. 새로 받은 자료 없음
 

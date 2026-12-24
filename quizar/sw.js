@@ -1,6 +1,6 @@
 // 한 번 받은 자료를 이 기기에 보관한다. 카메라 화면은 다루지 않는다(그런 요청 자체가 없다).
 // a/ 안의 파일을 같은 이름으로 바꾸면 아래 숫자를 올릴 것
-const BIG = 'qzar-big-3', CODE = 'qzar-code-1';
+const BIG = 'qzar-big-11', CODE = 'qzar-code-1';
 const isBig = u => u.origin === location.origin && /\/(a|lib)\/|bgm\.ogg$/.test(u.pathname) || u.host === 'cdn.jsdelivr.net' || u.host === 'storage.googleapis.com' && u.pathname.startsWith('/mediapipe-models/');
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('qzar-') && k !== BIG && k !== CODE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
