@@ -1,0 +1,61 @@
+// 공룡 월드의 구멍 난 벽: 가장자리를 따라 입체 고사리와 덩굴이 벽을 타고 자라고, 숲의 빛줄기가 거실로 들어온다.
+// 구멍의 모양(eg)은 ar.js의 배경 셰이더 jung()과 같은 식이어야 한다.
+import { T, V3, scene, clamp, water, light, power, softShadow } from './ar.js';
+const TW = { value: 0 }, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const eg = (y, b) => 0.60 + 0.30 * sm(0.62, 1.02, y) + 0.034 * Math.sin(y * 6.3 + b * 2.4 + 0.8) + 0.018 * Math.sin(y * 14.7 + b * 4.1) + 0.008 * Math.sin(y * 37 + b * 1.7);
+// 화면의 구멍 가장자리(b: 0 왼쪽, 1 오른쪽 / y: 아래 0 ~ 위 1 / w: 숲 쪽이 +)에 있는 벽 위의 점. lift만큼 벽에서 떼어 놓는다
+function at(b, y, w, lift, o) {
+  const v = water.W.view.value, K = water.W.uK.value, F = water.W.uFar.value, cp = Math.cos(v.z), sp = Math.sin(v.z), sd = eg(y, b) + w, qx = (b ? 1 : -1) * sd * 2 * v.x, qy = (y - 0.5) * 2 * v.x, dy = qy * cp - sp, A = Math.max(qy * sp + cp, 0.05);
+  let fd = 3.4; if (K.z > 0.5) { const k = clamp((qx / A * K.x / K.y + 0.5) * 24 - 0.5, 0, 22.99), i = k | 0; fd = Math.max(K.z, F[i] + (F[i + 1] - F[i]) * (k - i)); } fd = Math.min(fd, 7) - lift;
+  o.set(qx / A * fd, v.w + dy / A * fd, -fd); o.on = sd < v.y / 2 + 0.16 && o.y > -0.02; return o;
+}
+const P = V3(), N = V3(), Q = new T.Quaternion(), Q2 = new T.Quaternion(), M = new T.Matrix4(), S = V3(), UP = V3(0, 1, 0), C = new T.Color();
+const sway = (m, a) => { m.onBeforeCompile = s => { s.uniforms.tW = TW; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tW; varying float vR;').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec3 o=instanceMatrix[3].xyz; float k=dot(position,position); vR=smoothstep(0.,${a > 0.05 ? '.10' : '.5'},k); transformed.x+=k*${a.toFixed(3)}*(sin(tW*1.3+o.x*5.+o.y*3.)+.4*sin(tW*2.9+position.y*7.+o.y*9.)); transformed.z+=k*${(a * 0.7).toFixed(3)}*sin(tW*1.1+o.y*6.+1.); }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vR;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(.30,1.,vR);'); }; m.customProgramCacheKey = () => 'portal' + a; return m; };
+
+function ivyGeo() { // 덩굴잎: 가운데 줄기에서 양옆이 접히고 끝이 말린 잎
+  const g = new T.PlaneGeometry(1, 1.25, 6, 7).rotateX(-Math.PI / 2).translate(0, 0, 0.62), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), u = z / 1.25; p.setY(i, 0.55 * Math.abs(x) - 0.42 * u * u + 0.05 * Math.sin(x * 14 + z * 5) + 0.12 * u); } g.computeVertexNormals(); return g;
+}
+function ivyTex() { // 세 갈래로 둥글게 갈라진 잎과 잎맥
+  const c = document.createElement('canvas'); c.width = 256; c.height = 320; const x = c.getContext('2d'); x.translate(128, 0); x.beginPath(); x.moveTo(0, 318); x.bezierCurveTo(26, 250, 60, 232, 96, 214); x.bezierCurveTo(130, 190, 126, 140, 104, 112); x.bezierCurveTo(118, 72, 96, 34, 60, 26); x.bezierCurveTo(36, 8, 12, 14, 0, 34); x.bezierCurveTo(-12, 14, -36, 8, -60, 26); x.bezierCurveTo(-96, 34, -118, 72, -104, 112); x.bezierCurveTo(-126, 140, -130, 190, -96, 214); x.bezierCurveTo(-60, 232, -26, 250, 0, 318); x.closePath(); x.save(); x.clip();
+  const g = x.createLinearGradient(0, 20, 0, 320); g.addColorStop(0, '#9aa88a'); g.addColorStop(0.5, '#c9d2b4'); g.addColorStop(1, '#a9b592'); x.fillStyle = g; x.fillRect(-128, 0, 256, 320); for (let i = 0; i < 1400; i++) { const r = Math.random; x.fillStyle = r() < 0.5 ? '#ffffff18' : '#3c4a2820'; x.beginPath(); x.ellipse((r() - 0.5) * 256, r() * 320, 1 + r() * 9, 1 + r() * 6, r() * 3, 0, 7); x.fill(); }
+  x.lineCap = 'round'; const vein = (a, b, cc, d, e, f, w) => { x.lineWidth = w; x.strokeStyle = '#e9efcf'; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(cc, d, e, f); x.stroke(); }; vein(0, 36, 3, 170, 0, 312, 5); for (const s of [-1, 1]) { vein(0, 44, s * 52, 96, s * 104, 176, 4); vein(0, 40, s * 50, 50, s * 92, 74, 3.4); for (let i = 0; i < 6; i++) { vein(0, 90 + i * 34, s * 22, 112 + i * 32, s * (56 - i * 7), 140 + i * 30, 1.8); vein(s * (18 + i * 14), 58 + i * 19, s * (34 + i * 13), 52 + i * 17, s * (52 + i * 11), 60 + i * 12, 1.4); } } x.restore();
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; return t;
+}
+const SH = `varying vec2 q; varying float h; uniform float t,a; uniform vec3 c; void main(){ float u=q.x*2.-1., e=exp(-u*u*3.4)-.034, s=.62+.38*sin(q.x*21.+t*.23+h)*sin(q.x*9.-t*.17); float d=smoothstep(1.,.72,q.y)*smoothstep(0.,.55,q.y); gl_FragColor=vec4(c*e*s*d*a,1.); }`;
+export class Portal {
+  // fern: glb('fern')이 준 장면. 고사리 두 모양을 되풀이해 심는다
+  constructor(fern) {
+    this.F = []; fern.traverse(m => { if (!m.isMesh) return; const mat = sway(m.material.clone(), 0.10); mat.side = T.DoubleSide; const I = new T.InstancedMesh(m.geometry, mat, 22); I.frustumCulled = false; I.castShadow = I.receiveShadow = true; I.count = 0; I.setColorAt(0, C.set(0xffffff)); scene.add(I); this.F.push(I); });
+    this.leaf = new T.InstancedMesh(ivyGeo(), sway(new T.MeshStandardMaterial({ map: ivyTex(), alphaTest: 0.5, side: T.DoubleSide, roughness: 0.46, envMapIntensity: 1 }), 0.02), 640); this.leaf.frustumCulled = false; this.leaf.castShadow = true; this.leaf.count = 0; this.leaf.setColorAt(0, C.set(0xffffff)); scene.add(this.leaf);
+    this.wall = new T.Mesh(new T.PlaneGeometry(1, 1, 33, 26), new T.ShadowMaterial({ color: 0x1c130b, opacity: 0.42, depthWrite: false })); this.wall.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWq;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvWq=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWq;').replace('#include <tonemapping_fragment>', 'gl_FragColor.a*=smoothstep(.02,.30,vWq.y);\n#include <tonemapping_fragment>'); softShadow(s, 'vWq'); }; this.wall.receiveShadow = true; this.wall.frustumCulled = false; this.wall.renderOrder = -5; this.wall.visible = false; scene.add(this.wall);
+    this.stemM = new T.MeshStandardMaterial({ color: 0x4a3a22, roughness: 0.92 }); this.stem = [];
+    this.U = { t: TW, a: { value: 0 }, c: { value: new T.Color(1, 0.93, 0.70) } }; const sg = new T.PlaneGeometry(1, 1).translate(0, -0.5, 0), sh = new T.ShaderMaterial({ uniforms: this.U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false, vertexShader: 'varying vec2 q; varying float h; void main(){ q=uv; h=modelMatrix[3].x*7.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SH });
+    this.ray = [0, 1, 2, 3].map(() => { const m = new T.Mesh(sg, sh); m.visible = false; m.renderOrder = 3; scene.add(m); return m; }); this.key = ''; this.k = -1; this.L = []; this.show(false);
+  }
+  show(v) { [this.wall, ...this.F, this.leaf, ...this.stem, ...this.ray].forEach(m => m.visible = v); }
+  sow() { // 자리와 모양을 정한다. 자랄 때는 grow가 크기만 바꾼다
+    let r = 77; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, half = power.lv > 0 ? 0.5 : 1; this.L = [[], [], []]; this.stem.forEach(m => { scene.remove(m); m.geometry.dispose(); }); this.stem = [];
+    for (const b of [0, 1]) {
+      const s = b ? -1 : 1; // 벽 가운데 쪽
+      const n = Math.round(13 * half); for (let i = 0; i < n; i++) { const y = 0.10 + (i + R() * 0.8) / n * 0.98, o = at(b, y, 0.004 + (R() - 0.5) * 0.03, 0.03 + R() * 0.05, V3()); if (!o.on) { R(); R(); R(); R(); continue; } const low = 1 - sm(0.3, 0.75, y); N.set(s * (0.25 + R() * 0.5) * (R() < 0.3 ? -1 : 1), 0.18 + low * 0.55 + (R() - 0.5) * 0.7, 0.75).normalize(); this.L[i % 2].push({ p: o, q: new T.Quaternion().setFromUnitVectors(UP, N).multiply(Q2.setFromAxisAngle(UP, R() * 6.28)).clone(), s: (0.46 + R() * 0.34) * -o.z / 3.2, d: 0.15 + R() * 0.5, c: 0.72 + R() * 0.38 }); }
+      for (let j = 0; j < 5; j++) { // 벽을 타고 뻗는 덩굴
+        const y0 = 0.02 + R() * 0.25, y1 = 0.62 + R() * 0.45, out = -0.012 - Math.pow(j / 4, 1.5) * 0.070, ph = R() * 6.28, pts = []; for (let i = 0; i <= 26; i++) { const u = i / 26, y = y0 + (y1 - y0) * u, w = out * (0.35 + 0.65 * Math.sin(u * 3.0 + 0.1)) + 0.018 * Math.sin(u * 11 + ph) + 0.008 * Math.sin(u * 27 + ph * 2), o = at(b, y, w, 0.02 + 0.012 * Math.sin(u * 19 + ph), V3()); if (o.on) pts.push(o.clone()); } if (pts.length < 6) continue;
+        const cv = new T.CatmullRomCurve3(pts), g = new T.TubeGeometry(cv, 60, (0.0066 + R() * 0.0054) * -pts[0].z / 3.2, 6), m = new T.Mesh(g, this.stemM); m.frustumCulled = false; m.castShadow = true; m.userData.n = g.index.count; scene.add(m); this.stem.push(m);
+        const c = Math.round((58 - j * 5) * half); for (let i = 0; i < c; i++) { const u = (i + R()) / c, o = cv.getPoint(u), t = cv.getTangent(u); N.set((R() - 0.5) * 0.9, (R() - 0.5) * 0.7 + 0.25, 1).normalize(); Q.setFromUnitVectors(UP, N); Q2.setFromAxisAngle(UP, Math.atan2(t.x, -t.y) + (R() < 0.5 ? -1 : 1) * (0.7 + R() * 0.9)); o.x += (R() - 0.5) * 0.05; o.y += (R() - 0.5) * 0.05; o.z += 0.012 + R() * 0.045; this.L[2].push({ p: o, q: Q.clone().multiply(Q2), s: (0.032 + Math.pow(R(), 1.6) * 0.052) * -o.z / 3.2, d: 0.1 + u * 0.55, c: 0.7 + R() * 0.5, h: R() }); }
+      }
+    }
+    { const p = this.wall.geometry.attributes.position; for (let j = 0; j <= 26; j++) for (let i = 0; i <= 33; i++) { const b = i > 16 ? 1 : 0, u = b ? (33 - i) / 16 : i / 16; at(b, 1.06 - j / 26 * 1.06, 0.03 - 0.36 * u, 0.006, P); p.setXYZ(j * 34 + i, P.x, Math.max(0, P.y), P.z); } p.needsUpdate = true; this.wall.geometry.computeVertexNormals(); } // 벽을 따라 놓은 그림자받이: 왼쪽 구멍 둘레에서 벽 가운데를 지나 오른쪽까지
+    this.k = -1;
+  }
+  grow(k) { // k: 0 닫힘 ~ 1 다 자람
+    const F = [...this.F, this.leaf]; this.L.forEach((L, j) => { const I = F[j]; if (!I) return; let c = 0; for (const e of L) { if (c >= I.instanceMatrix.count) break; const u = clamp((k * 1.35 - e.d) / 0.55, 0, 1), s = e.s * (1 - Math.pow(1 - u, 3)) * (1 + 0.12 * Math.sin(u * 3.14)); if (s < 1e-3) continue; I.setMatrixAt(c, M.compose(e.p, e.q, S.setScalar(s))); e.h === undefined ? C.setRGB(e.c * 0.62, e.c * 0.70, e.c * 0.50) : C.setHSL(0.245 + e.h * 0.05, 0.44, 0.10 + e.c * 0.10); I.setColorAt(c, C); c++; } I.count = c; I.instanceMatrix.needsUpdate = true; I.instanceColor.needsUpdate = true; });
+    this.stem.forEach(m => m.geometry.setDrawRange(0, Math.floor(m.userData.n * clamp(k * 1.2, 0, 1) / 30) * 30));
+    this.ray.forEach((m, i) => { const b = i % 2, o = at(b, 1.0, i < 2 ? 0.05 : 0.16, 0.5 + i * 0.12, P), s = b ? -1 : 1; m.position.set(o.x, o.y + 0.35, o.z); m.rotation.set(0, 0, s * (0.52 + (i > 1 ? 0.16 : 0))); m.scale.set((i < 2 ? 0.62 : 0.9) * -o.z / 3.2, 3.2 * -o.z / 3.2, 1); });
+  }
+  update(dt, k, on) { // k: 구멍이 열린 정도
+    TW.value += dt; const v = on && k > 0.01; if (v !== this.vis) { this.vis = v; this.show(v); } if (!v) return;
+    const W = water.W, F = W.uFar.value, key = [W.view.value.toArray().map(x => Math.round(x * 40)), Math.round(W.uK.value.z * 5), W.uK.value.z > 0.5 ? [1, 3, 5, 18, 20, 22].map(i => Math.round(Math.min(F[i], 7) * 4)) : 0, power.lv > 0].join(); if (key !== this.key) { this.wait = (this.wait || 0) + dt; if (!this.key || this.wait > 0.8) { this.key = key; this.wait = 0; this.sow(); this.show(true); } } else this.wait = 0;
+    if (Math.abs(k - this.k) > 0.004 || (k === 1 && this.k !== 1)) { this.k = k; this.grow(k); }
+    const l = clamp((light.lum ?? 0.4) * 2.2, 0.35, 1); this.U.a.value = power.lv > 1 ? 0 : 0.10 * sm(0.5, 1, k) * l; this.ray.forEach(m => m.visible = power.lv < 2);
+  }
+}
