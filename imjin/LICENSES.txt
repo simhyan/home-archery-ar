@@ -1,6 +1,12 @@
-임진왜란 0.1.0 재료 출처
-사람 동작: Quaternius Universal Animation Library (CC0)
-나무 무늬: Poly Haven (CC0)
-갑옷·성문·깃발·하늘·땅·풀·얼굴 그림: 이 게임을 위해 GPT로 새로 그림
-바위 무늬, 병사 모형, 소리와 음악: 직접 만듦
+임진왜란 0.8.0 재료 출처
+말 모형: "Horse Rig" by CreativeMachine (Sketchfab), CC BY 4.0. 자세, 털색, 갈기, 움직임을 고쳐 만듦
+말 몸과 근육: "arabian_horse" by Rekryt (Sketchfab), CC BY 4.0을 바탕으로 함
+사람 얼굴: MakeHuman 기본 모형·변형·피부 그림 (CC0 1.0)으로 여섯 사람을 새로 만듦. 눈썹·수염·상투·때는 직접 그림
+하늘 사진 열 장: Poly Haven (CC0). 줄이고 빛깔을 고침
+먼 산: 물길 깎임을 계산해 직접 만듦. 성문 문루·누각·포루, 장창, 각궁: 직접 만듦
+사람 동작: Quaternius Universal Animation Library (CC0). 총, 활, 말 타기 동작은 직접 만듦
+나무껍질, 바위, 풀, 판자 무늬: Poly Haven (CC0)
+갑옷, 성문, 깃발, 하늘, 땅 그림: 이 게임을 위해 GPT로 새로 그림
+기관총, 마구, 청룡, 집, 배, 소나무, 합성 소리와 음악: 직접 만듦
 three.js 0.187.0 (MIT)
+출처 표시(설정 화면 아래)는 CC BY 조건이므로 지우지 말 것

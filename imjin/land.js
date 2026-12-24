@@ -1,0 +1,49 @@
+// 땅에 까는 빛 지도, 먼 숲(판 나무), 카메라를 따라다니는 풀과 돌과 부러진 무기
+import * as THREE from 'three';
+// 빛 지도: 빨강=해 그늘, 초록=땅에 닿는 곳의 짙은 그늘, 파랑=불빛. x -100~100, z -70~130
+export const LM={map:{value:null},c:{value:new THREE.Vector3()},f:{value:1}};
+const PX=512,K=PX/200;
+export function lightMap(SUN,cast,wall,fire,C){const cv=document.createElement('canvas');cv.width=cv.height=PX;const g=cv.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,PX,PX);g.globalCompositeOperation='lighter';
+  const h=Math.hypot(SUN.x,SUN.z)||1,cot=Math.min(3.2,h/SUN.y),dx=-SUN.x/h,dz=-SUN.z/h,ang=Math.atan2(dz,dx);
+  const blob=(x,z,rx,rz,a,c,p)=>{g.save();g.translate((x+100)*K,(z+70)*K);g.rotate(a);g.scale(rx*K,rz*K);const q=g.createRadialGradient(0,0,0,0,0,1);q.addColorStop(0,`rgba(${c},${p})`);q.addColorStop(.55,`rgba(${c},${p*.72})`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.beginPath();g.arc(0,0,1,0,7);g.fill();g.restore()};
+  // cast: [x,z,잎 반지름,키,잎이 시작하는 높이 비율]
+  for(const[x,z,r,t,b]of cast){for(let i=0;i<3;i++){const y=t*(b+(1-b)*i/2.4)*cot;blob(x+dx*y,z+dz*y,r*(1.2+.35*cot),r*(1.05-.18*i),ang,'255,0,0',.62)}blob(x+dx*t*b*cot*.5,z+dz*t*b*cot*.5,t*b*cot*.5,.28,ang,'255,0,0',.7);blob(x,z,r*.95,r*.95,0,'0,255,0',.62)}
+  // wall: [x,z,반너비,반깊이,돌림,키]  상자를 해 반대쪽으로 밀며 겹쳐 그린다
+  g.filter='blur(1.6px)';const L=document.createElement('canvas');L.width=L.height=PX;const l=L.getContext('2d');l.fillStyle='#f00';for(const[x,z,w,d,a,t]of wall){const n=Math.max(2,Math.ceil(t*cot/.7));for(let i=0;i<=n;i++){const y=t*cot*i/n;l.save();l.translate((x+dx*y+100)*K,(z+dz*y+70)*K);l.rotate(-a);l.fillRect(-w*K,-d*K,w*2*K,d*2*K);l.restore()}}g.globalAlpha=.95;g.drawImage(L,0,0);
+  g.filter='blur(3px)';g.globalAlpha=.8;g.fillStyle='#0f0';for(const[x,z,w,d,a]of wall){g.save();g.translate((x+100)*K,(z+70)*K);g.rotate(-a);g.fillRect(-(w+.5)*K,-(d+.5)*K,(w*2+1)*K,(d*2+1)*K);g.restore()}g.filter='none';g.globalAlpha=1;
+  for(const[x,z,r,p]of fire){blob(x,z,r,r,0,'0,0,255',p);blob(x,z,r*.4,r*.4,0,'0,0,255',p*.6)}
+  g.globalCompositeOperation='source-over';g.strokeStyle='#000';g.lineWidth=3;g.strokeRect(0,0,PX,PX);
+  const t=new THREE.CanvasTexture(cv);t.flipY=false;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.colorSpace=THREE.NoColorSpace;LM.map.value=t;return t}
+// 그늘 셈: 바로 앞은 진짜 그림자가 있으므로 먼 곳에서만
+export const LMF=`uniform sampler2D uLM;uniform vec3 uLC;uniform float uLF;vec3 lmAt(vec2 q){vec3 c=texture2D(uLM,(q+vec2(100.,70.))/200.).rgb;vec2 e=abs(q-uLC.xz);c.r*=max(smoothstep(15.,20.,max(e.x,e.y)),smoothstep(43.,47.,abs(q.x)));return c;}\n`;
+export const bindLM=s=>{s.uniforms.uLM=LM.map;s.uniforms.uLC=LM.c;s.uniforms.uLF=LM.f};
+export const LIT=(fire='1.')=>`#include <lights_fragment_end>
+ {vec3 lm=lmAt(vW.xz);reflectedLight.directDiffuse*=1.-.88*lm.r;reflectedLight.directSpecular*=1.-.8*lm.r;reflectedLight.indirectDiffuse*=1.-.55*lm.g-.20*lm.r;reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.9,.80,.24)*lm.b*lm.b*uLF*${fire};}`;
+
+// ── 판 나무: 나무를 한 번 찍어 색과 면 방향을 그림으로 만들고, 먼 언덕에 많이 세운다
+export function bakeTrees(r,list){const W=384,Hh=512,n=list.length,mk=()=>new THREE.WebGLRenderTarget(W*n,Hh,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,colorSpace:THREE.NoColorSpace}),A=mk(),B=mk(),sc=new THREE.Scene(),cam=new THREE.OrthographicCamera(-4.2,4.2,11.2,0,-20,20);
+  const M=(map,nrm,leaf)=>new THREE.ShaderMaterial({side:2,uniforms:{m:{value:map}},vertexShader:'varying vec2 v;varying vec3 n;varying float y;void main(){v=uv;n=normal;y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 v;varying vec3 n;varying float y;uniform sampler2D m;void main(){vec4 t=texture2D(m,v);${leaf?'if(t.a<.40)discard;t.rgb*=min(1.5,.42+.12*y)*mix(.55,1.1,smoothstep(.05,.8,v.y));':'t.rgb*=vec3(.62,.38,.28);'}gl_FragColor=vec4(${nrm?'normalize(n)*.5+.5':'sqrt(t.rgb)'},1.);}`});
+  const o0=r.getRenderTarget(),cc=new THREE.Color(),ca=r.getClearAlpha(),ac=r.autoClear;r.getClearColor(cc);const vp=new THREE.Vector4();r.autoClear=false;
+  for(const[t,nrm]of[[A,0],[B,1]]){r.setRenderTarget(t);r.setClearColor(nrm?0x8080ff:0x3a4626,0);r.clear();list.forEach(([tr,lf,bm,lm],i)=>{sc.clear();sc.add(new THREE.Mesh(tr,M(bm,nrm,0)),new THREE.Mesh(lf,M(lm,nrm,1)));t.viewport.set(i*W,0,W,Hh);t.scissor.set(i*W,0,W,Hh);t.scissorTest=true;r.setRenderTarget(t);r.render(sc,cam)});t.viewport.set(0,0,W*n,Hh);t.scissorTest=false}
+  r.setRenderTarget(o0);r.setClearColor(cc,ca);r.autoClear=ac;return[A.texture,B.texture]}
+export function farTrees(g,[A,B],l,C,n){const q=new THREE.InstancedBufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute([-4.2,0,0,4.2,0,0,-4.2,11.2,0,4.2,11.2,0],3));q.setAttribute('normal',new THREE.Float32BufferAttribute([0,0,1,0,0,1,0,0,1,0,0,1],3));q.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));q.setIndex([0,1,2,2,1,3]);
+  const P=new Float32Array(l.length*4),K2=new Float32Array(l.length*4);l.forEach((t,i)=>{P.set([t[0],t[1],t[2],t[6]],i*4);K2.set([i%n,(i*7)%2?1:-1,.72+((i*37)%50)/100,((i*53)%40)/100],i*4)});q.setAttribute('iP',new THREE.InstancedBufferAttribute(P,4));q.setAttribute('iK',new THREE.InstancedBufferAttribute(K2,4));q.instanceCount=l.length;
+  const m=new THREE.MeshStandardMaterial({roughness:1,side:2});m.onBeforeCompile=s=>{s.uniforms.tA={value:A};s.uniforms.tB={value:B};s.vertexShader='attribute vec4 iP,iK;varying vec2 vC;varying vec4 vK;varying float vLy;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed;{vec2 d=normalize(cameraPosition.xz-iP.xz);vec2 r=vec2(d.y,-d.x);transformed=iP.xyz+vec3(r.x*position.x,position.y,r.y*position.x)*iP.w;transformed.xz+=d*.4;vK=iK;vLy=position.y;vC=vec2((iK.x+(iK.y>0.?uv.x:1.-uv.x))/${n}.,uv.y);}`);
+    s.fragmentShader='uniform sampler2D tA,tB;varying vec2 vC;varying vec4 vK;varying float vLy;\n'+s.fragmentShader.replace('#include <map_fragment>',`vec4 t=texture2D(tA,vC);{vec2 dx=dFdx(vC*vec2(${384*n}.,512.)),dy=dFdy(vC*vec2(${384*n}.,512.));t.a*=1.+.30*max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));}if(t.a<.45)discard;diffuseColor.rgb=t.rgb*t.rgb*vec3(1.,.98,.86)*vK.z*mix(vec3(1.),vec3(1.25,1.02,.70),vK.w)*${C.night?'.75':'1.'};${C.snow?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.90),smoothstep(.35,.75,(texture2D(tB,vC).g-.5)*2.)*.7);':''}`)
+      .replace('#include <normal_fragment_begin>','vec3 normal=texture2D(tB,vC).rgb*2.-1.;normal.x*=vK.y;normal=normalize(normal+vec3(0.,.15,.2));vec3 nonPerturbedNormal=normal;').replace('#include <normal_fragment_maps>','')
+      .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.specularColor=vec3(0.);material.specularF90=0.;').replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{float s=smoothstep(.0,5.5,vLy);reflectedLight.directDiffuse*=.25+.75*s;reflectedLight.indirectDiffuse*=.45+.55*s;}')};
+  const o=new THREE.Mesh(q,m);o.frustumCulled=false;g.add(o);return o}
+
+// ── 깔개: 풀·돌·부러진 무기를 카메라 앞 네모 안에서 돌려 쓴다
+export function heightMap(H){const n=256,a=new Uint16Array(n*n);for(let j=0;j<n;j++)for(let i=0;i<n;i++)a[j*n+i]=THREE.DataUtils.toHalfFloat(H(-64+i/(n-1)*128,-46+j/(n-1)*128));const t=new THREE.DataTexture(a,n,n,THREE.RedFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t}
+export const carC={value:new THREE.Vector3()},carF={value:new THREE.Vector3()};
+export function carpet(g,geo,mat,n,S,HT,rnd,{size,lay=0,keep,vert='',frag='',cells=null,up=0}){const q=new THREE.InstancedBufferGeometry();q.index=geo.index;for(const k in geo.attributes)q.setAttribute(k,geo.attributes[k]);const a=new Float32Array(n*4),b=new Float32Array(n*2);for(let i=0;i<n;i++){a.set([rnd()*S,rnd()*S,rnd()*6.283,size[0]+(size[1]-size[0])*rnd()**2],i*4);b.set([cells?cells[Math.floor(rnd()*cells.length)]:rnd(),rnd()],i*2)}
+  q.setAttribute('iC',new THREE.InstancedBufferAttribute(a,4));q.setAttribute('iE',new THREE.InstancedBufferAttribute(b,2));q.instanceCount=n;
+  const old=mat.onBeforeCompile;mat.onBeforeCompile=(s,r)=>{old?.call(mat,s,r);s.uniforms.uHT={value:HT};s.uniforms.uCC=carC;s.uniforms.uFt=carF;s.uniforms.uTm=LM.t;bindLM(s);
+    s.vertexShader=`attribute vec4 iC;attribute vec2 iE;uniform sampler2D uHT;uniform vec3 uCC,uFt;uniform float uTm;varying vec3 vW;varying vec2 vE;varying float vHy;
+     float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+     vec2 cw(){return mod(iC.xy-uCC.xz,${S.toFixed(1)})-${(S/2).toFixed(1)}+uCC.xz;}float gH(vec2 p){return texture2D(uHT,(p+vec2(64.,46.))/128.).r;}\n`+s.vertexShader.replace('#include <beginnormal_vertex>',`float ca=cos(iC.z),sa=sin(iC.z);vec3 objectNormal=vec3(normal.x*ca+normal.z*sa,normal.y,normal.z*ca-normal.x*sa);`)
+      .replace('#include <begin_vertex>',`vec2 w0=cw();vec3 transformed;{vec2 q=w0;float road=exp(-pow(q.x-sin(q.y*.045)*5.,2.)/60.);float ed=max(abs(q.x-uCC.x),abs(q.y-uCC.z));float sz=iC.w*smoothstep(${(S/2).toFixed(1)},${(S/2-3.5).toFixed(1)},ed)*step(abs(q.x),62.)*step(-37.,q.y)*step(q.y,80.);float kp=${keep};sz*=kp;vec3 p=position*sz;p=vec3(p.x*ca+p.z*sa,p.y,p.z*ca-p.x*sa);float y0=gH(q);${lay?'y0=gH(q+p.xz);':''}sz*=step(-1.1,y0);transformed=sz<=0.001?vec3(0.,-99.,0.):vec3(q.x+p.x,y0+p.y,q.y+p.z);vHy=position.y;vE=iE;${vert}vW=transformed;}`);
+    s.fragmentShader='varying vec3 vW;varying vec2 vE;varying float vHy;\n'+LMF+s.fragmentShader.replace('#include <color_fragment>',frag).replace('#include <lights_fragment_end>',LIT());if(up)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')};
+  const o=new THREE.Mesh(q,mat);o.frustumCulled=false;o.receiveShadow=true;g.add(o);return o}
+LM.t={value:0};

@@ -1,0 +1,73 @@
+// 장수의 말: 부르기, 타고 내리기, 달리기, 돌진, 말 위의 칼. 안장과 굴레는 말 몸을 따라 두른다
+import * as THREE from 'three';
+import {loadHorse,Horse,sunView} from './horse.js';
+import {H,SUN,R} from './field.js';
+import {BD,boneMat} from './army.js';
+import {GUNS} from './guns.js';
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),rnd=(a=1,b=0)=>b+Math.random()*(a-b);
+const SEATZ=-.17;
+export async function makeMount(X){const{scene,G,hero,inp,look,fx,cam,say,at,r,hi,TR}=X,{ang,turn,damp}=X;const[,rt]=await Promise.all([loadHorse(r,'a/'),/* 털무늬는 미리 구워 둔 그림을 쓴다(그때그때 구우면 열 숨쯤 걸린다) */new Promise(ok=>new THREE.TextureLoader().load(`a/coat_${hi?1:0}.webp?v=${VER}`,t=>{t.flipY=false;t.premultiplyAlpha=false;t.anisotropy=8;ok({texture:t,dispose(){t.dispose()}})},0,()=>ok(null)))]);
+  const mk=()=>new Horse({body:'#55270f',top:'#2c1308',bel:'#7c4524',pt:'#120e0c',ptA:1,mane:'#0c0a0a',mane2:'#1c1613',muz:'#241a16',skin:'#6a4a44',eye:'#2c1a10',sooty:.35,dap:.07,dun:0,roan:0,mealy:.15,seed:5,sheen:.95},{h:1.6,mane:.75,wave:.35,tail:.9,chest:1.06,neckT:1.05,arch:.35},{tex:hi?1024:512,rt});const o=mk();
+  tack(o);o.hairM.geometry.setDrawRange(0,Math.floor(o.hairM.geometry.index.count/3)*3);scene.add(o.group);const S={x:3.2,z:-23,ry:.3,sp:0,h:0,vy:0,call:0,boost:0,want:0};let seatY=0;const tmp=V(),b4=V();
+  const SC=o.scale,J4=o.J[4][1]*SC,ROOT=1.548*SC+.115-.95*1.06;
+  o.onStep=(i,hind,k)=>{const d=Math.hypot(S.x-cam.position.x,S.z-cam.position.z);if(d<40&&S.h<.05){say(i%2?'hoof0':'hoof1',at(S,{gain:.22+.5*k,rate:rnd(1.1,.92)}));if(S.sp>5){fx.dust(S.x+Math.sin(S.ry)*(hind?-.9:.7),H(S.x,S.z),S.z+Math.cos(S.ry)*(hind?-.9:.7),2,.85,1.6);for(let j=0;j<2;j++)fx.D.add({x:S.x,y:H(S.x,S.z)+.1,z:S.z,vx:rnd(2,-2)-Math.sin(S.ry)*3,vy:rnd(4.5,1.5),vz:rnd(2,-2)-Math.cos(S.ry)*3,g:14,L:.7,s:rnd(.08,.03),a:.95,c:[.22,.16,.10],k:3,r:rnd(6),pw:8})}}};
+  function pose(dt){const y=H(S.x,S.z);S.y=S.y==null?y:damp(S.y,y,14,dt);o.group.position.set(S.x,S.y+S.h,S.z);o.group.rotation.y=S.ry;sunView.dir.value.copy(SUN).transformDirection(cam.matrixWorldInverse);o.update(dt,S.sp)}
+  function seat(){const h=hero;o.b[4].getWorldPosition(b4);const c=Math.cos(S.ry),s=Math.sin(S.ry);h.x=S.x+s*SEATZ*SC;h.z=S.z+c*SEATZ*SC;h.y=S.y;h.h=ROOT+S.h+(b4.y-S.y-S.h-J4);h.ry=S.ry;h.vx=Math.sin(S.ry)*S.sp;h.vz=Math.cos(S.ry)*S.sp}
+  function on(){const h=hero;h.ride=true;h.st='move';h.n=0;h.buf=null;h.sl=null;h.upt=0;h.from={x:h.x,z:h.z,y:h.y+h.h};S.call=0;h.vy=0;h.an.play('jump',.08,1.6,.2,true);S.mt=.42;say('neigh',{gain:.35});say('swing',{gain:.4});G.rideN=(G.rideN||0)+1}
+  function off(quick){const h=hero;if(!h.ride)return;h.ride=false;h.sl=null;S.mt=0;BD.lr.value=-1;h.x=S.x+Math.cos(S.ry)*1.15;h.z=S.z-Math.sin(S.ry)*1.15;h.y=H(h.x,h.z);h.h=quick?0:1.0;h.vy=quick?0:2.5;h.ry=S.ry;X.bound(h);if(!quick&&h.st!=='dead'){h.st='jump';h.t=0;h.air=9;h.an.play('fall',.1,1)}else{h.st='move';h.an.play('idle',.15)}}
+  // 말 위에서 베기: 좌우로 한 번씩, 강하게는 크게 휘돌린다
+  const SL={atk:[{c:'rda',h:[5,8],e:12,sp:1.05,d:20},{c:'rdb',h:[5,9],e:14,sp:1.05,d:20}],str:{c:'rdc',h:[16,22],e:30,sp:1.45,d:44,big:1}};
+  if(X.hd.k==='spear'){SL.atk=[{c:'rdp',h:[4,12],e:17,sp:1.15,d:25,r:5.8,arc:1.5},{c:'rda',h:[5,8],e:12,sp:1,d:21,r:5.2}];SL.str={c:'rdc',h:[16,22],e:30,sp:1.4,d:48,big:1,r:6}}
+  function slash(k){const h=hero;if(X.bow){const q=k==='str'?{c:'bwd',bow:5,h:[33],e:42,sp:1.35,f:10,d:24,push:8,up:4,big:1}:{c:'bwd',bow:1,h:[33],e:39,sp:1.8,f:17,d:21,push:5};h.tgt=X.aimT(38,1.0);h.sl={q,on:false,hit:0};h.st='slash';h.t=0;h.an.play(q.c,.07,q.sp,q.f/30,true);h.legs.play('rd',0,1);return}let q=k==='str'?SL.str:SL.atk[(h.sn=(h.sn||0)+1)%2];h.sl={q,on:false,hit:0,set:new Set()};h.st='slash';h.t=0;h.an.play(q.c,.07,q.sp,q.big?9/30:0,true);say('swing',{gain:.5})}
+  function trample(dt){if(S.sp<5.5)return;const big=S.boost>0,fx0=Math.sin(S.ry),fz=Math.cos(S.ry);for(const u of G.foes){if(u.st==='dead'||u.dead||u.h>.9||(u.trT||0)>G.t)continue;const x=u.x-S.x,z=u.z-S.z,f=x*fx0+z*fz,s=x*fz-z*fx0;if(f<-.6||f>2.1||Math.abs(s)>(big?2.1:1.3)*G.grow.dash)continue;u.trT=G.t+.7;S.sp*=big?1:.985;const side=s>=0?1:-1,k=S.sp/12;if(u.T.big){X.hurt(u,30,fx0,fz,3,0,hero);S.sp*=.5;G.shake=.7;continue}X.hurt(u,(big?40:19)*k*(X.hd.horse||1),fx0*.8+fz*side*.6,fz*.8-fx0*side*.6,11*k+3,big?9:6.5,hero);G.shake=Math.max(G.shake,.3);say('thunk',{gain:.7,gap:.05,rate:.7});say('hit',{gain:.5,gap:.08,rate:.8});fx.dust(u.x,u.y,u.z,3,1)}}
+  const API={S,o,SEAT:ROOT,ry:()=>S.ry,off,slash,
+    reset(){o.group.visible=true;hero.ride=false;hero.sl=null;Object.assign(S,{x:3.4,z:-22,ry:.25,sp:0,h:0,vy:0,call:0,boost:0,mt:0,y:null});o.rear=0;o.lean=0;pose(.03)},
+    // 처음부터 말에 올라 있기
+    set(){const h=hero;Object.assign(S,{x:h.x,z:h.z,ry:0,sp:0,h:0,mt:0,y:null});h.ride=true;h.st='move';h.sl=null;h.upt=0;pose(.03);seat();h.an.play(h.mode==='gun'?'rdg':'rd',0,1,0,true)},
+    toggle(){const h=hero;if(h.ride){off();return}if(h.st==='hurt'||h.st==='dead'||h.st==='ult')return;const d=Math.hypot(h.x-S.x,h.z-S.z);if(d<3.2)on();else{S.call=1;say('neigh',at(S,{gain:.8}));if(d>45){const a=look.yaw+Math.PI+rnd(.7,-.7);S.x=clamp(h.x+Math.sin(a)*22,-R.x,R.x);S.z=clamp(h.z+Math.cos(a)*22,R.n,R.s)}}},
+    leap(j){if(j){if(S.h<=0){S.vy=6.6;S.h=.01;say('neigh',{gain:.3,rate:1.1})}}else if(S.boost<=0&&hero.pips>=1){hero.pips--;S.boost=1.15;hero.inv=.5;G.rad=.15;say('neigh',{gain:.5});say('slash',{gain:.5})}else if(S.boost<=0)X.nope('#pips')},
+    rear(){S.rr=.9;S.sp*=.3;say('neigh',{gain:.7})},
+    ride(dt){const h=hero;if(!dt)return;const mv=Math.hypot(inp.x,inp.y),gun=h.mode==='gun';S.mt=Math.max(0,(S.mt||0)-dt);S.boost-=dt;S.rr=Math.max(0,(S.rr||0)-dt);o.rear=damp(o.rear,S.rr>.2?.75:0,7,dt);
+      let tg=0;if(G.ult?.id===1&&G.on){tg=9.5;S.tr=0}else if(G.ult||!G.on){}else if(mv>.12){const a=look.yaw+Math.atan2(-inp.x,inp.y),d=ang(a-S.ry),rate=S.sp>8?1.9:S.sp>3?2.8:3.4;S.tr=clamp(d,-1,1);S.ry+=clamp(d,-rate*dt,rate*dt);tg=(Math.abs(d)>1.9?3:12.2*Math.min(1,mv*1.1))}else S.tr=0;if(S.boost>0)tg=18.5*G.grow.dash;if(G.awake>0)tg*=1.2;if(h.st==='dead')tg=0;
+      S.sp=damp(S.sp,tg,tg>S.sp?(S.boost>0?5:1.6):2.4,dt);o.lean=damp(o.lean,-(S.tr||0)*clamp(S.sp/12,0,1)*.16,5,dt);
+      if(S.h>0||S.vy>0){S.vy-=17*dt;S.h=Math.max(0,S.h+S.vy*dt);if(S.h<=0){S.vy=0;fx.dust(S.x,S.y,S.z,8,1.3,3);say('hoof0',{gain:.9});G.shake=Math.max(G.shake,.35)}}
+      const px=S.x,pz=S.z;S.x+=Math.sin(S.ry)*S.sp*dt;S.z+=Math.cos(S.ry)*S.sp*dt;S.st=null;S.k='horse';X.bound(S);if(Math.hypot(S.x-px,S.z-pz)<S.sp*dt*.4)S.sp*=.9;pose(dt);trample(dt);G.grow.hoof(S,dt);seat();h.kx=h.kz=0;
+      if(S.mt>0){const k=S.mt/.42;h.x+=(h.from.x-h.x)*k;h.z+=(h.from.z-h.z)*k;h.h=h.h*(1-k)+(h.from.y-h.y)*k+Math.sin(k*Math.PI)*.45}
+      const g=h.gun;let act=false;
+      if(G.ult?.id===1){// 칼을 높이 들어 용을 부른다
+        BD.lr.value=-1;if(h.an.n!=='rdc')h.an.play('rdc',.16,.8,3/30,true);if(h.an.t>13/30)h.an.t=13/30;h.pit=damp(h.pit,-.12,8,dt);X.bend(h.pit,0,0)}
+      else if(h.st==='slash'&&h.sl.q.bow){const s=h.sl,f=h.an.t*30,q=s.q,u=h.tgt,ya=u&&!u.dead?Math.atan2(u.x-h.x,u.z-h.z):look.yaw,y=clamp(ang(ya-h.ry),-2.6,2.6);h.upt=damp(h.upt||0,y,16,dt);h.legs.tick(dt);BD.lr.value=h.legs.row;if(f>=q.h[0]&&!s.hit){s.hit=1;X.bow.loose(q,ya,u&&!u.dead?u:null)}if(f>=q.e){h.sl=null;h.st='move';BD.lr.value=-1;if(h.buf){const b=h.buf;h.buf=null;slash(b)}}X.bend(0,h.upt,0)}
+      else if(h.st==='slash'){const s=h.sl,f=h.an.t*30,q=s.q;s.on=f>=q.h[0]-2&&f<=q.h[1]+3;if(f>=q.h[0]&&!s.hit){s.hit=1;say('slash',{gain:.5});if(q.big)fx.arc(h.x,h.y+h.h+1.2,h.z,h.ry,q.r||4.9,.98,.1,X.hd.arc||'#8cc4ff',.35,1)}if(f>=q.h[0]&&f<=q.h[1]+2)X.strike({r:q.r||(q.big?4.8:3.9),arc:q.arc||(q.big?6.3:4.6),d:q.d*(1+S.sp*.04),push:7,up:q.big?7:4.5,big:1},s.set);if(f>=q.e){h.sl=null;h.st='move';if(h.buf){const b=h.buf;h.buf=null;slash(b)}}X.bend(0,0,0)}
+      else{if(gun){const want=(inp.fire||inp.aim)&&G.on&&S.mt<=0;g.aim=damp(g.aim,inp.aim?1:0,9,dt);X.gp.aim(GUNS[g.i].range,X.touch);act=want||g.last<.8;h.aimY=Math.atan2(g.target.x-h.x,g.target.z-h.z);const y=act?clamp(ang(h.aimY-h.ry),-2.15,2.15):0;h.upt=damp(h.upt||0,y,act?15:6,dt);const ds=Math.hypot(g.target.x-h.x,g.target.z-h.z);h.pit=damp(h.pit,act?clamp(Math.atan2(g.target.y-(h.y+h.h+1.38),ds),-.8,.6):-.1,14,dt);
+          if(S.mt<=.1){if(g.rl>0){if(h.an.n!=='gnrel')h.an.play('gnrel',.12,.0001,0,true);h.an.t=(1-g.rl/g.rl0)*1.49;h.an.set();h.legs.play('rdg',0,1);h.legs.tick(dt);BD.lr.value=h.legs.row}else{BD.lr.value=-1;h.an.play('rdg',.15,1)}}X.bend(h.pit,h.upt,0);X.place(h);boneMat(M2,20,h.an,1).premultiply(X.M());const q=X.gp.get(g.i);q.matrix.copy(M2);q.matrixWorldNeedsUpdate=true;X.gp.tick(dt,want,q,Math.abs(ang(h.aimY-h.ry)-h.upt)<.4)}
+        else{BD.lr.value=-1;h.pit=damp(h.pit,0,12,dt);X.bend(h.pit,0,0);h.upt=damp(h.upt||0,0,8,dt);if(S.mt<=.1)h.an.play(X.hd.k==='spear'?'rds':'rd',.15,1)}}},
+    // 타지 않았을 때
+    idle(dt){if(hero.ride||!dt)return;const h=hero,d=Math.hypot(h.x-S.x,h.z-S.z);let tg=0;if(S.h>0){S.vy-=17*dt;S.h=Math.max(0,S.h+S.vy*dt)}if(S.call){const a=Math.atan2(h.x-S.x,h.z-S.z);S.ry=turn(S.ry,a,3.6*dt);tg=d>7?12.5:d>3?6:2.5;if(d<2.4){if(h.st==='move'&&G.on&&!G.ult)on();else if(!G.on)S.call=0}}S.sp=damp(S.sp,tg,tg?2.2:4,dt);S.x+=Math.sin(S.ry)*S.sp*dt;S.z+=Math.cos(S.ry)*S.sp*dt;S.k='horse';X.bound(S);o.rear=damp(o.rear,0,6,dt);o.lean=damp(o.lean,0,5,dt);const far=Math.hypot(S.x-cam.position.x,S.z-cam.position.z)>75;o.group.visible=!far;if(!far)pose(dt)}};
+  // 친구가 타는 말: 받은 자리로 옮기며 발걸음만 맞춘다
+  API.twin=()=>{const q=mk();tack(q);q.hairM.geometry.setDrawRange(0,Math.floor(q.hairM.geometry.index.count/3)*3);scene.add(q.group);const T={x:4,z:-22,ry:0,sp:0,h:0,o:q,put(n,dt){const e=1-Math.exp(-14*dt);if(Math.hypot(n[0]-T.x,n[1]-T.z)>9){T.x=n[0];T.z=n[1]}T.x+=(n[0]-T.x)*e;T.z+=(n[1]-T.z)*e;T.ry+=ang(n[2]-T.ry)*e;T.sp=damp(T.sp,n[3],9,dt);T.h+=(n[4]-T.h)*e;const y=H(T.x,T.z);T.y=T.y==null?y:damp(T.y,y,14,dt);const far=Math.hypot(T.x-cam.position.x,T.z-cam.position.z)>75;q.group.visible=!far;if(!far){q.group.position.set(T.x,T.y+T.h,T.z);q.group.rotation.y=T.ry;q.update(dt,T.sp)}}};return T};
+  const M2=new THREE.Matrix4();API.reset();return API}
+// ---------- 마구 ----------
+function tack(o){const g=o.body.geometry,P=g.attributes.position,I=g.index.array,D=g.groups[0].count,keep=[];
+  for(let i=0;i<D;i+=3){const a=I[i],z=(P.getZ(a)+P.getZ(I[i+1])+P.getZ(I[i+2]))/3,y=(P.getY(a)+P.getY(I[i+1])+P.getY(I[i+2]))/3;if(z>.82&&y>1.5||y>.93&&z<.86&&!(y>1.62&&z>.2))keep.push(a,I[i+1],I[i+2])}
+  const q=new THREE.BufferGeometry();for(const k of['position','normal','skinIndex','skinWeight'])q.setAttribute(k,g.attributes[k]);q.setIndex(keep);
+  const m=new THREE.MeshStandardMaterial({side:2,roughness:.8});m.onBeforeCompile=s=>{s.vertexShader='varying vec3 vR;\n'+s.vertexShader.replace('#include <begin_vertex>',`vR=position;float th=.013;if(position.z>-.54&&position.z<.19&&position.y>1.)th=.024;vec3 transformed=position+normal*th;`);
+    s.fragmentShader=`varying vec3 vR;float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}\n`+s.fragmentShader.replace('#include <map_fragment>',`vec3 p=vR;float mt=0.,on=0.;vec3 col=vec3(.045,.022,.012);float ed=0.;
+      // 안장 밑 깔개
+      vec2 c=vec2(p.z+.175,p.y-1.02);float bx=.345-abs(c.x),by=c.y;float bl=min(bx,by);vec2 cr=vec2(.10)-vec2(bx,by);if(cr.x>0.&&cr.y>0.)bl=.10-length(cr);
+      if(p.y>1.&&bl>0.&&p.z<.3){on=1.;col=vec3(.30,.012,.010);float g=0.;if(bl<.020)g=1.;else if(bl>.032&&bl<.038)g=1.;else{vec2 w=vec2(c.x,p.y-1.22)*16.;float r=length(vec2(c.x,p.y-1.21));if(abs(p.x)>.12&&r<.115){float a=atan(p.y-1.21,c.x);float sw=sin(a*3.+r*70.);g=smoothstep(.55,.75,sw)*step(r,.10)+step(.106,r);}else{g=step(.93,sin(w.x*3.1)*sin(w.y*3.1));}}col=mix(col,vec3(.62,.36,.09),g);mt=g*.75;col*=.8+.3*h2(floor(p.zy*420.));if(bl<.003)col*=.3;}
+      // 가죽끈: 뱃대끈, 가슴걸이, 껑거리
+      float st=1.;if(p.y<1.12)st=min(st,abs(p.z+.05)/.030);if(p.z>.05&&p.z<.86)st=min(st,abs(p.y-(1.40-.42*(p.z-.05)/.62))/.026);if(p.z<-.42)st=min(st,abs(p.y-1.28-.10*(p.z+.52))/.021);if(p.z<-.48&&p.y>1.4)st=min(st,abs(p.x)/.018);
+      // 굴레
+      if(p.z>.82&&p.y>1.5){vec2 h=vec2(p.y-2.10,p.z-.93);float t=h.x*-.645+h.y*.764,k=h.x*.764+h.y*.645;st=min(st,abs(t-.385)/.013);st=min(st,abs(t-.06)/.012);if(t>.05&&t<.49)st=min(st,abs(k+.045+t*.03)/.010);st=min(st,abs(t-.135)/.011+step(k,-.045)*9.);st=min(st,abs(t-.47)/.009+step(-.03,k)*9.);}
+      if(st<1.&&on<.5){on=1.;col=mix(vec3(.20,.010,.008),vec3(.045,.018,.010),step(.72,st));float sp=(p.z>.82?p.y+p.z:p.z<.05&&p.z>-.42?p.y:p.z)*26.;float dt=length(vec2(fract(sp)-.5,st*.45*(p.x>0.?1.:1.)));if(dt<.27){col=vec3(.75,.46,.13);mt=.95;}}
+      if(on<.5)discard;diffuseColor.rgb=col;`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.82,.30,mt);').replace('#include <metalnessmap_fragment>','float metalnessFactor=mt;')};m.customProgramCacheKey=()=>'tack';
+  const sk=new THREE.SkinnedMesh(q,m);sk.castShadow=false;sk.receiveShadow=true;sk.frustumCulled=false;o.group.add(sk);sk.bind(o.sk,new THREE.Matrix4);
+  // 안장, 등자, 붉은 술
+  const lea=new THREE.MeshStandardMaterial({color:'#3a140c',roughness:.45}),gold=new THREE.MeshStandardMaterial({color:'#d59a38',roughness:.3,metalness:.95}),red=new THREE.MeshStandardMaterial({color:'#a3120d',roughness:.85}),at=(b,x,y,z,geo,mat)=>{const n=new THREE.Mesh(geo,mat),j=o.J[b];n.position.set(x-j[0],y-j[1],z-j[2]);n.castShadow=true;o.b[b].add(n);return n};
+  const prof=(p,w)=>{const s=new THREE.Shape();s.moveTo(...p[0]);s.splineThru(p.slice(1).map(a=>new THREE.Vector2(...a)));const e=new THREE.ExtrudeGeometry(s,{depth:w-.03,bevelEnabled:true,bevelSize:.014,bevelThickness:.015,bevelSegments:3,curveSegments:26});e.translate(0,0,-w/2+.015);e.rotateY(-Math.PI/2);return e};
+  at(4,0,1.572,-.17,prof([[-.27,.0],[-.275,.10],[-.235,.115],[-.12,.040],[.04,.030],[.15,.085],[.185,.155],[.215,.14],[.205,.0],[0,-.028],[-.27,0]],.27),lea);for(const[z,y,w,h]of[[.195,.115,.30,.17],[-.262,.075,.32,.12]]){const s=new THREE.TorusGeometry(w/2,.014,8,24,Math.PI);s.scale(1,h/(w/2),1);at(4,0,1.565,-.17+z,s,gold)}
+  for(const s of[1,-1]){at(4,s*.335,1.24,-.10,new THREE.BoxGeometry(.008,.42,.035),lea);const t=at(4,s*.342,.965,-.09,new THREE.TorusGeometry(.068,.010,8,20),gold);at(4,s*.342,.905,-.09,new THREE.BoxGeometry(.10,.014,.13),gold)}
+  const tas=(b,x,y,z,k=1)=>{const p=new THREE.ConeGeometry(.032*k,.16*k,10);p.translate(0,-.09*k,0);const n=at(b,x,y,z,p,red);const c=new THREE.Mesh(new THREE.SphereGeometry(.026*k,12,10),gold);n.add(c);(o.tas??=[]).push(n)};
+  for(const s of[1,-1]){tas(4,s*.285,1.215,.32);tas(4,s*.245,1.10,.50);tas(3,s*.27,1.235,-.72);tas(22,s*.088,1.93,1.02,.6)}tas(4,0,1.03,.66,1.7);
+  // 이마 장식
+  at(22,0,2.02,1.115,new THREE.SphereGeometry(.028,14,10),gold)}
