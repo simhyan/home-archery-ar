@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import {createNet} from './net.js';
 import {Troop,Anim,A,boneMat,skinned} from './army.js';
-import {mateHero} from './heroes.js';
+import {mateHero,HEROES} from './heroes.js';
 import {bodyMat,skinMat} from './mats.js';
+import {GR} from './shade.js';
 const KS=['spear','sword','gun','bow','cav','acav','ally','captain','boss'],SW=['x','z','y','h','vx','vz','ry','ride','st','hp'],B=20,PHT=['','적의 대장들','왜장 등장'];
 export async function makeDuo(X,F){const{scene,G,hero,fx,say,at,TR,SET}=X,M=new THREE.Matrix4(),M2=new THREE.Matrix4(),CN=Object.keys(A.clips),CI=Object.fromEntries(CN.map((n,i)=>[n,i])),V=(x,y,z)=>new THREE.Vector3(x,y,z),ang=X.ang;
   const mate={x:2,z:-20,y:0,h:0,vx:0,vz:0,ry:0,ride:false,st:'move',hp:SET.hp,max:SET.hp,s:1.06,scale:1.06,mode:'gun',an:new Anim('idle'),gi:0,name:'친구',ko:0,seen:0,T:{},team:1,flash:0,sh:0};
@@ -12,7 +13,7 @@ export async function makeDuo(X,F){const{scene,G,hero,fx,say,at,TR,SET}=X,M=new 
   // 친구 모습: 내 장수와 허리 굽힘을 따로 하려고 병사처럼 따로 그린다
   TR.mate=[];let look1=-1,horse=null;
   // 친구가 고른 장수와 말을 그때 만든다(혼자 할 때는 아무것도 받지 않는다)
-  D.dress=async i=>{i=i===1||i===2?i:0;if(look1!==i){look1=i;const l=await mateHero(i,{Troop,A,skinned,bodyMat,skinMat});for(const t of TR.mate)scene.remove(t.m);for(const t of l)if(t!==l[1]){const m=t.m.material;m.envMap=scene.environment;m.envMapIntensity=(G.Z.env||.55)*(i&&t!==l[0]?2:2.3)}scene.add(...l.map(t=>t.m));TR.mate=l;mate.hr=i}if(!horse&&!window.NOHORSE){horse=X.mount.twin();horse.o.group.visible=false}};
+  D.dress=async i=>{i=i===1||i===2?i:0;if(look1!==i){look1=i;mate.scale=mate.s=1.06*HEROES[i].size[0];mate.wd=HEROES[i].size[1];const l=await mateHero(i,{Troop,A,skinned,bodyMat,skinMat});for(const t of TR.mate)scene.remove(t.m);for(const t of l)if(t!==l[1]){const m=t.m.material;m.envMap=scene.environment;m.envMapIntensity=(G.Z.env||.55)*(i&&t!==l[0]?2:2.3)}scene.add(...l.map(t=>t.m));TR.mate=l;mate.hr=i}if(!horse&&!window.NOHORSE){horse=X.mount.twin();horse.o.group.visible=false}};
   const guns=[0,1,2,3].map(i=>{const g=X.gp.get(i).clone();g.visible=false;g.matrixAutoUpdate=false;scene.add(g);return g});
   const BACK=X.BACK,say2=t=>D.onText?.(t);
   const size=m=>m instanceof ArrayBuffer?m.byteLength:ArrayBuffer.isView(m)?m.byteLength:JSON.stringify(m).length;
@@ -70,5 +71,5 @@ export async function makeDuo(X,F){const{scene,G,hero,fx,say,at,TR,SET}=X,M=new 
     if(o.fire&&(o.sh-=real)<0){o.sh=.09;const a=V(o.x+Math.sin(o.ry)*1.3,o.y+o.h+1.42,o.z+Math.cos(o.ry)*1.3);fx.shot(a,o.aim);say('shot',at(o,{gain:.35,gap:.05}))}
     if(!G.on)return;if(now-tP>50){tP=now;const S0=X.mount.S,h=hero,g=h.gun,f=h.mode==='gun'&&g.last<.15&&!(g.rl>0);tx({t:'p',a:[+h.x.toFixed(2),+h.z.toFixed(2),+h.h.toFixed(2),+ang(h.ry).toFixed(2),CI[h.an.n],+h.an.t.toFixed(2),+h.an.sp.toFixed(2)],s:h.st,r:h.ride?1:0,h:[+S0.x.toFixed(2),+S0.z.toFixed(2),+ang(S0.ry).toFixed(2),+S0.sp.toFixed(1),+S0.h.toFixed(2)],g:h.mode==='gun'?1+Math.min(3,g.i):0,hp:Math.round(h.hp),f:f?[+g.target.x.toFixed(1),+g.target.y.toFixed(1),+g.target.z.toFixed(1)]:0});if(hits.length){tx({t:'h',l:hits});hits=[]}}
     if(!D.guest){if(now-tS>80){tS=now;ids.clear();for(const u of G.foes)ids.set(u.id,u);tx(pack())}if(now-tM>200){tM=now;tx({t:'m',ph:G.phase,ko:G.ko,tm:+G.time.toFixed(1),lf:+G.left.toFixed(1),mo:+G.morale.toFixed(2),e:G.end?1:0,c:G.phase>0?G.caps.map(u=>u.id):0,b:G.boss?.id||0,g:G.goal?G.goal.state():0,gd:G.boss?Math.round(G.boss.gd):null})}}};
-  D.draw=()=>{if(!D.on||!TR.mate.length){for(const g of guns)g.visible=false;return}const o=mate;let row=o.an.row,old=o.an.old,mx=o.an.mx;if(o.ride&&horse&&D.mh){const q=horse,hn=o.an.n;o.x=q.x+Math.sin(q.ry)*-.17*q.o.scale;o.z=q.z+Math.cos(q.ry)*-.17*q.o.scale;o.y=q.y??X.H(o.x,o.z);o.h=X.mount.SEAT+q.h;o.ry=q.ry;const c=/^rd/.test(hn)?null:A.clips[/^(gn|dual)/.test(hn)?'rdg':/^jump|fall/.test(hn)?null:'rd'];if(c){row=old=c[0]+(o.an.t*30)%(c[1]-1);mx=0}}X.place(o);M.copy(X.M());const gm=o.mode==='gun';for(const i of[0,1,gm?3:2,4])TR.mate[i]?.put(M,row,old,mx,0,[1,1,1]);guns.forEach((g,i)=>{g.visible=i===o.gi;if(!g.visible)return;const hand=gm&&/^(gn|rdg)/.test(o.an.n),an0=mx===0&&row!==o.an.row?{row,old,mx}:o.an;boneMat(M2,hand?20:3,an0).premultiply(M);g.matrix.copy(M2);if(!hand)g.matrix.multiply(BACK);g.matrixWorldNeedsUpdate=true})};
+  D.draw=()=>{if(!D.on||!TR.mate.length){for(const g of guns)g.visible=false;return}const o=mate;let row=o.an.row,old=o.an.old,mx=o.an.mx;if(o.ride&&horse&&D.mh){const q=horse,hn=o.an.n;o.x=q.x+Math.sin(q.ry)*-.17*q.o.scale;o.z=q.z+Math.cos(q.ry)*-.17*q.o.scale;o.y=q.y??X.H(o.x,o.z);o.h=X.mount.SEAT+q.h;o.ry=q.ry;const c=/^rd/.test(hn)?null:A.clips[/^(gn|dual)/.test(hn)?'rdg':/^jump|fall/.test(hn)?null:'rd'];if(c){row=old=c[0]+(o.an.t*30)%(c[1]-1);mx=0}}X.place(o);M.copy(X.M());if(o.ride&&horse){GR.crowd(horse,1.6);GR.body(horse,1.7,1.9,0)}else{GR.crowd(o);GR.body(o,1.5,1,GR.feet(o,M,o.an,0,0))}const gm=o.mode==='gun';for(const i of[0,1,gm?3:2,4])TR.mate[i]?.put(M,row,old,mx,0,[1,1,1]);guns.forEach((g,i)=>{g.visible=i===o.gi;if(!g.visible)return;const hand=gm&&/^(gn|rdg)/.test(o.an.n),an0=mx===0&&row!==o.an.row?{row,old,mx}:o.an;boneMat(M2,hand?20:3,an0).premultiply(M);g.matrix.copy(M2);if(!hand)g.matrix.multiply(BACK);g.matrixWorldNeedsUpdate=true})};
   return D}
