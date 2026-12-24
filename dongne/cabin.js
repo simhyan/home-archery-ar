@@ -1,11 +1,11 @@
 // 차 안: 운전석에서 보이는 계기판, 운전대, 기둥, 지붕, 문, 의자. 내가 탄 차에만 만들어 붙인다
-import {THREE,std,PI} from './gfx.js';
+import {dim,THREE,std,PI} from './gfx.js';
 import {Bag} from './inside.js';
 /* 모델마다 눈높이와 앞뒤 자리(바퀴 사이 한가운데가 0) */
-const SEAT={taxi:[1.3,-.18],sedan:[1.24,-.2],suv:[1.36,-.12],mini:[1.2,-.1],truck:[1.75,.78],van:[1.7,.5]};
+const SEAT={taxi:[1.3,-.18],sedan:[1.24,-.2],sport:[1.13,-.2],super:[1.03,-.2],suv:[1.36,-.12],mini:[1.2,-.1],truck:[1.75,.78],van:[1.7,.5]};
 export const seat=(c,right)=>{const[y,z]=SEAT[c.vis.n]||SEAT.sedan;return[(right?-1:1)*c.vis.R.e.w*.2,y,z]};
 let mat,wm,pm;
-export function cabin(c){const v=c.vis;if(v.cab)return v.cab;mat??=new THREE.MeshBasicMaterial({vertexColors:true});pm??=new THREE.MeshBasicMaterial({color:0x1c1e21});wm??=std({key:'cabinW',color:0x17181a,roughness:.5});
+export function cabin(c){const v=c.vis;if(v.cab)return v.cab;mat??=dim(new THREE.MeshBasicMaterial({vertexColors:true}),.05);pm??=dim(new THREE.MeshBasicMaterial({color:0x1c1e21}),.12);wm??=std({key:'cabinW',color:0x17181a,roughness:.5});
  const e=v.R.e,[sx,ey,ez]=seat(c),hw=e.w/2-.13,B=Bag(),K=s=>new THREE.Color(s),g=new THREE.Group(),dk=K('#1b1d20'),md=K('#2a2d31'),lt=K('#8f8d86'),st=K('#3b3f45'),fr=ez+.98,bk=ez-1.45,cab=v.n=='truck'||v.n=='van';
  const bx=(x,y,z,w,h,d,k)=>B.box(x,y,z,w,h,d,k);
  /* 바닥, 앞 칸막이, 계기판 */

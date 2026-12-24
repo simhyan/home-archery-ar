@@ -1,5 +1,5 @@
 // 둘이 하기: 방 번호로 두 휴대폰을 바로 잇는다
-const PRE='uridongne-a3-';
+const PRE='uridongne-a5-';
 export function createNet({onOpen,onJoin,onMsg,onLeave}){let peer=null,con=null,closed=true,beat=0,seen=0;const N={on:false,host:true,code:'',wait:false};
  const lib=()=>import('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm').then(m=>m.Peer||m.default.Peer||m.default);
  const tx=m=>{try{if(con?.open)con.send(m)}catch(e){}};

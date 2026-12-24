@@ -4,14 +4,15 @@ import {nodeX,segHit} from './town.js';
 import {I0,I1,J0,J1,X0,X1,Z0,Z1} from './geo.js';
 const hyp=Math.hypot,S=74,GAP=3.2,MAX=26;
 /* 가장 가까운 길 한가운데 */
-function snap(x,z){let b,m=1e9;for(let i=I0;i<=I1;i++){const n=nodeX(i),a=Math.abs(x-n),c=Math.abs(z-n);if(a<m){m=a;b={ax:0,i,x:n,z:clamp(z,Z0,Z1)}}if(i>=J0&&i<=J1&&c<m){m=c;b={ax:1,i,x:clamp(x,X0,X1),z:n}}}return b}
+function snap(x,z){let b,m=1e9;for(let i=Math.min(I0,J0);i<=Math.max(I1,J1);i++){const n=nodeX(i),lo=i==1?-148:Z0,a=i<I0||i>I1?1e9:Math.abs(x-n)+Math.max(0,lo-z),c=Math.abs(z-n);if(a<m){m=a;b={ax:0,i,x:n,z:clamp(z,lo,Z1)}}if(i>=J0&&i<=J1&&c<m){m=c;b={ax:1,i,x:clamp(x,X0,X1),z:n}}}return b}
+/* 강이 된 길 토막 */const wet=(x,z0,z1)=>x==-74&&z0!=z1&&Math.min(z0,z1)<-148;
 const ends=p=>{const v=p.ax?p.x:p.z,j=clamp(Math.floor(v/S)+2,p.ax?I0:J0,(p.ax?I1:J1)-1);return[j,j+1].map(k=>p.ax?[k,p.i]:[p.i,k])};
 /* 지나갈 점들. h는 차가 향한 쪽(뒤로 돌아가는 길은 되도록 피한다) */
 export function route(ax,az,bx,bz,h=null){const d=hyp(bx-ax,bz-az);if(d<24||h==null&&d<48&&segHit(ax,az,bx,bz,1.2,1.2)>=1)return[[ax,az],[bx,bz]];
- const a=snap(ax,az),b=snap(bx,bz),out=[[a.x,a.z]];const back=(x,z)=>h!=null&&(x-ax)*Math.sin(h)+(z-az)*Math.cos(h)<-3?38:0;
+ const a=snap(ax,az),b=snap(bx,bz),out=[[a.x,a.z]];const back=(x,z)=>{if(h==null)return 0;const d=hyp(x-ax,z-az);return d>12&&(x-ax)*Math.sin(h)+(z-az)*Math.cos(h)<-.5*d?38:0};
  if(a.ax==b.ax&&a.i==b.i);
- else{let m=1e9,n;for(const p of ends(a))for(const q of ends(b)){const px=nodeX(p[0]),pz=nodeX(p[1]),qx=nodeX(q[0]),qz=nodeX(q[1]),L=Math.abs(px-a.x)+Math.abs(pz-a.z)+Math.abs(px-qx)+Math.abs(pz-qz)+Math.abs(qx-b.x)+Math.abs(qz-b.z)+back(px,pz);if(L<m-.01){m=L;n=[px,pz,qx,qz]}}
-  out.push([n[0],n[1]],a.ax?[n[2],n[1]]:[n[0],n[3]],[n[2],n[3]])}
+ else{let m=1e9,n;for(const p of ends(a))for(const q of ends(b)){const px=nodeX(p[0]),pz=nodeX(p[1]),qx=nodeX(q[0]),qz=nodeX(q[1]),L=Math.abs(px-a.x)+Math.abs(pz-a.z)+Math.abs(px-qx)+Math.abs(pz-qz)+Math.abs(qx-b.x)+Math.abs(qz-b.z)+back(px,pz)+(wet(px,pz,qz)&&wet(qx,pz,qz)?148:0);if(L<m-.01){m=L;n=[px,pz,qx,qz]}}
+  const A=wet(n[2],n[1],n[3]),C=wet(n[0],n[1],n[3]);if(A&&C)out.push([n[0],n[1]],[0,n[1]],[0,n[3]],[n[2],n[3]]);else out.push([n[0],n[1]],a.ax&&!A||C?[n[2],n[1]]:[n[0],n[3]],[n[2],n[3]])}
  out.push([b.x,b.z]);
  /* 겹친 점과 곧은 길 중간 점을 뺀다 */
  const p=[];for(const q of out){const l=p[p.length-1];if(l&&hyp(l[0]-q[0],l[1]-q[1])<1)continue;const k=p[p.length-2];if(k&&Math.abs((l[0]-k[0])*(q[1]-l[1])-(l[1]-k[1])*(q[0]-l[0]))<.5&&(l[0]-k[0])*(q[0]-l[0])+(l[1]-k[1])*(q[1]-l[1])>0)p.pop();p.push(q)}

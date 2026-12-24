@@ -33,8 +33,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #goal small{display:block;font-size:20px;font-weight:800;color:var(--yel);font-variant-numeric:tabular-nums}
 #msg{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);background:#10151dd9;border-radius:6px;padding:9px 18px;font-size:17px;font-weight:600;text-align:center;max-width:60cqw;word-break:keep-all;transition:opacity .25s;opacity:0}
 #hint{position:absolute;bottom:9%;left:50%;transform:translateX(-50%);font-size:16px;font-weight:700;text-shadow:0 1px 4px #000}
-#speed{position:absolute;right:22px;bottom:44px;font-size:40px;font-weight:800;text-shadow:0 2px 3px #000a;font-variant-numeric:tabular-nums}
-#speed small{font-size:15px;margin-left:4px}
+#speed{position:absolute;right:22px;bottom:44px;width:112px;height:112px;border-radius:50%;background:radial-gradient(circle,#0b111ad9 57%,#0000 58%),conic-gradient(from 225deg,var(--yel) calc(var(--sp,0)*270deg),#ffffff38 0 270deg,#0000 0);display:flex;align-items:center;justify-content:center}
+#speed b{font-size:34px;font-weight:900;line-height:.95;text-align:center;font-variant-numeric:tabular-nums}#speed small{display:block;font-size:12px;font-weight:700;color:#c9d4e0}
 #street{position:absolute;right:22px;bottom:16px;font-size:16px;font-weight:700;text-shadow:0 1px 3px #000}
 #bust{position:absolute;top:34%;left:50%;transform:translateX(-50%);width:220px;text-align:center;font-weight:800;text-shadow:0 1px 3px #000}
 #bust div{height:8px;background:#0008;margin-top:6px}#bust b{display:block;height:100%;background:#e5383b;width:0}#bust.run b{background:#ffc928}
@@ -46,16 +46,32 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .go{background:var(--yel);color:var(--ink);font-size:22px;font-weight:800;padding:13px 40px;border-radius:6px}
 .go:focus-visible{outline:3px solid #fff}
 #menu table{margin-top:18px;border-collapse:collapse;font-size:15px}#menu td{padding:2px 16px 2px 0}#menu td:first-child{font-weight:800}
-#touch{position:fixed;inset:0 max(0px,calc(var(--sr) - 20px)) max(0px,calc(var(--sb) - 20px)) 0;pointer-events:none}
-#touch button{position:absolute;pointer-events:auto;width:66px;height:66px;border-radius:50%;background:#0d121a61;border:1px solid #ffffff59;font-weight:700;font-size:14px;text-shadow:0 1px 2px #0009;touch-action:none}
-#touch button.p{background:#1d56b899}
-#touch button.dn{background:#fff;color:var(--ink)}
-#stick{position:absolute;left:max(34px,var(--sl));bottom:30px;width:130px;height:130px;border-radius:50%;background:#0d121a38;border:1px solid #ffffff59}
-#stick i{position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:#ffffff9c}
-.tch #map{width:108px;height:108px}.tch .bar{width:108px}.tch #speed{right:auto;left:50%;transform:translateX(-50%);bottom:34px;font-size:30px}.tch #street{right:auto;left:50%;transform:translateX(-50%);bottom:12px;font-size:13px}
+#touch{--us:1;--uo:.8;position:fixed;top:0;left:max(0px,calc(var(--sl) - 12px));right:max(0px,calc(var(--sr) - 12px));bottom:max(0px,calc(var(--sb) - 14px));pointer-events:none;-webkit-user-select:none;user-select:none}
+#touch [hidden]{display:none!important}#stickZone{position:absolute;left:0;bottom:0;width:0;height:0}
+#touch button{position:absolute;pointer-events:auto;border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;opacity:var(--uo);background:radial-gradient(circle at 50% 30%,#2a3646b8,#0b111ab8);border:1px solid #ffffff4d;box-shadow:inset 0 1px 0 #ffffff30,0 2px 8px #0006;color:#fff;touch-action:none;transition:transform .07s,background .07s}
+#touch button::before{content:"";position:absolute;inset:-7px;border-radius:50%}
+#touch button svg{width:46%;height:46%;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#touch button span{font-size:calc(11px*var(--us));font-weight:700;line-height:1.1;white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none}
+#touch button.dn{transform:scale(.92);background:#fffffff0;color:var(--ink)}#touch button.dn span{text-shadow:none}#touch button.lock{border:2px solid var(--yel);color:var(--yel)}
+#touch [data-k=act]{background:radial-gradient(circle at 50% 30%,#ffdf6d,#f2b21c);color:var(--ink);border-color:#fff9;opacity:max(.92,var(--uo))}#touch [data-k=act] span{text-shadow:none}
+#touch [data-k=gas]{border-radius:20px}#touch [data-k=brake]{border-radius:18px}#touch [data-k=gas]::before,#touch [data-k=brake]::before{border-radius:22px}
+#touch.edit button{outline:2px dashed var(--yel);outline-offset:3px}
+#stick{position:absolute;left:26px;bottom:24px;width:136px;height:136px;border-radius:50%;opacity:calc(var(--uo)*.75);background:radial-gradient(circle,#0b111a30 40%,#0b111a80);border:1px solid #ffffff59;pointer-events:none}#stick.on{opacity:var(--uo)}
+#stick i{position:absolute;left:calc(50% - 29px);top:calc(50% - 29px);width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 40% 32%,#fff,#b9c4d0);box-shadow:0 3px 8px #0007}
+#wheel{position:absolute;left:24px;bottom:18px;width:calc(172px*var(--us));height:calc(172px*var(--us));pointer-events:auto;opacity:var(--uo);touch-action:none}#wheel svg{width:100%;height:100%;fill:none;stroke:#e8edf2;stroke-width:11;stroke-linecap:round;filter:drop-shadow(0 2px 4px #000a)}
+#edBar{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#10151df0;border-radius:12px;padding:8px 10px;white-space:nowrap;font-size:14px}#edBar button{background:#ffffff1f;border-radius:8px;padding:8px 12px;font-weight:700}#edBar .on{background:#fff;color:var(--ink)}#edBar .ok{background:var(--yel);color:var(--ink)}
+/* 일시정지, 설정, 지도, 옷 */
+.pn{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;background:#0a1018a8;padding:max(10px,var(--st)) max(16px,var(--sr)) max(10px,var(--sb)) max(16px,var(--sl))}
+.pbox{width:min(300px,90%);max-height:100%;overflow:auto;background:#121a26f2;border:1px solid #ffffff26;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px;touch-action:pan-y}.pbox.wide{width:min(620px,100%)}.pbox h2{font-size:20px;font-weight:900;margin:0 0 2px}
+.shop p{margin:0 0 4px;font-size:15px;opacity:.8}.shop .pbox button:not(.main){display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none}.shop button[disabled]{opacity:.45}.pn button{min-height:42px;border-radius:10px;background:#ffffff1a;font-weight:700;font-size:16px;padding:0 14px}.pn button:focus-visible{outline:3px solid #fff}.pn .main{background:var(--yel);color:var(--ink);font-weight:800}.pbox .main{flex:none}
+.rows{overflow:auto;display:flex;flex-direction:column;gap:9px;touch-action:pan-y;min-height:0}.row{display:flex;align-items:center;gap:12px}.row>span{flex:0 0 112px;font-size:15px;font-weight:700;color:#c9d4e0}.seg{display:flex;gap:4px;flex:1}.seg button{flex:1;padding:0 6px;min-height:38px;font-size:14px;white-space:nowrap}.seg [aria-pressed=true]{background:#fff;color:var(--ink)}.row input{flex:1;height:38px;accent-color:var(--yel);touch-action:pan-x}.row .line{flex:1}
+.pn.map{padding:0;background:#5d8aa6}.pn.map canvas{position:absolute;inset:0;touch-action:none}.mtop{position:absolute;left:max(16px,var(--sl));top:12px;background:#121a26e6;border-radius:12px;padding:8px 14px;pointer-events:none}.mtop b{font-size:17px;margin-right:10px}.mtop span{font-size:13px;color:#d6dfe8}.mbtn{position:absolute;right:max(16px,var(--sr));bottom:14px;display:flex;gap:8px}.mbtn button{background:#121a26e6}.mbtn .main{background:var(--yel)}
+.pn.fit{background:none;align-items:flex-end}.pbar{display:flex;align-items:center;gap:10px;background:#121a26e6;border-radius:14px;padding:8px}.pbar button svg{width:24px;height:24px;fill:currentColor;display:block}.pbar b{min-width:120px;text-align:center;font-variant-numeric:tabular-nums}
+#topb{display:inline-flex;gap:8px;pointer-events:auto;vertical-align:top;margin-left:12px}#topb button{width:44px;height:44px;border-radius:50%;background:#0b111aa6;border:1px solid #ffffff4d;display:flex;align-items:center;justify-content:center}#topb svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}
+#money{display:inline-block;line-height:44px}#map{pointer-events:auto}#cb.air b{background:#4db8ff}
+.tch #map{width:108px;height:108px}.tch .bar{width:108px}.tch #speed{right:auto;left:40%;transform:translateX(-50%) scale(.8);transform-origin:50% 100%;bottom:32px}.tch #street{right:auto;left:50%;transform:translateX(-50%);bottom:12px;font-size:13px}@media(max-height:340px){.tch #speed{left:43%;transform:translateX(-50%) scale(.58);bottom:26px}.tch #street{left:43%;bottom:4px;font-size:12px}}
 .tch #msg{bottom:auto;top:28%;font-size:14px;padding:6px 14px;max-width:48cqw}.tch #goal{font-size:14px;left:calc(max(18px,var(--sl)) + 120px)}.tch #menu table{display:none}
-#vw{position:absolute;right:0;top:96px;pointer-events:auto;background:#10151d8c;border:1px solid #ffffff59;border-radius:5px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
-#snd{position:absolute;right:0;top:66px;pointer-events:auto;background:#10151d55;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
 .go.b{background:#10151dcc;color:#fff;border:1px solid #fff6}
 #two #tip{margin:4px 0 12px;font-size:15px;max-width:420px}#tw{display:flex;gap:26px;align-items:flex-start}#tw>div:first-child{display:flex;flex-direction:column;gap:10px}
 #no{font-size:24px;font-weight:800;letter-spacing:8px;text-align:center;font-variant-numeric:tabular-nums;background:#0009;border-radius:6px;padding:1px 0 1px 8px;margin-bottom:6px}
@@ -67,10 +83,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #way i{width:22px;height:17px;background:var(--yel);clip-path:polygon(0 0,50% 32%,100% 0,50% 100%);filter:drop-shadow(0 1px 1px #000)}
 #way b{font-size:15px;font-weight:900;background:#10151dc7;border-radius:5px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #goal small.s{font-size:13px}
-#out{position:absolute;right:84px;top:66px;pointer-events:auto;background:#10151d55;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 #gate{position:fixed;inset:0;overflow:auto;z-index:9;background:#10151d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-size:17px;line-height:1.6;word-break:keep-all}
-/* 주소창 때문에 화면이 낮을 때 단추가 겹치지 않게 */
-@container (max-height:375px){#touch [data-k=act]{bottom:124px!important}}
 #gate ol{text-align:left;padding-left:1.4em;display:grid;gap:8px}#gate svg{width:1.35em;height:1.35em;vertical-align:-.32em;fill:none;stroke:var(--yel);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#gate b{color:var(--yel)}#gate h2{font-size:22px}
 </style>
 </head>
@@ -80,23 +93,16 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <div id="hud" class="hide">
   <div id="way" class="hide"><i></i><b></b></div>
   <div id="tl"><canvas id="map" width="340" height="340"></canvas><div class="bar" id="hb"><b></b></div><div class="bar" id="cb"><b></b></div></div>
-  <div id="tr"><div id="money"></div><div id="stars"><i></i><i></i><i></i><i></i><i></i></div><button id="out">나가기</button><button id="snd">소리 끄기</button><button id="vw" class="hide">시점 바꾸기</button></div>
+  <div id="tr"><div id="money"></div><div id="topb"><button id="bMap" aria-label="지도"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 12l11-4 12 5 11-4v27l-11 4-12-5-11 4zM18 8v27M30 13v27"/></svg></button><button id="bPause" aria-label="일시정지"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 11v26M31 11v26"/></svg></button></div><div id="stars"><i></i><i></i><i></i><i></i><i></i></div></div>
   <div id="room" class="hide"><span id="rn"></span><button id="inv">친구 부르기</button></div><div id="goal" class="hide"></div><div id="msg"></div><div id="hint"></div>
-  <div id="speed"></div><div id="street"></div>
+  <div id="speed"><b></b></div><div id="street"></div>
   <div id="bust" class="hide"><span>체포되는 중</span><div><b></b></div></div>
 </div>
-<div id="touch" class="hide">
-  <div id="stick"><i></i></div>
-  <button class="p" data-k="act" style="right:34px;bottom:196px">타기</button>
-  <button data-k="a1" style="right:34px;bottom:30px;width:84px;height:84px">달리기</button>
-  <button data-k="a2" style="right:142px;bottom:30px">주먹</button>
-  <button data-k="a3" style="right:124px;bottom:122px">점프</button>
-  <button data-k="a4" style="right:226px;bottom:62px">잡기</button>
-</div>
+<div id="touch" class="hide"></div>
 <div id="fade"></div><div id="big"></div>
 <div id="menu"><div><h1>우리동네</h1><p id="load">걷고, 차를 타고, 경찰을 따돌리세요.<br>노란 화살표를 따라가면 일거리가 시작됩니다.</p><div id="lbar"><b></b></div><div id="first" class="hide"><button class="go" id="start">혼자 하기</button> <button class="go b" id="co">둘이 하기</button> <button class="go b" id="out2">나가기</button> <button class="go b hide" id="a2h">홈 화면에 추가</button><div id="gqBar" style="margin-top:14px"></div></div>
 <div id="two" class="hide"><p id="tip"></p><div id="tw"><div><button class="go" id="make">방 만들기</button><button class="go b" id="back">뒤로</button></div><div><div id="no">·····</div><div id="pad"></div></div></div></div>
-<table><tr><td>W A S D</td><td>걷기, 운전</td></tr><tr><td>마우스</td><td>둘러보기 (왼쪽 단추는 주먹, 이어 누르면 발차기)</td></tr><tr><td>G</td><td>사람 붙잡아 들기, 한 번 더 누르면 던지기</td></tr><tr><td>Shift</td><td>달리기</td></tr><tr><td>F</td><td>차·자전거·오토바이·보트 타기, 내리기, 가게 들어가기</td></tr><tr><td>V</td><td>차 안, 차 밖 시점 바꾸기</td></tr><tr><td>Space</td><td>점프, 차에서는 미끄러지기</td></tr><tr><td>H</td><td>경적</td></tr></table><p id="cr" style="font-size:11px;opacity:.6;margin:14px 0 0;max-width:420px;line-height:1.4">사람 모델: Microsoft Rocketbox (MIT, © 2020 Microsoft). 자동차: mint.gg, 재질: Poly Haven, ambientCG, 소리: OpenGameArt (CC0).</p></div></div>
+<table><tr><td>W A S D</td><td>걷기, 운전</td></tr><tr><td>마우스</td><td>둘러보기 (왼쪽 단추는 주먹, 이어 누르면 발차기)</td></tr><tr><td>G</td><td>사람 붙잡아 들기, 한 번 더 누르면 던지기</td></tr><tr><td>Shift</td><td>달리기</td></tr><tr><td>F</td><td>차·자전거·오토바이·보트 타기, 내리기, 가게 들어가기</td></tr><tr><td>V</td><td>차 안, 차 밖 시점 바꾸기</td></tr><tr><td>Space</td><td>점프, 차에서는 미끄러지기</td></tr><tr><td>H</td><td>경적</td></tr><tr><td>C</td><td>웅크리기, 물에서는 잠수</td></tr><tr><td>M, Esc</td><td>지도, 일시정지와 설정</td></tr></table><p id="cr" style="font-size:11px;opacity:.6;margin:14px 0 0;max-width:420px;line-height:1.4">사람 모델: Microsoft Rocketbox (MIT, © 2020 Microsoft). 자동차: mint.gg, 재질: Poly Haven, ambientCG, 소리: OpenGameArt (CC0).</p></div></div>
 </div>
 <script>
 /* 카톡처럼 앱 안에서 열린 화면은 전체화면을 막는다. 안드로이드에서는 휴대폰 브라우저로 넘긴다 */
@@ -117,7 +123,8 @@ b.onclick=open;let seen=0;try{seen=localStorage.dn_a2h}catch(e){}if(!seen&&!/[?&
 window.addEventListener('error',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.'},true);
 window.addEventListener('unhandledrejection',e=>{if(!window.G)document.getElementById('load').textContent='게임을 불러오지 못했습니다. 새로 고침해 주세요. ('+(e.reason&&e.reason.message||e.reason)+')'});
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","./gfx.js":"./gfx.js?v=090","./town.js":"./town.js?v=090","./models.js":"./models.js?v=090","./snd.js":"./snd.js?v=090","./smash.js":"./smash.js?v=090","./net.js":"./net.js?v=090","./guide.js":"./guide.js?v=090","./inside.js":"./inside.js?v=090","./cabin.js":"./cabin.js?v=090","./grab.js":"./grab.js?v=090","./geo.js":"./geo.js?v=090","./boat.js":"./boat.js?v=090","./isle.js":"./isle.js?v=090","./hawaii.js":"./hawaii.js?v=090","./newtown.js":"./newtown.js?v=090","./limb.js":"./limb.js?v=090","./bikes.js":"./bikes.js?v=090"}}</script>
-<script>if(!window.GATE){const s=document.createElement("script");s.type="module";s.src="game.js?v=090";document.body.append(s)}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","./gfx.js":"./gfx.js?v=150","./weather.js":"./weather.js?v=150","./downtown.js":"./downtown.js?v=150","./homes.js":"./homes.js?v=150","./north.js":"./north.js?v=150","./face.js":"./face.js?v=150","./goods.js":"./goods.js?v=150","./under.js":"./under.js?v=150","./river.js":"./river.js?v=150","./airport.js":"./airport.js?v=150","./story.js":"./story.js?v=150","./clothes.js":"./clothes.js?v=150","./ui.js":"./ui.js?v=150","./panel.js":"./panel.js?v=150","./moves.js":"./moves.js?v=150","./deep.js":"./deep.js?v=150","./town.js":"./town.js?v=150","./models.js":"./models.js?v=150","./snd.js":"./snd.js?v=150","./smash.js":"./smash.js?v=150","./net.js":"./net.js?v=150","./guide.js":"./guide.js?v=150","./inside.js":"./inside.js?v=150","./cabin.js":"./cabin.js?v=150","./grab.js":"./grab.js?v=150","./geo.js":"./geo.js?v=150","./boat.js":"./boat.js?v=150","./isle.js":"./isle.js?v=150","./hawaii.js":"./hawaii.js?v=150","./newtown.js":"./newtown.js?v=150","./limb.js":"./limb.js?v=150","./bikes.js":"./bikes.js?v=150"}}</script>
+<link rel="modulepreload" href="./gfx.js?v=150"><link rel="modulepreload" href="./weather.js?v=150"><link rel="modulepreload" href="./downtown.js?v=150"><link rel="modulepreload" href="./homes.js?v=150"><link rel="modulepreload" href="./north.js?v=150"><link rel="modulepreload" href="./face.js?v=150"><link rel="modulepreload" href="./goods.js?v=150"><link rel="modulepreload" href="./under.js?v=150"><link rel="modulepreload" href="./river.js?v=150"><link rel="modulepreload" href="./airport.js?v=150"><link rel="modulepreload" href="./story.js?v=150"><link rel="modulepreload" href="./clothes.js?v=150"><link rel="modulepreload" href="./ui.js?v=150"><link rel="modulepreload" href="./panel.js?v=150"><link rel="modulepreload" href="./moves.js?v=150"><link rel="modulepreload" href="./deep.js?v=150"><link rel="modulepreload" href="./town.js?v=150"><link rel="modulepreload" href="./models.js?v=150"><link rel="modulepreload" href="./snd.js?v=150"><link rel="modulepreload" href="./smash.js?v=150"><link rel="modulepreload" href="./net.js?v=150"><link rel="modulepreload" href="./guide.js?v=150"><link rel="modulepreload" href="./inside.js?v=150"><link rel="modulepreload" href="./cabin.js?v=150"><link rel="modulepreload" href="./grab.js?v=150"><link rel="modulepreload" href="./geo.js?v=150"><link rel="modulepreload" href="./boat.js?v=150"><link rel="modulepreload" href="./isle.js?v=150"><link rel="modulepreload" href="./hawaii.js?v=150"><link rel="modulepreload" href="./newtown.js?v=150"><link rel="modulepreload" href="./limb.js?v=150"><link rel="modulepreload" href="./bikes.js?v=150"><link rel="preload" as="fetch" crossorigin href="a/cars.json"><link rel="preload" as="fetch" crossorigin href="a/anims.json"><link rel="preload" as="fetch" crossorigin href="a/fight.json"><link rel="preload" as="fetch" crossorigin href="a/props.json">
+<script>if(!window.GATE){const s=document.createElement("script");s.type="module";s.src="game.js?v=150";document.body.append(s)}</script>
 </body>
 </html>
