@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { loadMen } from './men.js?v=0.8.1';
-import { GK, diveOf, diveShape } from './sim.js?v=0.8.1';
-import { makeEnv, makeBlades, makeBits, makeNet, makeReferees, makeScreens, makePost } from './stage.js?v=0.8.1';
-import { makeSky, makeStadium, grassMat, SUN } from './stadium.js?v=0.8.1';
+import { loadMen } from './men.js?v=0.8.2';
+import { GK, diveOf, diveShape } from './sim.js?v=0.8.2';
+import { makeEnv, makeBlades, makeBits, makeNet, makeReferees, makeScreens, makePost } from './stage.js?v=0.8.2';
+import { image, json } from './load.js?v=0.8.2';
+import { makeSky, makeStadium, grassMat, SUN } from './stadium.js?v=0.8.2';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, hyp = Math.hypot;
@@ -22,8 +23,8 @@ export async function createLook(cv, onLoad = () => { }) {
   // 내장 그래픽이면 자동 화질에서 가볍게 그린다
   const weak = (() => { try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); return (/intel|iris|uhd|swiftshader|basic render|vega \d|radeon\(tm\) graphics|radeon graphics/i.test(n) && !/arc/i.test(n)); } catch { return false; } })();
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 600), maxAni = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 4 : 16);
-  const tl = new THREE.TextureLoader(), tex = async (u, rep) => { const t = await tl.loadAsync(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAni; if (rep) t.colorSpace = THREE.SRGBColorSpace; onLoad(); return t; };
-  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [grassC, grassN, fans, fansM, men, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), tex('a/fans.webp', 1), tex('a/fans_m.webp'), loadMen({ gltf, tex, phone, maxAni }), fetch('a/moves.json?v=0.8.1').then(r => r.json())]);
+  const tl = new THREE.TextureLoader(), tex = async (u, rep) => { const t = await image(tl, u, Infinity, true); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAni; if (rep) t.colorSpace = THREE.SRGBColorSpace; onLoad(); return t; }, step = v => (onLoad(), v);
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [grassC, grassN, fans, fansM, men, moves] = await Promise.all([tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), tex('a/fans.webp', 1), tex('a/fans_m.webp'), loadMen({ gltf, tex, step, phone, maxAni }), json('a/moves.json?v=0.8.2', Infinity, true).then(step)]);
 
   // 하늘과 빛: 해 하나가 왼쪽 앞에서 낮고 따뜻하게, 그늘은 하늘빛으로 푸르게
   const hemi = new THREE.HemisphereLight(0xc3d6f5, 0x7a7058, 1), KEY = SUN.clone(); scene.add(hemi); let sky = null, env = null, night = false, wantNight = false;

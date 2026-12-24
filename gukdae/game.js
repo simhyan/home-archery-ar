@@ -1,17 +1,17 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.8.1';
-import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.8.1';
-import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.8.1';
-import { createNet } from './net.js?v=0.8.1';
-import { createSound } from './snd.js?v=0.8.1';
+import { createLook } from './look.js?v=0.8.2';
+import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.8.2';
+import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.8.2';
+import { createNet } from './net.js?v=0.8.2';
+import { createSound } from './snd.js?v=0.8.2';
 
-const VERSION = '0.8.1', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.8.2', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', view: 'mid', light: 'day', team: 'KOR', music: 1, voice: 1 }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
 const snd = createSound();
-let loaded = 0; const look = await createLook($('cv'), () => { $('loadBar').style.width = Math.min(100, ++loaded * 34) + '%'; });
-look.setQuality(opt.quality); look.setView(opt.view); look.setNight(opt.light === 'night'); look.onStep = (p, v) => { if (!S || !running) return; const d = hyp(p.x - S.ball.x, p.z - S.ball.z); if (d < 14) snd.step((p.x - S.ball.x) / 16, .16 * (1 - d / 14) * Math.min(1, v / 6), v); }; snd.set('music', !!opt.music); snd.set('voice', !!opt.voice); snd.ready.then(h => { for (const k of ['music', 'voice']) for (const e of document.querySelectorAll('.opt-' + k)) e.style.display = h[k] ? '' : 'none'; }); $('load').remove(); window.__look = look;
+let loaded = 0; const look = await createLook($('cv'), () => { $('loadBar').style.width = Math.min(100, 5 + ++loaded * 95 / 11) + '%'; });
+look.setQuality(opt.quality); look.setView(opt.view); look.setNight(opt.light === 'night'); look.onStep = (p, v) => { if (!S || !running) return; const d = hyp(p.x - S.ball.x, p.z - S.ball.z); if (d < 14) snd.step((p.x - S.ball.x) / 16, .16 * (1 - d / 14) * Math.min(1, v / 6), v); }; snd.set('music', !!opt.music); snd.set('voice', !!opt.voice); snd.ready.then(h => { for (const k of ['music', 'voice']) for (const e of document.querySelectorAll('.opt-' + k)) e.style.display = h[k] ? '' : 'none'; }); $('load').remove(); window.LOAD?.done(); window.__look = look;
 
 // ---- 화면 바꾸기
 const screens = ['home', 'teams', 'lobby', 'paused', 'end', 'help'];

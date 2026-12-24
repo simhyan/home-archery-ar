@@ -1,17 +1,20 @@
 // 소리: 실제로 녹음한 관중 함성과 공 차는 소리를 한 파일에서 잘라 쓴다(우리집게임에서 가져옴)
 const AT = { kick0: [5.5, .8], kick1: [6.4, .8], save: [7.3, .8], post: [8.2, 1.6], net: [9.9, 1.1], whistle: [11.1, 1], whistle3: [12.2, 2], bounce0: [14.3, .5], bounce1: [14.9, .5], whoosh: [4.1, .6] };
 const CROWD = { roar: [[.1, 9.69], [9.95, 8.49], [18.6, 8.69]], cheer: [[27.45, 5.49], [33.1, 5.79], [39.05, 5.39]], small: [[44.6, 3.29], [48.05, 3.79], [52, 3.24]], ooh: [[55.4, 3.49]], clap: [[59.05, 4.09], [63.3, 5.59]] };
+import { json, keep, pull } from './load.js?v=0.8.2';
 export function createSound() {
-  let wet = null, stepB = null, stepT = 0, chantT = 14, heat = 0, ac = null, fx = null, ch = null, mu = null, out = null, hum = null, last = {}, raw = null;
-  const get = n => fetch(`a/${n}.m4a`).then(r => r.arrayBuffer());
+  let wet = null, stepB = null, stepT = 0, chantT = 14, heat = 0, ac = null, fx = null, ch = null, mu = null, out = null, hum = null, last = {}; const busy = {};
+  // 소리 파일은 따로따로 받는다: 하나를 못 받아도 나머지는 난다. 끝내 못 받은 것은 다음에 화면을 누를 때 다시 받는다
+  const get = (n, has, set) => { if (busy[n] || has) return; busy[n] = 1; keep(n, async k => ac.decodeAudioData(await (await pull(`a/${n}.m4a`, k)).arrayBuffer()), 9).then(set, () => { }).then(() => { busy[n] = 0; }); };
+  const bring = () => { get('sport', fx, b => { fx = b; }); get('cheers', ch, b => { ch = b; }); get('crowd', mu, b => { mu = b; if (hum === 'want') ambience(true); }); };
   function unlock() {
-    prime(); if (ac) { if (ac.state !== 'running') ac.resume().catch(() => { }); return; }
+    prime(); if (ac) { if (ac.state !== 'running') ac.resume().catch(() => { }); bring(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
     out = ac.createDynamicsCompressor(); out.threshold.value = -12; out.ratio.value = 6; out.connect(ac.destination);
     // 경기장 울림: 관중석에 부딪혀 돌아오는 소리(직접 만든 잔향)
     { const n = ac.sampleRate * 1.9 | 0, b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const t = i / ac.sampleRate; lp += ((Math.random() * 2 - 1) - lp) * (.5 - .2 * t); d[i] = t < .035 ? 0 : lp * Math.exp(-t * 3.4) * (1 + 1.6 * Math.exp(-(((t - .17) / .02) ** 2))); } } const cv = ac.createConvolver(); cv.buffer = b; wet = ac.createGain(); wet.gain.value = .32; wet.connect(cv).connect(out); }
     { const n = ac.sampleRate * .09 | 0; stepB = ac.createBuffer(1, n, ac.sampleRate); const d = stepB.getChannelData(0); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += ((Math.random() * 2 - 1) - lp) * .22; d[i] = lp * Math.exp(-t * 6) * 1.6 + Math.sin(i / ac.sampleRate * 6.283 * 85) * Math.exp(-t * 9) * .5; } }
-    raw = Promise.all([get('sport'), get('cheers'), get('crowd')]).then(l => Promise.all(l.map(b => ac.decodeAudioData(b)))).then(l => { [fx, ch, mu] = l; if (hum === 'want') ambience(true); }).catch(() => { });
+    bring();
   }
   const to = (n, pan = 0, send = 1) => { let e = n; if (pan && ac.createStereoPanner) { e = ac.createStereoPanner(); e.pan.value = Math.max(-.85, Math.min(.85, pan)); n.connect(e); } e.connect(out); if (wet && send) { const g = ac.createGain(); g.gain.value = send; e.connect(g).connect(wet); } };
   // 잔디 밟는 소리: 공 가까이 있는 선수 것만 작게
@@ -33,7 +36,7 @@ export function createSound() {
   // ---- 음악·해설: a/sound.json 에 파일 이름을 적으면 켜진다. 파일은 a/music, a/voice 에 넣는다
   // 음악은 차례 없이 골라 이어 틀고, 해설은 한 번에 하나만 말한다. 더 중요한 말(골)이 오면 하던 말을 끊는다
   let cfg = null, want = '', mKind = '', mEl = null, vEl = null, vPri = 0, vAt = 0; const on = { music: true, voice: true }, lastPick = {};
-  const ready = fetch('a/sound.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { cfg = j; return has(); });
+  const ready = json('a/sound.json', 9).catch(() => null).then(j => { cfg = j; if (want) music(want); return has(); });
   const SP = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined' ? speechSynthesis : null; let ko = null, sU = null, sW = 0, primed = false, mG = null;
   function mWire(el) { mG = null; if (!ac) return; try { const g = ac.createGain(); ac.createMediaElementSource(el).connect(g).connect(ac.destination); mG = g; } catch { mG = null; } }
   function mVol(k) { const v = vol('music') * k; if (mG) mG.gain.setTargetAtTime(v, ac.currentTime, .08); else if (mEl) mEl.volume = v; }
@@ -55,7 +58,8 @@ export function createSound() {
   function music(kind) {   // 'menu' | 'match' | ''
     want = kind || ''; const l = on.music && want ? list('music', want) : [];
     if (!l.length) { if (mEl) { mEl.pause(); mEl = null; } mKind = ''; return; } if (mKind === want && mEl) { if (mEl.paused) mEl.play().catch(() => { }); return; }
-    if (mEl) mEl.pause(); mKind = want; const el = mEl = new Audio('a/music/' + pick('m' + want, l)); mWire(el); mVol(vEl || sU ? .45 : 1); el.onended = () => { if (mEl === el) { mEl = null; mKind = ''; music(want); } }; el.play().catch(() => { });
+    if (mEl) mEl.pause(); mKind = want; const el = mEl = new Audio('a/music/' + pick('m' + want, l)); mWire(el); mVol(vEl || sU ? .45 : 1); el.onended = () => { if (mEl === el) { mEl = null; mKind = ''; music(want); } };
+    let bad = 0; el.onerror = () => { if (mEl !== el) return; if (++bad > 8) { mEl = null; mKind = ''; return; } setTimeout(() => { if (mEl === el) { el.load(); if (on.music) el.play().catch(() => { }); } }, Math.min(6000, 250 * 2 ** bad)); }; el.play().catch(() => { });
   }
   function say(key, pri = 1, t = '') {
     if (!on.voice) return false; const l = list('voice', key); if (!l.length) return speak(key, pri, t); const now = performance.now();

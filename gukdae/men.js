@@ -1,5 +1,6 @@
 // 선수 모습(0.8.0): 축구선수 몸통 하나에 서로 다른 머리 스물하나를 뼈대에 맞춰 붙인다. 나라별 유니폼, 땀, 흙, 표정도 여기서 칠한다
 import * as THREE from 'three';
+import { image, json, bytes, keep, pull } from './load.js?v=0.8.2';
 import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
 const V3 = THREE.Vector3, P = 'a/p/', HB = ['Head', 'Neck', 'Spine2', 'L_Clavicle', 'R_Clavicle', 'L_UpperArm', 'R_UpperArm', 'Spine1'];
 // 나라마다 얼굴 묶음을 섞는 비율: w 밝은 피부, a 동아시아, l 갈색 피부, b 짙은 피부. 실제 선수를 본뜬 것이 아니라 여러 사람이 섞여 보이게 하는 값이다
@@ -7,8 +8,8 @@ const MIX = { KOR: 'a', JPN: 'a', BRA: 'bblllw', ARG: 'wwwll', FRA: 'bbbwwl', EN
 const dark = c => { const k = new THREE.Color(c); return k.r * .3 + k.g * .59 + k.b * .11 < .4; };
 export const BOOTS = ['#15171b', '#f3f3f3', '#e7402e', '#29c4d8', '#d8e21c', '#f07a1a'];
 
-export async function loadMen({ gltf, tex, phone, maxAni }) {
-  const s1 = phone ? '1' : '', [glb, idx, bin, kc, km, kn] = await Promise.all([gltf.loadAsync(P + 'body.glb?v=0.8.1'), fetch(P + 'heads.json?v=0.8.1').then(r => r.json()), fetch(P + 'heads.bin?v=0.8.1').then(r => r.arrayBuffer()), tex(P + `kit_c${s1}.webp`, 1), tex(P + 'kit_m.webp'), tex(P + `kit_n${s1}.webp`)]);
+export async function loadMen({ gltf, tex, step, phone, maxAni }) {
+  const s1 = phone ? '1' : '', [glb, idx, bin, kc, km, kn] = await Promise.all([keep('body', async n => gltf.parseAsync(await (await pull(P + 'body.glb?v=0.8.2', n)).arrayBuffer(), ''), Infinity, true).then(step), json(P + 'heads.json?v=0.8.2', Infinity, true).then(step), bytes(P + 'heads.bin?v=0.8.2', Infinity, true).then(step), tex(P + `kit_c${s1}.webp`, 1), tex(P + 'kit_m.webp'), tex(P + `kit_n${s1}.webp`)]);
   for (const t of [kc, km, kn]) { t.flipY = false; t.needsUpdate = true; }
   const src = glb.scene; src.updateMatrixWorld(true); const J = n => src.getObjectByName('Bip01_' + n).getWorldPosition(new V3());
   const jKnee = J('L_Calf').y, jNeck = J('Neck').y, jWaist = J('Pelvis').y + .07, jSpZ = J('Spine2').z, jSh = J('L_UpperArm'); let kitScale = 1, skeleton = null;
@@ -24,8 +25,10 @@ export async function loadMen({ gltf, tex, phone, maxAni }) {
     const ji = at(Uint8Array, q.ji, n * 4), j2 = new Uint8Array(n * 4); for (let i = 0; i < n * 4; i++) j2[i] = bi[ji[i]]; G.setAttribute('skinIndex', new THREE.BufferAttribute(j2, 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(at(Uint8Array, q.jw, n * 4), 4, true)); G.setIndex(new THREE.BufferAttribute(at(Uint16Array, q.ix, q.ni), 1));
     if (q.mo) { G.morphTargetsRelative = true; const S = at(Int16Array, q.mo, n * 3 * 4), F = new Float32Array(S.length); for (let i = 0; i < F.length; i++) F[i] = S[i] / 32767 * q.ms; G.morphAttributes.position = [0, 1, 2, 3].map(k => new THREE.BufferAttribute(F.subarray(k * n * 3, (k + 1) * n * 3), 3)); }
     return { hair: !!q.hair, G }; }) }));
-  const cache = {}, small = async (u, col) => { const t = await new THREE.TextureLoader().loadAsync(u); t.anisotropy = maxAni; if (col) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; if (phone) { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(t.image, 0, 0, 512, 512); t.image = c; } t.needsUpdate = true; return t; };
-  const headTex = i => cache[i] || (cache[i] = Promise.all([small(P + `h${i}_c.webp`, 1), phone ? null : small(P + `h${i}_n.webp`), heads[i].parts.some(q => q.hair) ? small(P + `h${i}_a.webp`, 1) : null]));
+  const htl = new THREE.TextureLoader(), cache = {}, small = async (u, col) => { const t = await image(htl, u, 9); t.anisotropy = maxAni; if (col) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; if (phone) { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(t.image, 0, 0, 512, 512); t.image = c; } t.needsUpdate = true; return t; };
+  const headTex = i => cache[i] || (cache[i] = Promise.all([small(P + `h${i}_c.webp`, 1), phone ? null : small(P + `h${i}_n.webp`), heads[i].parts.some(q => q.hair) ? small(P + `h${i}_a.webp`, 1) : null]).catch(e => { delete cache[i]; throw e; }));   // 끝내 못 받으면 다음 경기 때 다시 받는다
+  // 얼굴 그림이 오기 전에는 머리가 빠져 보이지 않게 그 사람 살색으로 칠해 둔다
+  const plain = heads.map(h => { const t = new THREE.DataTexture(new Uint8Array([...[0.364,0.143,0.064].map((v, q) => Math.min(255, v * h.skin[q] * 255)), 255]), 1, 1); t.needsUpdate = true; return t; });
   // 등번호 묶음(0~99)
   const nc = document.createElement('canvas'); nc.width = nc.height = 2048; const ng = nc.getContext('2d'); ng.fillStyle = '#000'; ng.fillRect(0, 0, 2048, 2048); ng.fillStyle = '#fff'; ng.font = '900 176px "Arial Narrow", Arial, sans-serif'; ng.textAlign = 'center'; ng.textBaseline = 'middle';
   for (let i = 0; i < 100; i++) ng.fillText(String(i), 102.4 + 204.8 * (i % 10), 109 + 204.8 * (i / 10 | 0), 170);
@@ -69,8 +72,8 @@ export async function loadMen({ gltf, tex, phone, maxAni }) {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.88,.5,kWet),mix(.55,.36,uWet)+.18*n3(vB*60.),kSkin); if(vA.z>.5&&kCl<.5) roughnessFactor=.34;')
         .replace('#include <emissivemap_fragment>', SSS); };
     return m; };
-  const headMat = (i, U, hair) => { const m = new THREE.MeshStandardMaterial({ roughness: .5, metalness: 0, side: hair ? THREE.DoubleSide : THREE.FrontSide, alphaTest: hair ? .38 : 0, map: kc }); if (!hair && !phone) { m.normalMap = kn; m.normalScale.set(.95, .95); } m.visible = false;
-    headTex(i).then(([c, n, a]) => { m.map = hair ? a : c; if (!hair && n) m.normalMap = n; m.visible = true; });
+  const headMat = (i, U, hair) => { const m = new THREE.MeshStandardMaterial({ roughness: .5, metalness: 0, side: hair ? THREE.DoubleSide : THREE.FrontSide, alphaTest: hair ? .38 : 0, map: hair ? kc : plain[i] }); if (!hair && !phone) { m.normalMap = kn; m.normalScale.set(0, 0); } m.visible = !hair;
+    headTex(i).then(([c, n, a]) => { m.map = hair ? a : c; if (!hair && n) { m.normalMap = n; m.normalScale.set(.95, .95); } m.visible = true; }, () => { });
     m.customProgramCacheKey = () => 'head8' + hair; const E = heads[i].eye, UE = { uE0: { value: new V3(...E[0]) }, uE1: { value: new V3(...E[1]) } };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UE, { uT, uSun });
       s.vertexShader = 'uniform float uT,uV,uHem;varying vec3 vB;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;' + (hair ? 'float tip=smoothstep(.07,.17,length(position-vec3(0.,1.66,.02))); transformed+=vec3(sin(uT*9.+position.y*30.+uHem)*.004,abs(sin(uT*10.+uHem))*.006,-.010)*tip*uV;' : ''));
