@@ -12,3 +12,7 @@
 3D 엔진: three.js (MIT), 연결: PeerJS (MIT)
 실제 선수 이름·얼굴과 협회 문장은 쓰지 않습니다. 등번호와 나라 이름, 단순하게 그린 국기, 나라 색을 딴 단순한 옷만 씁니다.
 관중과 안전 요원 그림(a/fans.webp, a/fans_m.webp): Microsoft Rocketbox 사람 모델(MIT)을 새로 자세 잡아 찍은 그림
+선수 몸(a/p/body.bin): MakeHuman 기본 사람 그물(CC0)을 근육 있는 몸으로 바꿔 선수 뼈대에 맞춤. 유니폼과 반바지는 블렌더 천 계산으로 새로 만들어 주름을 구움. 축구화 모양은 Rocketbox(MIT) 것을 다듬음
+선수 머리카락(a/p/hair.bin): Rocketbox 머리 그림을 바탕으로 직접 만든 것
+낮 하늘(a/st/sky.webp): Poly Haven의 Kloofendal 38d Partly Cloudy (Pure Sky) (CC0)를 줄이고 돌린 것
+지붕과 관람실(a/st/roof.bin, lounge.webp): 블렌더로 직접 만듦

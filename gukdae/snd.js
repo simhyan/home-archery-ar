@@ -1,7 +1,7 @@
 // 소리: 실제로 녹음한 관중 함성과 공 차는 소리를 한 파일에서 잘라 쓴다(우리집게임에서 가져옴)
 const AT = { kick0: [5.5, .8], kick1: [6.4, .8], save: [7.3, .8], post: [8.2, 1.6], net: [9.9, 1.1], whistle: [11.1, 1], whistle3: [12.2, 2], bounce0: [14.3, .5], bounce1: [14.9, .5], whoosh: [4.1, .6] };
 const CROWD = { roar: [[.1, 9.69], [9.95, 8.49], [18.6, 8.69]], cheer: [[27.45, 5.49], [33.1, 5.79], [39.05, 5.39]], small: [[44.6, 3.29], [48.05, 3.79], [52, 3.24]], ooh: [[55.4, 3.49]], clap: [[59.05, 4.09], [63.3, 5.59]] };
-import { json, keep, pull } from './load.js?v=0.8.2';
+import { json, keep, pull } from './load.js?v=0.31.0';
 export function createSound() {
   let wet = null, stepB = null, stepT = 0, chantT = 14, heat = 0, ac = null, fx = null, ch = null, mu = null, out = null, hum = null, last = {}; const busy = {};
   // 소리 파일은 따로따로 받는다: 하나를 못 받아도 나머지는 난다. 끝내 못 받은 것은 다음에 화면을 누를 때 다시 받는다

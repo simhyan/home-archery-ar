@@ -14,8 +14,8 @@ export function makeEnv(renderer, skyTex, night) {
 }
 
 // ---- 입체 잔디: 카메라가 낮게 내려왔을 때만 앞쪽 바닥에 한 올씩 심는다. 줄무늬와 흰 선 색을 바닥과 똑같이 따른다
-export function makeBlades(scene, F, lines, M) {
-  const N = 78000, R = 9.5, K = 7, pos = [], up = [], idx = []; let sd = 99; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+export function makeBlades(scene, F, lines, M, phone) {   // 폰: 다시 보기처럼 카메라가 낮을 때만, 가까운 곳에만 심는다
+  const N = phone ? 11000 : 78000, R = phone ? 4.6 : 9.5, K = 7, pos = [], up = [], idx = []; let sd = 99; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
   for (let k = 0; k < K; k++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * .062, x = Math.cos(a) * r, z = Math.sin(a) * r, b = rnd() * 6.283, w = .0032 + rnd() * .002, h = .026 + rnd() * .018, lx = Math.cos(b + 1.3) * .014, lz = Math.sin(b + 1.3) * .014, o = pos.length / 3, cx = Math.cos(b) * w, cz = Math.sin(b) * w;
     pos.push(x - cx, 0, z - cz, x + cx, 0, z + cz, x - cx * .8 + lx * .35, h * .6, z - cz * .8 + lz * .35, x + cx * .8 + lx * .35, h * .6, z + cz * .8 + lz * .35, x + lx, h, z + lz); up.push(0, 0, .6, .6, 1); idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3, o + 2, o + 3, o + 4); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(up, 1)); g.setIndex(idx);
@@ -26,13 +26,14 @@ export function makeBlades(scene, F, lines, M) {
     s.vertexShader = `attribute vec4 aO;attribute float aU;uniform vec2 uC;uniform float uR,uTm,uHL,uHW,uLM;uniform sampler2D uLn;uniform vec3 uFt[12];varying vec4 vH;varying float vL;\n` + s.vertexShader.replace('#include <begin_vertex>', `
       vec2 w=uC-uR+mod(aO.xy-uC+uR,2.*uR); float c=cos(aO.z),n=sin(aO.z); vec3 q=position; q.xz=mat2(c,n,-n,c)*q.xz; float d=distance(w,uC)/uR;
       float st=sign(sin(w.x/uHL*floor(uHL/2.9+.5)*3.14159)), grow=smoothstep(1.,.62,d)*(.72+.56*aO.w); q.y*=grow; q.x+=st*.012*aU*aU+sin(uTm*2.1+w.x*1.7+w.y)*.003*aU;   /* 깎은 방향으로 누운 결 + 바람 */
-      float pr=0.; for(int i=0;i<12;i++){ vec2 e=w-uFt[i].xz; float k=smoothstep(.17,.05,length(e))*smoothstep(.10,.0,uFt[i].y); pr=max(pr,k); q.xz+=e*k*.35*aU; } q.y*=1.-.86*pr;   /* 발과 공에 눌린 자리 */
-      vec3 transformed=vec3(w.x+q.x,q.y+.004,w.y+q.z); vH=vec4(aU,aO.w,st,pr); vL=textureLod(uLn,vec2((w.x+uHL+uLM)/(2.*(uHL+uLM)),1.-(w.y+uHW+uLM)/(2.*(uHW+uLM))),0.).a;`);
+      vec4 cq=projectionMatrix*modelViewMatrix*vec4(w.x,.02,w.y,1.); bool see=d<1.&&cq.w>0.&&abs(cq.x)<cq.w*1.05+.12&&abs(cq.y)<cq.w*1.05+.12;   /* 키가 0이거나 화면 밖인 풀은 계산하지 않고 접는다 */
+      float pr=0.; if(see) for(int i=0;i<12;i++){ vec2 e=w-uFt[i].xz; float k=smoothstep(.17,.05,length(e))*smoothstep(.10,.0,uFt[i].y); pr=max(pr,k); q.xz+=e*k*.35*aU; } q.y*=1.-.86*pr;   /* 발과 공에 눌린 자리 */
+      vec3 transformed=see?vec3(w.x+q.x,q.y+.004,w.y+q.z):vec3(w.x,-3.,w.y); vH=vec4(aU,aO.w,st,pr); vL=!see?0.:textureLod(uLn,vec2((w.x+uHL+uLM)/(2.*(uHL+uLM)),1.-(w.y+uHW+uLM)/(2.*(uHW+uLM))),0.).a;`);
     s.fragmentShader = 'varying vec4 vH;varying float vL;\n' + s.fragmentShader.replace('#include <color_fragment>', `
-      vec4 vG=clamp(vH,vec4(0.,0.,-1.,0.),vec4(1.)); vec3 g=mix(vec3(.022,.060,.010),mix(vec3(.105,.205,.040),vec3(.165,.235,.060),vG.y*vG.y),vG.x); g*=1.+vG.z*.10; if(vG.y>.97) g=mix(g,vec3(.20,.20,.07),.4); g=mix(g,vec3(.78),step(.5,vL)*smoothstep(.1,.5,vG.x)); diffuseColor.rgb=g*(1.-.25*vG.w);`)
+      vec4 vG=clamp(vH,vec4(0.,0.,-1.,0.),vec4(1.)); vec3 g=mix(vec3(.044,.100,.018),mix(vec3(.105,.205,.040),vec3(.165,.235,.060),vG.y*vG.y),vG.x); g*=1.+vG.z*.10; if(vG.y>.97) g=mix(g,vec3(.20,.20,.07),.4); g=mix(g,vec3(.78),step(.5,vL)*smoothstep(.1,.5,vG.x)); diffuseColor.rgb=g*(1.-.25*vG.w)*${phone ? '.80' : '1.'};`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);'); };
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false; scene.add(mesh); const dir = new V3();
-  return { mesh, few: v => { g.instanceCount = v ? N * .5 | 0 : N; }, tick(cam, dt, feet, ball) { const h = cam.position.y; mesh.visible = h < 5.5; if (!mesh.visible) return; cam.getWorldDirection(dir); const l = hyp(dir.x, dir.z) || 1, a = clamp(R * .78, 0, 9); U.uC.value.set(cam.position.x + dir.x / l * a, cam.position.z + dir.z / l * a); U.uTm.value = (U.uTm.value + dt) % 600; let i = 0; for (const f of feet) { if (i >= 11) break; if (hyp(f.x - U.uC.value.x, f.z - U.uC.value.y) < R) U.uFt.value[i++].copy(f); } while (i < 11) U.uFt.value[i++].set(0, -9, 0); U.uFt.value[11].set(ball.x, ball.y - .12, ball.z); for (const v of U.uFt.value) if (v.y === -9) v.y = 9; },
+  return { mesh, few: v => { g.instanceCount = v ? N * .5 | 0 : N; }, tick(cam, dt, feet, ball) { const h = cam.position.y; mesh.visible = h < 5.5; if (!mesh.visible) return; cam.getWorldDirection(dir); const l = hyp(dir.x, dir.z) || 1, a = clamp(R * .78 + (phone ? .6 : 0), 0, 9); U.uC.value.set(cam.position.x + dir.x / l * a, cam.position.z + dir.z / l * a); U.uTm.value = (U.uTm.value + dt) % 600; let i = 0; for (const f of feet) { if (i >= 11) break; if (hyp(f.x - U.uC.value.x, f.z - U.uC.value.y) < R) U.uFt.value[i++].copy(f); } while (i < 11) U.uFt.value[i++].set(0, -9, 0); U.uFt.value[11].set(ball.x, ball.y - .12, ball.z); for (const v of U.uFt.value) if (v.y === -9) v.y = 9; },
     dispose() { scene.remove(mesh); g.dispose(); m.dispose(); } };
 }
 

@@ -1,5 +1,5 @@
 // 여러 폰 연결(내리막 net.js를 옮겨 씀). 방장 폰에 다른 폰이 바로 붙는다
-import { keep } from './load.js?v=0.8.2';
+import { keep } from './load.js?v=0.31.0';
 const PRE='gukdae-v1-';
 export function createNet({onOpen,onMsg,onLeave,onFail,hello=()=>({}),pre=PRE}){
   let peer=null,host=false,conns=new Map(),up=null,code='',beat=0,closed=false,seen=0;

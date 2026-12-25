@@ -1,16 +1,16 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.8.2';
-import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.8.2';
-import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.8.2';
-import { createNet } from './net.js?v=0.8.2';
-import { createSound } from './snd.js?v=0.8.2';
+import { createLook } from './look.js?v=0.31.0';
+import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.31.0';
+import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.31.0';
+import { createNet } from './net.js?v=0.31.0';
+import { createSound } from './snd.js?v=0.31.0';
 
-const VERSION = '0.8.2', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.31.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', view: 'mid', light: 'day', team: 'KOR', music: 1, voice: 1 }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
 const snd = createSound();
-let loaded = 0; const look = await createLook($('cv'), () => { $('loadBar').style.width = Math.min(100, 5 + ++loaded * 95 / 11) + '%'; });
+let loaded = 0; const look = await createLook($('cv'), () => { $('loadBar').style.width = Math.min(100, 5 + ++loaded * 95 / 20) + '%'; });
 look.setQuality(opt.quality); look.setView(opt.view); look.setNight(opt.light === 'night'); look.onStep = (p, v) => { if (!S || !running) return; const d = hyp(p.x - S.ball.x, p.z - S.ball.z); if (d < 14) snd.step((p.x - S.ball.x) / 16, .16 * (1 - d / 14) * Math.min(1, v / 6), v); }; snd.set('music', !!opt.music); snd.set('voice', !!opt.voice); snd.ready.then(h => { for (const k of ['music', 'voice']) for (const e of document.querySelectorAll('.opt-' + k)) e.style.display = h[k] ? '' : 'none'; }); $('load').remove(); window.LOAD?.done(); window.__look = look;
 
 // ---- 화면 바꾸기
@@ -40,10 +40,10 @@ function stage(size, len) { // 경기장과 선수 옷을 새로 짓는다
 }
 function demo() { // 메뉴 뒤에서 컴퓨터끼리 경기를 보여 준다
   { const L = TEAMS; ids = [teamById(opt.team).id, L[(L.findIndex(t => t.id === opt.team) + 2) % L.length].id]; } mode = 'demo'; me = [0]; local = [false, false];
-  match = createMatch({ size: opt.size, teams: ids.map(teamById), human: [false, false], minutes: 30, diff: 1, seed: Date.now() % 1e6 }); S = match.S; stage(); running = true; paused = false; demoOn = true; $('hud').classList.remove('on');
+  match = createMatch({ size: opt.size, teams: ids.map(teamById), human: [false, false], minutes: 30, diff: 1, seed: Date.now() % 1e6 }); S = match.S; stage(); running = true; paused = false; demoOn = true; look.show = true; $('hud').classList.remove('on');
 }
 function start(seed = Date.now() % 1e6) {
-  demoOn = false; const human = mode === 'solo' ? [true, false] : [true, true];
+  demoOn = false; look.show = false; const human = mode === 'solo' ? [true, false] : [true, true];
   me = mode === 'guest' ? [1] : mode === 'local' ? [0, 1] : [0]; local = mode === 'local' ? [true, true] : mode === 'guest' ? [false, true] : [true, false];
   if (mode === 'guest') { match = null; S = blank(cfg.size, cfg.minutes * 30); snaps.length = 0; }
   else { match = createMatch({ size: cfg.size, teams: ids.map(teamById), human, minutes: cfg.minutes, diff: opt.diff, seed }); S = match.S; }

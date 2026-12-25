@@ -441,6 +441,15 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
     }
   }
 
+  // 골이 들어간 뒤: 넣은 선수는 가까운 구석으로 달려가고, 동료는 뒤쫓아 모이고, 먹힌 팀은 터덜터덜 자기 진영으로 돌아간다
+  function joy(p) {
+    const won = p.team === 1 - S.kickTeam, w = S.scorer >= 0 ? P[S.scorer] : null, wait = 3.6 - S.phT; p.tx = p.tz = 0; if (wait < .12 + (p.i % 5) * .07) return;
+    if (!won) { const gx = -sg(p.team) * (4 + p.slot * 2.2) * 1.5 - p.x, gz = p.z * .8 - p.z, m = hyp(gx, gz); if (m > 1.5) { p.tx = gx / m * 1.25; p.tz = gz / m * 1.25; } return; }
+    if (!w || w.team !== p.team) return;
+    if (p === w) { const s = sign(B.x), z = Math.abs(w.z) > 1 ? sign(w.z) : p.i & 1 ? 1 : -1, dx = s * (HL - 3) - p.x, dz = z * (HW - 3) - p.z, m = hyp(dx, dz); if (m > 1.2) { p.tx = dx / m * 5.6; p.tz = dz / m * 5.6; } return; }
+    const a = p.i * 2.4, dx = w.x + Math.cos(a) * 1.3 - p.x, dz = w.z + Math.sin(a) * 1.3 - p.z, m = hyp(dx, dz), v = Math.min(7, m * 2.2); if (m > .4) { p.tx = dx / m * v; p.tz = dz / m * v; }
+  }
+
   function movePlayers(dt, inp) {
     for (const p of P) {
       if (p.cd > 0) p.cd -= dt; if (p.tcd > 0) p.tcd -= dt; if (p.pcd > 0) p.pcd -= dt; if (p.scd > 0) p.scd -= dt; if (p.runT > 0) p.runT -= dt; if (B.owner === p.i) p.held += dt;
@@ -455,6 +464,7 @@ export function createMatch({ size = 11, teams, human = [true, false], minutes =
       else if (hum) p.tx = p.tz = 0;
       if (p.actT > 0) { p.actT -= dt; if (p.actT <= 0) { if (p.act === 'tackle') { p.act = 'down'; p.actT = .5; p.side = 0; } else if (p.act === 'over') { p.act = 'down'; p.actT = 1.2; p.side = 9; } else if (p.act === 'dive') { p.act = 'up'; p.actT = GK.up; } else { p.act = ''; p.actT = 0; } } }
       if (S.phase === 'kickoff') p.tx = p.tz = 0;
+      if (S.phase === 'goal' && !p.gk) joy(p);
       if (p.gk) {   // 골키퍼: 순식간에 미끄러지지 않게 가속에 한계를 두고(13m/s²), 몸을 던진 뒤에는 그대로 날아가 떨어진다
         if (p.act === 'dive') { if (p.actT < p.dT * .56) { const f = Math.exp(-5 * dt); p.vx *= f; p.vz *= f; } }
         else if (p.act === 'up' || p.act === 'jump' || p.act === 'block' || p.act === 'stun' || p.act === 'down') { const f = Math.exp(-8 * dt); p.vx *= f; p.vz *= f; }
