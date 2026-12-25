@@ -63,7 +63,7 @@ export class Dino {
   play(k, from = 0, dur = 0, done) { const a = this.act[k]; if (!a && this.K.shut) { this.mo = { k, t: 0, d: Math.min(dur || 9, { roar: 3, bite: 1.25 }[k] || 2.2), done }; return; } if (!a) { this.nod = 1; done && setTimeout(done, 700); return; } if (this.cur) this.w[this.cur] = 0; this.cur = k; a.reset(); a.time = from; a.play(); this.end = dur ? from + dur : a.getClip().duration; this.onEnd = done; } // 한 번 하는 동작(울부짖기·물기)
   headPos(o = V3()) { return this.head.getWorldPosition(o); }
   update(dt) {
-    if (!this.root.visible) return; const R = this.root, K = this.K; let walk = 0;
+    if (!this.root.visible) return; const R = this.root, K = this.K; let walk = 0; this.size = (this.size ?? 1) + ((this.fit || 1) - (this.size ?? 1)) * damp(dt, 0.4); R.scale.setScalar(this.size);
     if (this.to) { // 몸을 돌리면서 걷고, 다 오면 정면을 본다
       const dx = this.to.x - R.position.x, dz = this.to.z - R.position.z, d = Math.hypot(dx, dz), want = d > 0.12 ? Math.atan2(dx, dz) : this.to.face ?? this.yaw; let e = ((want - this.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; const tr = (K.speed ? 1.0 : 1.5); this.yaw += clamp(e, -tr * dt, tr * dt) * Math.min(1, Math.abs(e) * 2.5 + 0.2);
       const top = (K.speed || 1.05) * this.to.speed * clamp(1.15 - Math.abs(e), 0.12, 1) * clamp(d * 1.8, 0.2, 1); this.v += ((d > 0.12 ? top : 0) - this.v) * damp(dt, 0.25); R.position.x += Math.sin(this.yaw) * this.v * dt; R.position.z += Math.cos(this.yaw) * this.v * dt; walk = clamp(this.v / 0.35 + Math.abs(e) * 0.6, 0, 1);
