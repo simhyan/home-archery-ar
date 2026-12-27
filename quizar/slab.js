@@ -1,5 +1,5 @@
 // 떠 있는 돌판 보기: 울퉁불퉁한 바위 틀 + 반들반들한 검은 돌 + 금테 + 상아색 글자
-import { T, V3, scene, clamp, lerp, damp, light, ownEnv, space, water } from './ar.js';
+import { T, V3, scene, renderer, clamp, lerp, damp, light, ownEnv, space, water } from './ar.js';
 import { glb, rnd, GOLD, sparks, puff, dustAt } from './actors.js';
 const TL = new T.TextureLoader(), tx = (n, s) => { const t = TL.load(`a/tex/rock_${n}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (s) t.colorSpace = T.SRGBColorSpace; return t; };
 const arm = tx('arm'), rockM = new T.MeshStandardMaterial({ map: tx('Diffuse', 1), normalMap: tx('nor_gl'), roughnessMap: arm, aoMap: arm, metalness: 0, color: 0xb9b2a6, fog: false }); rockM.normalScale.set(1.4, 1.4);
@@ -35,7 +35,7 @@ export class Slab {
     for (const c of [g, m]) { c.lineWidth = 9; c.strokeStyle = c === g ? '#e8b04a' : 'rgb(0,70,255)'; c.beginPath(); c.roundRect(20, 20, W - 40, H - 40, 32); c.stroke(); c.lineWidth = 2.5; c.beginPath(); c.roundRect(36, 36, W - 72, H - 72, 22); c.stroke(); }
     const n = [...t].length; let L = [t]; if (n > 7) { const sp = [...t.matchAll(/\s/g)].map(x => x.index); if (sp.length) { const c = sp.sort((a, b) => Math.abs(a - t.length / 2) - Math.abs(b - t.length / 2))[0]; L = [t.slice(0, c), t.slice(c + 1)]; } }
     let f = L.length > 1 ? 158 : 236; for (const c of [g, m]) { c.textAlign = 'center'; c.textBaseline = 'middle'; } g.font = `800 ${f}px ${FONT}`; const w = Math.max(...L.map(s => g.measureText(s).width)); f = Math.min(f, f * (W - 120) / w); for (const c of [g, m]) c.font = `800 ${f}px ${FONT}`;
-    L.forEach((s, i) => { const y = H / 2 + (i - (L.length - 1) / 2) * f * 1.13 + f * 0.05; g.lineJoin = m.lineJoin = 'round'; g.strokeStyle = '#140d05'; g.lineWidth = f * 0.17; g.strokeText(s, W / 2, y + 2); m.strokeStyle = 'rgb(96,150,0)'; m.lineWidth = f * 0.17; m.strokeText(s, W / 2, y + 2); g.fillStyle = '#fff6e2'; g.fillText(s, W / 2, y); m.fillStyle = 'rgb(255,120,0)'; m.fillText(s, W / 2, y); }); this.t.needsUpdate = this.mt.needsUpdate = true;
+    L.forEach((s, i) => { const y = H / 2 + (i - (L.length - 1) / 2) * f * 1.13 + f * 0.05; g.lineJoin = m.lineJoin = 'round'; g.strokeStyle = '#140d05'; g.lineWidth = f * 0.17; g.strokeText(s, W / 2, y + 2); m.strokeStyle = 'rgb(96,150,0)'; m.lineWidth = f * 0.17; m.strokeText(s, W / 2, y + 2); g.fillStyle = '#fff6e2'; g.fillText(s, W / 2, y); m.fillStyle = 'rgb(255,120,0)'; m.fillText(s, W / 2, y); }); this.t.needsUpdate = this.mt.needsUpdate = true; renderer.initTexture(this.t); renderer.initTexture(this.mt);
   }
   show(delay = 0) { this.state = 'open'; this.g.visible = true; this.at = -delay; this.s = 0.001; this.sv = 0; this.p = 0; this.u.win.value = this.u.off.value = 0; this.off.set(0, 0.35, 0); this.vel.set(0, 0, 0); this.rot.set(0, this.i % 2 ? 1.4 : -1.4, 0); this.rv.set(0, 0, 0); this.pos.copy(this.to); this.born = false; }
   hit(v, k = 1) { this.vel.addScaledVector(v, 0.22 * k); this.rv.x += -v.y * 0.9 * k; this.rv.y += v.x * 1.3 * k; } // 손이 닿은 빠르기만큼 밀리고 돈다

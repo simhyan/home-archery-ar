@@ -38,7 +38,7 @@ const NX = 640, NZ = 384, WX = 13.6, WZ = 8.16; // 가로 13.6m × 앞뒤 8.2m�
 let mainC = null; // 놀이 화면의 그늘(도감 무대의 것은 따로다)
 export class Contact {
   constructor(sc = scene, o = {}) {
-    this.sc = sc; this.wx = o.wx || WX; this.wz = o.wz || WZ; this.nx = o.nx || NX; this.nz = o.nz || NZ; this.t = 9; this.n = 0; this.layer = 5; this.flat = !!o.flat;
+    this.sc = sc; this.wx = o.wx || WX; this.wz = o.wz || WZ; this.nx = o.nx || NX; this.nz = o.nz || NZ; this.t = 9; this.n = 1; this.layer = 5; this.flat = !!o.flat;
     const opt = { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, type: T.UnsignedByteType };
     this.a = new T.WebGLRenderTarget(this.nx, this.nz, opt); this.b = new T.WebGLRenderTarget(this.nx, this.nz, opt);
     const U = this.U = { cx: { value: new T.Vector4(0, -4, this.wx / 2, this.wz / 2) }, hor: space.W.hor, dr: { value: 0 }, hi: { value: o.hi ?? 0.85 }, map: { value: this.a.texture }, k: { value: new T.Vector2(o.near ?? 0.62, o.wide ?? 0.5) }, col: { value: new T.Color(0.03, 0.022, 0.016) } };
@@ -91,7 +91,7 @@ export function mouth(m, rgb = [0.135, 0.031, 0.027], ro = 0.34) {
 
 // ───────── 살갗: 살갗 사진 한 장(평균을 회색으로 맞춘 것)을 모형의 처음 자세 좌표에 세 방향으로 입혀, 빛깔·굴곡·거칠기를 함께 준다 ─────────
 //  n: 가장 긴 쪽에 사진이 몇 번 들어가는지, bump: 굴곡(m), alb: 빛깔에 섞는 만큼, map: 원래 그림의 주름을 굴곡으로 쓰는 만큼(m), ro: 거칠기, cav: 골의 그늘
-const HT = {}, hideTex = f => HT[f] ||= (() => { const t = new T.TextureLoader().load(`a/tex/${f}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.colorSpace = T.NoColorSpace; return t; })();
+const HT = {}, hideTex = f => HT[f] ||= (() => { const t = new T.TextureLoader().load(`a/tex/${f}.webp`, x => renderer.initTexture(x)); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.colorSpace = T.NoColorSpace; return t; })();
 /* 각진 모형을 매끈하게: 면마다 넷으로 나누고 새 점을 둥근 자리에 놓는다(뼈 무게도 함께 나눔). 같은 자리의 점은 방향을 모아서 쓰므로 이음매가 벌어지지 않는다 */
 export function smoothMesh(G, times = 1, al = 0.75) {
   for (; times > 0; times--) {

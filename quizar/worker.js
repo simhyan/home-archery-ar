@@ -2,7 +2,7 @@
 // 일꾼(Worker)이 안 되는 기기에서는 같은 파일을 화면 쪽에서 그대로 불러 쓴다(self.QWT).
 (() => {
   const MODEL = m => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${m}/float16/1/pose_landmarker_${m}.task`;
-  let V, files, lm, name = 'full', cost = [], swapping = false, small, sg, tiny, tg, grid, gg, last = 0, nth = 0, peer = null, seg = null, box = null, miss = 0, nextLook = 0, side = 0, mate = null, asking = 0, reply = null, pv, pg, mv, mg, mi, cut, cg, cp, cq;
+  let V, files, lm, name = 'full', cost = [], swapping = false, small, sg, tiny, tg, grid, gg, last = 0, nth = 0, lightAt = -1e9, peer = null, seg = null, box = null, miss = 0, nextLook = 0, side = 0, mate = null, asking = 0, reply = null, pv, pg, mv, mg, mi, cut, cg, cp, cq;
   const mk = (w, h) => typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
   // 사람 영역 그림 읽기: 기기에 따라 실수 그림을 바로 못 읽는 그래픽 칩이 있어(전부 0이 나온다) 네 점씩 묶은 보통 색 그림으로 옮겨 그린 뒤 읽는다
   let gc; const RS = new Map();
@@ -24,7 +24,7 @@
   function run(src, w, h, ts) { // 작은 그림에서 몸과 사람 영역을 찾는다
     const mw = 512, mh = Math.round(512 * h / w / 2) * 2, t0 = performance.now();
     if (!small || small.height !== mh) { small = mk(mw, mh); sg = small.getContext('2d', { alpha: false }); tiny = mk(32, 18); tg = tiny.getContext('2d', { alpha: false, willReadFrequently: true }); grid = mk(96, 54); gg = grid.getContext('2d', { alpha: false, willReadFrequently: true }); }
-    sg.drawImage(src, 0, 0, mw, mh); tg.drawImage(small, 0, 0, 32, 18); last = Math.max(last + 1, ts); const out = { light: tg.getImageData(0, 0, 32, 18).data };
+    sg.drawImage(src, 0, 0, mw, mh); last = Math.max(last + 1, ts); const out = {}; if (t0 - lightAt > 700) { lightAt = t0; tg.drawImage(small, 0, 0, 32, 18); out.light = tg.getImageData(0, 0, 32, 18).data; } /* 빛은 1.6초에 한 번만 쓴다 */
     if (nth++ % 12 === 0) { gg.drawImage(small, 0, 0, 96, 54); out.grid = gg.getImageData(0, 0, 96, 54).data; } // 바닥이 어디까지인지 볼 작은 그림
     lm.detectForVideo(small, last, r => {
       const p = r.landmarks?.[0], q = r.worldLandmarks?.[0]; if (!p) return;
@@ -49,7 +49,7 @@
     } catch (e) { peer = null; console.warn('옆 사람 찾기는 건너뜁니다', e); }
   }
   function others(o, src) {
-    if (!peer && !mate) return; const now = performance.now(), look = mate ? !asking && now > nextLook : box ? nth % 3 === 0 : now > nextLook; if (!look && !box && !reply) return; const M = o.mask, W = o.mw, H = o.mh, iw = small.width, ih = small.height;
+    if (!peer && !mate) return; const now = performance.now(), look = mate ? !asking && now > nextLook : box ? nth % 3 === 0 : now > nextLook; if (!look && !box && (!reply || !reply.p)) { if (reply) { o.pc = reply.ms; reply = null; } return; } const M = o.mask, W = o.mw, H = o.mh, iw = small.width, ih = small.height;
     if (!cp || cp.height !== ih) { cp = mk(iw, ih); cq = cp.getContext('2d', { alpha: false, willReadFrequently: true }); } cq.drawImage(small, 0, 0); src = cp; const pw = 320, ph = Math.round(pw * ih / iw / 2) * 2; if (!pv || pv.height !== ph) { pv = mk(pw, ph); pg = pv.getContext('2d', { alpha: false, willReadFrequently: true }); cut = mk(256, 144); cg = cut.getContext('2d', { alpha: false, willReadFrequently: true }); } const sw = W >> 2, sh = H >> 2; if (!mv || mv.width !== sw || mv.height !== sh) { mv = mk(sw, sh); mg = mv.getContext('2d', { willReadFrequently: true }); mi = mg.createImageData(sw, sh); for (let i = 0; i < mi.data.length; i++) mi.data[i] = 128; }
     const D = mi.data, on = (x, y) => x >= 0 && y >= 0 && x < sw && y < sh && M[(y * 4 + 2) * W + x * 4 + 2] > 40; for (let y = 0, i = 3; y < sh; y++) for (let x = 0; x < sw; x++, i += 4) D[i] = on(x, y) || on(x - 2, y) || on(x + 2, y) || on(x, y - 2) || on(x, y + 2) || on(x - 1, y - 1) || on(x + 1, y - 1) || on(x - 1, y + 1) || on(x + 1, y + 1) ? 255 : 0; mg.putImageData(mi, 0, 0); // 조금 넓게 지운다
     if (look) {

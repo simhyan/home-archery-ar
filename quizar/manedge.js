@@ -120,11 +120,14 @@ export class ManEdge {
   }
   fields() { // 새 영상이 왔을 때만 다시 만든다
     const U = this.U, a = U.map.value, b = U.mask.value, k = a.id + ':' + a.version + ':' + b.id + ':' + b.version; if (k === this.sees) return; this.sees = k; const w = a.image?.videoWidth || a.image?.width || 1280, h = a.image?.videoHeight || a.image?.height || 720; edgeUniforms.eP.value.set(1 / w, 1 / h);
-    if (!this.fb) {
+    this.mk(); const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.fb); r.render(this.fs, this.flat); r.setRenderTarget(old); edgeUniforms.tF.value = this.fb.textures[0]; edgeUniforms.tB.value = this.fb.textures[1];
+  }
+  warm() { this.mk(); const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.fb); const p = r.compileAsync(this.fs, this.flat); r.setRenderTarget(old); return p; }
+  mk() {
+    const U = this.U; if (!this.fb) {
       this.fb = new T.WebGLRenderTarget(256, 144, { count: 2, depthBuffer: false, stencilBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, type: T.UnsignedByteType });
       this.fs ||= new T.Scene().add(this.fq = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: { map: U.map, mask: U.mask, px: U.px }, vertexShader: 'out vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: FIELD, depthTest: false, depthWrite: false, toneMapped: false }))); this.fq.frustumCulled = false;
     }
-    const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.fb); r.render(this.fs, this.flat); r.setRenderTarget(old); edgeUniforms.tF.value = this.fb.textures[0]; edgeUniforms.tB.value = this.fb.textures[1];
   }
   draw() {
     if (!this.rt) {

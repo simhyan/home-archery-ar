@@ -1,6 +1,6 @@
 // 공룡 월드의 구멍 난 벽: 가장자리를 따라 입체 고사리와 덩굴이 벽을 타고 자라고, 숲의 빛줄기가 거실로 들어온다.
 // 구멍의 모양(eg)은 ar.js의 배경 셰이더 jung()과 같은 식이어야 한다.
-import { T, V3, scene, clamp, water, light, power, softShadow } from './ar.js';
+import { T, V3, scene, clamp, water, light, power, softShadow, nearSkip, warmUp } from './ar.js';
 const TW = { value: 0 }, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const eg = (y, b) => 0.60 + 0.30 * sm(0.62, 1.02, y) + 0.034 * Math.sin(y * 6.3 + b * 2.4 + 0.8) + 0.018 * Math.sin(y * 14.7 + b * 4.1) + 0.008 * Math.sin(y * 37 + b * 1.7);
 // 화면의 구멍 가장자리(b: 0 왼쪽, 1 오른쪽 / y: 아래 0 ~ 위 1 / w: 숲 쪽이 +)에 있는 벽 위의 점. lift만큼 벽에서 떼어 놓는다
@@ -10,7 +10,7 @@ function at(b, y, w, lift, o) {
   o.set(qx / A * fd, v.w + dy / A * fd, -fd); o.on = sd < v.y / 2 + 0.16 && o.y > -0.02; return o;
 }
 const P = V3(), N = V3(), Q = new T.Quaternion(), Q2 = new T.Quaternion(), M = new T.Matrix4(), S = V3(), UP = V3(0, 1, 0), C = new T.Color();
-const back = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nif(abs(gl_Position.z)<=gl_Position.w){ vec4 b=projectionMatrix*vec4(mvPosition.xy,mvPosition.z-1.6,1.); gl_Position.z=min(b.z/b.w,.9999)*gl_Position.w; }'); }; /* 자리는 그대로 두고 깊이만 뒤로 민다. 사람 앞·뒤로 나눠 그리므로, 그 몫의 범위 밖에 있던 잎은 밀지 않아야 잘려 나간다 */
+const back = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 b=projectionMatrix*vec4(mvPosition.xy,mvPosition.z-3.0,1.); gl_Position.z=b.z/b.w*gl_Position.w; }'); }; /* 자리는 그대로 두고 깊이만 뒤로 민다. 사람 앞·뒤로 나눠 그릴 때 민 깊이 하나로만 어느 쪽인지 정해져 두 번 그려지지 않는다 */
 const sway = (m, a) => { m.onBeforeCompile = s => { s.uniforms.tW = TW; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tW; varying float vR;').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec3 o=instanceMatrix[3].xyz; float k=dot(position,position); vR=smoothstep(0.,${a > 0.05 ? '.10' : '.5'},k); transformed.x+=k*${a.toFixed(3)}*(sin(tW*1.3+o.x*5.+o.y*3.)+.4*sin(tW*2.9+position.y*7.+o.y*9.)); transformed.z+=k*${(a * 0.7).toFixed(3)}*sin(tW*1.1+o.y*6.+1.); }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vR;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(.30,1.,vR);'); back(s); }; m.customProgramCacheKey = () => 'portal' + a; return m; };
 
 function ivyGeo() { // 덩굴잎: 가운데 줄기에서 양옆이 접히고 끝이 말린 잎
@@ -33,13 +33,14 @@ export class Portal {
     this.F = []; fern.traverse(m => { if (!m.isMesh) return; const mat = sway(m.material.clone(), 0.10); mat.side = T.DoubleSide; const I = new T.InstancedMesh(m.geometry, mat, 22); I.frustumCulled = false; I.castShadow = I.receiveShadow = true; I.count = 0; I.setColorAt(0, C.set(0xffffff)); scene.add(I); this.F.push(I); });
     this.leaf = new T.InstancedMesh(ivyGeo(), sway(new T.MeshStandardMaterial({ map: ivyTex(), alphaTest: 0.5, side: T.DoubleSide, roughness: 0.42, envMapIntensity: 0.9 }), 0.02), 900); this.leaf.frustumCulled = false; this.leaf.castShadow = true; this.leaf.count = 0; this.leaf.setColorAt(0, C.set(0xffffff)); scene.add(this.leaf);
     this.wall = new T.Mesh(new T.PlaneGeometry(1, 1, 33, 26), new T.ShadowMaterial({ color: 0x1c130b, opacity: 0.42, depthWrite: false })); this.wall.material.onBeforeCompile = s => { back(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWq;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvWq=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWq;').replace('#include <tonemapping_fragment>', 'gl_FragColor.a*=smoothstep(.02,.30,vWq.y);\n#include <tonemapping_fragment>'); softShadow(s, 'vWq'); }; this.wall.receiveShadow = true; this.wall.frustumCulled = false; this.wall.renderOrder = -5; this.wall.visible = false; scene.add(this.wall);
-    this.stemM = new T.MeshStandardMaterial({ color: 0x2a2316, roughness: 0.95 }); this.stemM.onBeforeCompile = back; this.stemM.customProgramCacheKey = () => 'portalstem'; this.stem = [];
+    this.stemM = new T.MeshStandardMaterial({ color: 0x2a2316, roughness: 0.95 }); this.stemM.onBeforeCompile = back; this.stemM.customProgramCacheKey = () => 'portalstem'; this.stem = []; this.seed = new T.Mesh(new T.PlaneGeometry(0.001, 0.001), this.stemM); this.seed.visible = false; this.seed.castShadow = true; this.seed.frustumCulled = false; scene.add(this.seed);
     this.U = { t: TW, a: { value: 0 }, c: { value: new T.Color(1, 0.93, 0.70) } }; const sg = new T.PlaneGeometry(1, 1).translate(0, -0.5, 0), sh = new T.ShaderMaterial({ uniforms: this.U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false, vertexShader: 'varying vec2 q; varying float h; void main(){ q=uv; h=modelMatrix[3].x*7.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SH });
-    this.ray = [0, 1, 2, 3].map(() => { const m = new T.Mesh(sg, sh); m.visible = false; m.renderOrder = 3; scene.add(m); return m; }); this.key = ''; this.k = -1; this.L = []; this.show(false);
+    this.ray = [0, 1, 2, 3].map(() => { const m = new T.Mesh(sg, sh); m.visible = false; m.renderOrder = 3; scene.add(m); return m; }); this.key = ''; this.k = -1; this.L = []; this.show(false); nearSkip.list = () => [this.wall, ...this.F, this.leaf, ...this.stem];
   }
+  all() { return [this.wall, ...this.F, this.leaf, ...this.stem, ...this.ray, this.seed]; }
   show(v) { [this.wall, ...this.F, this.leaf, ...this.stem, ...this.ray].forEach(m => m.visible = v); }
   sow() { // 자리와 모양을 정한다. 자랄 때는 grow가 크기만 바꾼다
-    let r = 77; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, half = power.lv > 0 ? 0.5 : 1; this.L = [[], [], []]; this.stem.forEach(m => { scene.remove(m); m.geometry.dispose(); }); this.stem = [];
+    let r = 77; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, half = power.lv > 1 ? 0.5 : 1; this.L = [[], [], []]; this.stem.forEach(m => { scene.remove(m); m.geometry.dispose(); }); this.stem = [];
     for (const b of [0, 1]) {
       const s = b ? -1 : 1; // 벽 가운데 쪽
       const n = Math.round(13 * half); for (let i = 0; i < n; i++) { const y = 0.10 + (i + R() * 0.8) / n * 0.98, o = at(b, y, 0.004 + (R() - 0.5) * 0.03, 0.03 + R() * 0.05, V3()); if (!o.on) { R(); R(); R(); R(); continue; } const low = 1 - sm(0.3, 0.75, y); N.set(s * (0.25 + R() * 0.5) * (R() < 0.3 ? -1 : 1), 0.18 + low * 0.55 + (R() - 0.5) * 0.7, 0.75).normalize(); this.L[i % 2].push({ p: o, q: new T.Quaternion().setFromUnitVectors(UP, N).multiply(Q2.setFromAxisAngle(UP, R() * 6.28)).clone(), s: (0.46 + R() * 0.34) * -o.z / 3.2, d: 0.15 + R() * 0.5, c: 0.72 + R() * 0.38 }); }
@@ -57,9 +58,10 @@ export class Portal {
     this.stem.forEach(m => m.geometry.setDrawRange(0, Math.floor(m.userData.n * clamp(k * 1.2, 0, 1) / 30) * 30));
     this.ray.forEach((m, i) => { const b = i % 2, o = at(b, 1.0, i < 2 ? 0.05 : 0.16, 0.5 + i * 0.12, P), s = b ? -1 : 1; m.position.set(o.x, o.y + 0.35, o.z); m.rotation.set(0, 0, s * (0.52 + (i > 1 ? 0.16 : 0))); m.scale.set((i < 2 ? 0.62 : 0.9) * -o.z / 3.2, 3.2 * -o.z / 3.2, 1); });
   }
-  update(dt, k, on) { // k: 구멍이 열린 정도
-    TW.value += dt; const v = on && k > 0.01; if (v !== this.vis) { this.vis = v; this.show(v); } if (!v) return;
-    const W = water.W, F = W.uFar.value, key = [W.view.value.toArray().map(x => Math.round(x * 40)), Math.round(W.uK.value.z * 5), W.uK.value.z > 0.5 ? [1, 3, 5, 18, 20, 22].map(i => Math.round(Math.min(F[i], 7) * 4)) : 0, power.lv > 0].join(); if (key !== this.key) { this.wait = (this.wait || 0) + dt; if (!this.key || this.wait > 0.8) { this.key = key; this.wait = 0; this.sow(); this.show(true); } } else this.wait = 0;
+  keyOf() { const W = water.W, F = W.uFar.value; return [W.view.value.toArray().map(x => Math.round(x * 40)), Math.round(W.uK.value.z * 5), W.uK.value.z > 0.5 ? [1, 3, 5, 18, 20, 22].map(i => Math.round(Math.min(F[i], 7) * 2)) : 0, power.lv > 1].join(); }
+  update(dt, k, on, pre) { // k: 구멍이 열린 정도, pre: 열리기 전에 미리 심어 둘 때
+    TW.value += dt; const v = on && k > 0.01; if (v !== this.vis) { this.vis = v; this.show(v); } if (!v) { if (pre && !this.key) { this.key = this.keyOf(); this.sow(); this.grow(0.5); this.show(false); warmUp.push(this.all()); } return; }
+    const key = this.keyOf(); if (key !== this.key) { this.wait = (this.wait || 0) + dt; if (!this.key || this.wait > 0.8) { this.key = key; this.wait = 0; this.sow(); this.show(true); } } else this.wait = 0;
     if (Math.abs(k - this.k) > 0.004 || (k === 1 && this.k !== 1)) { this.k = k; this.grow(k); }
     const l = clamp((light.lum ?? 0.4) * 2.2, 0.35, 1); this.U.a.value = power.lv > 1 ? 0 : 0.10 * sm(0.5, 1, k) * l; this.ray.forEach(m => m.visible = power.lv < 2);
   }
