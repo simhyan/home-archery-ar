@@ -290,8 +290,8 @@ function route(){let h=location.hash.slice(1),[a,b]=h.split('/');try{b=b&&decode
  else if(a=='u'){v='uni';uni(b)}
  else if(a=='my'){if(b==null&&A.done)return location.replace('#result');if(b!=null&&Q[+b])st=+b;quiz()}
  else if(a=='result')result();else if(a=='min')$('lift').innerHTML=lift();else if(a=='cmp')cmpv();else if(a=='winter')winter();else if(a=='memo')memo();
- let s=document.querySelector(`[data-v="${CSS.escape(v)}"]`);if(!s){v='home';s=document.querySelector('[data-v=home]')}
- document.querySelectorAll('[data-v]').forEach(x=>x.hidden=x!=s);
+ let s=document.querySelector(`section[data-v="${CSS.escape(v)}"]`);if(!s){v='home';s=document.querySelector('section[data-v=home]')}
+ document.querySelectorAll('section[data-v]').forEach(x=>x.hidden=x!=s);
  const m={list:'find',uni:'find',result:'my',home:''}[v]??v;document.querySelectorAll('nav a').forEach(x=>x.getAttribute('href')=='#'+m?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
  if(a!='q'||cur!='list'){scrollTo(0,pos[h]&&back?pos[h]:0);if(cur&&document.activeElement!=$('q'))s.querySelector('h1')?.focus({preventScroll:true})}cur=v;ph=h;back=false}
 // 뒤로 갈 때는 보던 자리로
