@@ -18,14 +18,15 @@ export async function makeDuo(X,F){const{scene,G,hero,fx,say,at,TR,SET}=X,M=new 
   const BACK=X.BACK,say2=t=>D.onText?.(t);
   const size=m=>m instanceof ArrayBuffer?m.byteLength:ArrayBuffer.isView(m)?m.byteLength:JSON.stringify(m).length;
   const tx=m=>{D.st.up+=size(m);D.guest?net.send(m):net.all(m)};
-  const net=D.net=createNet({pre:'homeimjin-duo-v1-',onOpen:c=>D.onOpen?.(c),onLeave:id=>{if(id!==D.pid)return;D.on=false;if(horse)horse.o.group.visible=false;if(rv>0){rv=0;G.on&&F.finish(false)}say2(D.moving?'친구가 새 전장으로 오는 중':'친구가 나갔습니다')},onFail:t=>{D.on=false;if(horse)horse.o.group.visible=false;if(rv>0){rv=0;G.on&&F.finish(false)}say2(t)},hello:()=>({g:'imjin',v:2,hr:G.hn}),
+  const net=D.net=createNet({pre:'homeimjin-duo-v1-',onOpen:c=>D.onOpen?.(c),onLeave:id=>{if(id!==D.pid)return;D.on=false;if(horse)horse.o.group.visible=false;if(rv>0){rv=0;G.on&&F.finish(false)}say2(D.moving?'친구가 새 전장으로 오는 중':'친구가 나갔습니다')},onFail:t=>{D.on=false;if(horse)horse.o.group.visible=false;if(rv>0){rv=0;G.on&&F.finish(false)}say2(t)},hello:()=>({g:'imjin',v:2,hr:G.hn}),quiet:()=>G.on?15000:60000,onWait:w=>{D.re=!w;say2(w?'다시 연결하는 중':G.on?'다시 연결했습니다':'다시 연결했습니다. 방장을 기다리세요')},
     onMsg:(id,m)=>{D.st.down+=size(m);if(m instanceof ArrayBuffer||ArrayBuffer.isView(m))return D.guest&&snap(ArrayBuffer.isView(m)?m.buffer.slice(m.byteOffset,m.byteOffset+m.byteLength):m);
       if(m.t==='join'){if(D.on&&D.pid!==id){net.to(id,{t:'full'});return}D.pid=id;D.on=true;D.moving=false;mate.st='move';mate.hp=SET.hp;mate.first=0;net.to(id,{t:'wel',st:D.stage,hr:G.hn});D.dress(m.hr|0).catch(console.error);D.onJoin?.();if(G.on)net.to(id,{t:'go'});return}
       if(!D.guest&&id!==D.pid)return;on[m.t]?.(m)}});
-  D.open=async(c='')=>{D.guest=false;D.moving=!!c;await net.open(c)};D.join=async c=>{D.guest=true;await net.join(c);D.on=true};
+  D.open=async(c='')=>{D.guest=false;D.moving=!!c;await net.open(c)};D.join=async c=>{D.guest=true;if(await net.join(c))D.on=true};
   const num=(v,a,b)=>Number.isFinite(+v)?Math.min(b,Math.max(a,+v)):0;
   const on={full:()=>{D.on=false;net.close();say2('방이 꽉 찼습니다')},
-    go:()=>{if(D.guest&&!D.leaving)D.onGo?.()},
+    // 싸우다 끊겨 다시 이어진 것이면 하던 싸움을 처음부터 다시 열지 않는다
+    go:()=>{const k=D.re&&G.on&&!G.end;D.re=false;if(D.guest&&!D.leaving&&!k)D.onGo?.()},
     // 방장의 전장과 장수를 듣는다. 전장이 다르면 그 전장으로 옮긴 뒤 저절로 다시 들어온다
     wel:m=>{if(!D.guest)return;const s=num(m.st,0,20)|0;if(s!==D.stage){D.leaving=1;D.onStage?.(s,net.code);return}D.dress(m.hr|0).catch(console.error)},
     mv:m=>{if(D.guest){D.leaving=1;D.onStage?.(num(m.st,0,20)|0,net.code)}},

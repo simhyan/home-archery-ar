@@ -98,6 +98,7 @@ function makeHub(H){
   }
   return{
     reply(p,id,v){const w=waits.get(id+p.id);if(w){waits.delete(id+p.id);w.r(v)}},
+    miss(p){for(const[k,w]of[...waits])if(w.p===p){waits.delete(k);w.r(null)}}, // 다시 이어진 사람: 못 받았을 수 있는 물음은 컴퓨터가 답한다
     left(p){for(const[k,w]of[...waits])if(w.p===p){waits.delete(k);w.r(null)}if(G)cast('note',[p.name+' 나감'])},
     stop(){alive=false},
     async run(){

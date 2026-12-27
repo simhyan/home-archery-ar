@@ -146,6 +146,8 @@ const net=createNet({
     else if(m.t==='qi')sport.onInput(num(m.f),m);   // 토너먼트에서 이 폰이 심판일 때
     else if(m.t==='go'){if(CARDS.includes(m.k)&&/^\d{5}$/.test(m.c)){net.close();toCards(m.k,`&go=1&room=${m.c}`)}}
     else if(m.t==='no')leaveRoom(String(m.why).slice(0,60))},
+  quiet:()=>G.phase==='play'&&(sg()||hr()||cn()||sp())?15000:60000, // 차례로 하는 놀이와 기다리는 방에서는 카톡에 다녀올 틈을 넉넉히 준다
+  onWait(w){if(w)S.back=G.phase==='lobby'&&!!G.players.find(mine)?.ready;else if(S.back){S.back=false;net.send({t:'ready',v:true})}$('roomMsg').textContent=w?'다시 연결하는 중':''},
   onLeave(id){act(id,{t:'leave'})},
   onFail(why){leaveRoom(why)}});
 function leaveRoom(why=''){net.close();S.me='me';G=newG();seen={round:-1,id:0};clearArrows();if(S.mode)quit();lobby();$('roomMsg').textContent=why}

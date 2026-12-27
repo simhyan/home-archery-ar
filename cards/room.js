@@ -1,6 +1,6 @@
 // 첫 화면과 방. 방장 폰이 판을 돌리고(hub.js), 손님 폰은 보내 온 일을 차례로 보여 준다.
 import {fullOffer,goFull} from '../gq.js';
-import {createNet} from '../net.js?v=42';
+import {createNet} from '../net.js?v=43';
 const Q=new URLSearchParams(location.search),GAMES={poker:['포커','텍사스 홀덤'],gostop:['고스톱','둘이면 맞고, 셋이면 고스톱'],dori:['도리짓고땡','짓고 두 장 승부']};
 let kind=GAMES[Q.get('k')]?Q.get('k'):'poker',fill=true,people=[],rm=null,msg='',qrCv=null,playing=false,ids=0;
 const R={on:false,leaveMsg:()=>net.isHost?'방장이 그만두면 모두의 판이 끝납니다.':'나가면 이 자리는 컴퓨터가 이어서 칩니다.',
@@ -26,11 +26,12 @@ const flush=()=>{q.length=0;drop()};
 
 const net=createNet({pre:'homecards-v2-',
   onOpen(){R.on=true;msg='';people=[];playing=false;if(net.isHost){add('host',myName(),true);tell();qr()}else front()},
-  hello:()=>({name:myName()}),
+  hello:()=>({name:myName()}),quiet:()=>playing?25000:60000, // 카톡에 다녀올 틈. 치는 중에는 판이 오래 멈추지 않게 짧게 둔다
+  onWait(w){msg=w?'다시 연결하는 중':'';if(!game)front()},
   onMsg(from,m){
     if(net.isHost){
       let p=people.find(p=>p.id===from&&!p.away);
-      if(m.t==='join'){if(p)return;if(people.filter(p=>!p.away).length>3)return net.to(from,{t:'no',why:'방이 가득 찼습니다. 네 명까지 함께할 수 있습니다.'});add(from,m.name);SFX.chip();tell()}
+      if(m.t==='join'){if(p){hub?.miss(p);return void tell()}if(people.filter(p=>!p.away).length>3)return net.to(from,{t:'no',why:'방이 가득 찼습니다. 네 명까지 함께할 수 있습니다.'});add(from,m.name);SFX.chip();tell()}
       else if(p&&m.t==='re'&&hub)hub.reply(p,m.n,m.v);
       return}
     m=clean(m);
