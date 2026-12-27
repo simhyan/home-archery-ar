@@ -1,11 +1,11 @@
 // 메뉴, 조작, 경기 진행, 친구 연결을 묶는다
-import { createLook } from './look.js?v=0.31.0';
-import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.31.0';
-import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.31.0';
-import { createNet } from './net.js?v=0.31.0';
-import { createSound } from './snd.js?v=0.31.0';
+import { createLook } from './look.js?v=0.35.0';
+import { createMatch, pack, blank, unpack, ACT as ACTS } from './sim.js?v=0.35.0';
+import { TEAMS, teamById, kits, flagUrl } from './teams.js?v=0.35.0';
+import { createNet } from './net.js?v=0.35.0';
+import { createSound } from './snd.js?v=0.35.0';
 
-const VERSION = '0.31.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const VERSION = '0.35.0', $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const opt = Object.assign({ size: touch ? 7 : 11, minutes: 4, diff: 1, quality: 'auto', view: 'mid', light: 'day', team: 'KOR', music: 1, voice: 1 }, (() => { try { return JSON.parse(localStorage.getItem('gukdae-opt')) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('gukdae-opt', JSON.stringify(opt)); } catch { } };
@@ -142,7 +142,7 @@ const net = createNet({
   onOpen: code => { if (net.isHost) { $('code').textContent = code; $('lobbyNote').textContent = '친구가 이 번호로 들어오기를 기다립니다'; } else $('lobbyNote').textContent = '방에 들어왔습니다. 시작을 기다립니다'; },
   onMsg: (id, m) => {
     if (net.isHost) {
-      if (m.t === 'join') { if (guestId && guestId !== id) return net.to(id, { t: 'full' }); guestId = id; guestTeam = teamById(m.team).id; $('lobbyNote').innerHTML = `친구가 들어왔습니다 · <b>${teamById(guestTeam).name}</b>`; $('lobbyGo').style.display = ''; if (running && !demoOn && mode === 'host') net.to(id, { t: 'start', size: cfg.size, minutes: cfg.minutes, ids, seed: 1 }); }
+      if (m.t === 'join') { if (guestId && guestId !== id) return net.to(id, { t: 'full' }); guestId = id; guestTeam = teamById(m.team).id; $('lobbyNote').innerHTML = `친구가 들어왔습니다 · <b>${teamById(guestTeam).name}</b>`; $('lobbyGo').style.display = ''; if (running && !demoOn && mode === 'host' && S.phase !== 'end') net.to(id, { t: 'start', size: cfg.size, minutes: cfg.minutes, ids, seed: 1 }); }
       else if (m.t === 'i' && id === guestId) { gAt = performance.now(); const o = inp[1]; o.mx = clamp(+m.x || 0, -1, 1); o.mz = clamp(+m.z || 0, -1, 1); const v = { pass: m.a, shoot: m.b, run: m.c, push: m.d, thru: m.e, mate: m.f }; for (const k in v) { const q = gq[k] || (gq[k] = []), last = q.length ? q[q.length - 1] : !!o[k]; if (!!v[k] !== last && q.length < 6) q.push(!!v[k]); } }
     } else {
       if (m.t === 'start') { ids = m.ids; cfg = { size: m.size, minutes: m.minutes }; mode = 'guest'; start(); }
@@ -150,6 +150,9 @@ const net = createNet({
       else if (m.t === 'full') { net.close(); $('lobbyNote').textContent = '이미 두 사람이 하고 있는 방입니다'; }
     }
   },
+  // 경기 중이 아니면 카톡에 다녀올 틈을 넉넉히 준다
+  quiet: () => running && !demoOn && S && S.phase !== 'end' ? 15000 : 60000,
+  onWait: w => { if (running && !demoOn) banner('', w ? '다시 연결하는 중' : '다시 연결했습니다', w ? 40 : 1.5); else $('lobbyNote').textContent = w ? '다시 연결하는 중입니다' : '다시 연결했습니다. 시작을 기다립니다'; },
   onLeave: id => { if (id === guestId) { guestId = null; Object.assign(inp[1], blankIn()); for (const k in gq) gq[k].length = 0; if (running && !demoOn && mode === 'host') { banner('', '친구가 나갔습니다', 3); } else { $('lobbyNote').textContent = '친구가 나갔습니다. 다시 기다립니다'; $('lobbyGo').style.display = 'none'; } } },
   onFail: msg => { if (mode === 'guest' || mode === 'host') { running = false; snd.ambience(false); $('hud').classList.remove('on'); lobbyShow('연결', msg); demo(); show('lobby'); } },
 });

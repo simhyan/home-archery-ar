@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { loadMen } from './men.js?v=0.31.0';
-import { GK, diveOf, diveShape } from './sim.js?v=0.31.0';
-import { makeEnv, makeBlades, makeBits, makeNet, makeReferees, makeScreens, makePost } from './stage.js?v=0.31.0';
-import { image, json, bytes } from './load.js?v=0.31.0';
-import { makeSky, makeStadium, grassMat, SUN } from './stadium.js?v=0.31.0';
+import { loadMen } from './men.js?v=0.35.0';
+import { GK, diveOf, diveShape } from './sim.js?v=0.35.0';
+import { makeEnv, makeBlades, makeBits, makeNet, makeReferees, makeScreens, makePost } from './stage.js?v=0.35.0';
+import { image, json, bytes } from './load.js?v=0.35.0';
+import { makeSky, makeStadium, grassMat, SUN } from './stadium.js?v=0.35.0';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, hyp = Math.hypot;
@@ -26,7 +26,7 @@ export async function createLook(cv, onLoad = () => { }) {
   const weak = (() => { try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); return (/intel|iris|uhd|swiftshader|basic render|vega \d|radeon\(tm\) graphics|radeon graphics/i.test(n) && !/arc/i.test(n)); } catch { return false; } })();
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 600), maxAni = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 4 : 16);
   const tl = new THREE.TextureLoader(), tex = async (u, rep) => { const t = await image(tl, u, Infinity, true); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAni; if (rep) t.colorSpace = THREE.SRGBColorSpace; onLoad(); return t; }, step = v => (onLoad(), v);
-  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [skyI, lounge, roofJ, roofB, grassC, grassN, fans, fansM, men, moves] = await Promise.all([tex('a/st/sky.webp?v=0.31.0', 1), tex('a/st/lounge.webp?v=0.31.0', 1), json('a/st/roof.json?v=0.31.0', Infinity, true).then(step), bytes('a/st/roof.bin?v=0.31.0', Infinity, true).then(step), tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), tex('a/fans.webp?v=0.31.0', 1), tex('a/fans_m.webp?v=0.31.0'), loadMen({ gltf, tex, step, phone, maxAni }), json('a/moves.json?v=0.31.0', Infinity, true).then(step)]);
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [skyI, lounge, roofJ, roofB, grassC, grassN, fans, fansM, men, moves] = await Promise.all([tex('a/st/sky.webp?v=0.35.0', 1), tex('a/st/lounge.webp?v=0.35.0', 1), json('a/st/roof.json?v=0.35.0', Infinity, true).then(step), bytes('a/st/roof.bin?v=0.35.0', Infinity, true).then(step), tex('a/grass2_c.webp', 1), tex('a/grass2_n.webp'), tex('a/fans.webp?v=0.35.0', 1), tex('a/fans_m.webp?v=0.35.0'), loadMen({ gltf, tex, step, phone, maxAni }), json('a/moves.json?v=0.35.0', Infinity, true).then(step)]);
 
   // 하늘과 빛: 해 하나가 왼쪽 앞에서 낮고 따뜻하게, 그늘은 하늘빛으로 푸르게
   const hemi = new THREE.HemisphereLight(0xc3d6f5, 0x7a7058, 1), KEY = SUN.clone(); scene.add(hemi); let sky = null, env = null, night = false, wantNight = false;
@@ -54,6 +54,7 @@ export async function createLook(cv, onLoad = () => { }) {
   const set = (n, x = 0, z = 0, y = 0) => { const i = BI[n]; use[i] = true; R[i].setFromAxisAngle(AX, x); if (z) R[i].premultiply(q1.setFromAxisAngle(AZ, z)); if (y) R[i].premultiply(q1.setFromAxisAngle(AY, y)); };
   const bendX = (n, x) => { const i = BI[n]; if (use[i]) R[i].premultiply(q1.setFromAxisAngle(AX, x)); else set(n, x); };   // 이미 준 돌림에 앞뒤 굽힘을 더한다
   const setArm = (n, lower, swing, out = 0) => { const i = BI[n]; use[i] = true; R[i].setFromAxisAngle(AZ, lower); R[i].premultiply(q1.setFromAxisAngle(AX, swing)); if (out) R[i].premultiply(q1.setFromAxisAngle(AY, out)); };
+  const addArm = (n, lower, swing) => { const i = BI[n]; if (!use[i]) { setArm(n, lower, swing); return; } R[i].premultiply(q1.setFromAxisAngle(AZ, lower)).premultiply(q1.setFromAxisAngle(AX, swing)); };   // 이미 준 팔 돌림을 지우지 않고 더한다
   function applyPose(rig, from = rig.rest) {
     for (let i = 0; i < BONES.length; i++) { const par = rig.par[i] < 0 ? rig.base : rig.cq[rig.par[i]]; q2.copy(par).multiply(from[i]); if (use[i]) q2.premultiply(R[i]); rig.cq[i].copy(q2); rig.bones[i].quaternion.copy(q3.copy(par).invert()).multiply(q2); use[i] = false; }
   }
@@ -73,16 +74,18 @@ export async function createLook(cv, onLoad = () => { }) {
   const TURN = BONES.map(n => /Thigh|Calf|Foot/.test(n) ? 24 : /Arm|Forearm/.test(n) ? 15 : 9), qm = new Q4();
   const sm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
   // 한 선수의 동작: 빠르기에 맞춰 걷기·조깅·질주를 섞고, 차기·뺏기·밀기는 손으로 만든 동작을 얹는다. 머리는 공을 본다
+  // 잔디에서 미끄러지는 동안: 몸이 잔디에 튀며 떨리고, 뒤로 짚은 팔이 흔들리고, 앞다리는 끝까지 뻗는다
+  function slide(p, w, time) { if (w <= 0) return; const t = time * 27 + p.i, a = Math.sin(t), b = Math.sin(t * .63 + 1); set('Spine1', (.030 * a - .05) * w, .035 * b * w); set('Head', -.07 * a * w); set('L_UpperArm', .10 * b * w, .13 * a * w); set('R_UpperArm', -.08 * a * w, .13 * b * w); set('L_Forearm', .12 * a * w); set('R_Forearm', .12 * b * w); set('L_Calf', .06 * b * w); set('R_Calf', .06 * a * w); }
   function animate(rig, p, dt, hasBall, time, B, wind = -1) {
     const h = Math.max(dt, .001), mvd = hyp(p.x - rig.px, p.z - rig.pz), jumped = mvd > 2.5 || rig.tp, v = jumped ? rig.v : mvd / h; rig.px = p.x; rig.pz = p.z; if (jumped) { rig.fresh = true; rig.pd = p.dir; rig.pw = 0; rig.tp = false; } const v0 = rig.v; rig.v += (Math.min(v, 11) - rig.v) * Math.min(1, 10 * dt); rig.ac = (rig.ac || 0) + (clamp((rig.v - v0) / h, -14, 14) - (rig.ac || 0)) * Math.min(1, 6 * dt);
     let dd = p.dir - (rig.pd === undefined ? p.dir : rig.pd); dd = Math.atan2(Math.sin(dd), Math.cos(dd)); rig.pd = p.dir; rig.tr += (clamp(dd / h, -5, 5) - rig.tr) * Math.min(1, 5 * dt);
     // 보이는 몸 방향: 찰 때 규칙 속 방향은 한순간에 바뀌므로, 몸은 빠르게 돌아가는 것으로 보이게 한다
     if (rig.yaw === undefined || jumped) rig.yaw = p.dir; else { let a = p.dir - rig.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); const kick = p.act === 'kick' || p.act === 'head' || p.act === 'over'; rig.yaw += clamp(a * Math.min(1, (kick ? 26 : 20) * dt), -(kick ? 20 : 13) * dt, (kick ? 20 : 13) * dt); }
     const act = p.act, sp = rig.v; let yM = 0, low = false, fast = false, flip = false, hop = 0;
-    if (act === 'tackle') { yM = samp(MV.slideA, clamp(1 - p.actT / .42, 0, 1) * .96, TQ); low = true; }
+    if (act === 'tackle') { const u = clamp(1 - p.actT / .42, 0, 1); yM = samp(MV.slideA, u * .74, TQ); slide(p, ez(u * 1.6 - .5), time); low = true; }   // 녹화 동작의 끝 3분의 1은 거의 멈춰 있어, 미끄러지는 내내 조금씩 움직이게 나눠 쓴다
     else if (act === 'over') { const u = clamp(1 - p.actT / .38, 0, 1); yM = samp(MV.knock, .1 + .3 * u, TQ) + .62 * Math.sin(Math.PI * (.35 + .65 * u)); set('R_Thigh', -1.5 * (1 - u) - .2); set('R_Calf', .15); set('L_Thigh', .5 * (1 - u)); set('L_Calf', .9 * (1 - u)); low = true; fast = true; }   // 오버헤드킥: 뒤로 넘어지는 녹화 동작을 공중에 띄우고 차는 다리를 머리 위로 올린다
     else if (act === 'down' && p.side === 9) { const t = 1.2 - p.actT; yM = t < .22 ? samp(MV.knock, .4 + .6 * t / .22, TQ) : samp(MV.getup, (t - .22) / .98, TQ); low = true; }   // 등으로 떨어졌다가 일어난다
-    else if (act === 'down') { yM = samp(MV.slideC, sm(clamp(1 - p.actT / .5, 0, 1)), TQ); low = true; }
+    else if (act === 'down') { const u = clamp(1 - p.actT / .5, 0, 1); yM = u < .2 ? samp(MV.slideA, .74 + .26 * u / .2, TQ) : samp(MV.slideC, (u - .2) / .8, TQ); if (u < .5) slide(p, 1 - ez(u / .5), time); low = true; }
     else if (act === 'stun') yM = samp(MV.hit, clamp(1 - p.actT / .45, 0, 1), TQ);
     else if (act === 'cheer' && (p.i & 1) && sp < 1.7) yM = samp(MV.dance, time / MV.dance.d + p.i * .37, TQ);
     else {
@@ -96,8 +99,12 @@ export async function createLook(cv, onLoad = () => { }) {
       if (act === 'kick' && lastB) { if (!rig.kOn) { rig.kOn = true; const bs = B && isFinite(B.vx) ? hyp(B.vx, B.vz) : 16; rig.kW = clamp(.5 + (bs - 8) / 20, .5, 1); } kw = rig.kW * sm(p.actT / .1); kt = kc.hit * kc.d - .03 + (.38 - p.actT); fast = true; }
       else { rig.kOn = false; if (wind >= 0) { kw = Math.min(1, wind / .14) * .9; kt = kc.hit * kc.d - .3 + Math.min(wind, .21); } }
       // 헤딩: 뜬 공이 가까이 오면 미리 뛰어오르며 몸을 젖히고, 맞히는 순간 이마를 앞으로 내민다
-      const near = B && !p.gk && B.owner < 0 && lastB.y > 1.45 && lastB.y < 3.4 && B.vy < 1.5 && !(rig.trT > 0) && hyp(B.x - p.x, B.z - p.z) < 1.8 ? 1 : 0; rig.hj = (rig.hj || 0) + ((act === 'head' || near ? 1 : 0) - (rig.hj || 0)) * Math.min(1, (act === 'head' ? 30 : near ? 7 : 5) * dt);
-      if (rig.hj > .02) { const w = rig.hj, snap = act === 'head' ? Math.sin(Math.PI * clamp((1 - p.actT / .38) * 1.6, 0, 1)) : 0, yj = samp(MV.jumpA, .42, TB); for (let i = 0; i < NB; i++) TQ[i].slerp(TB[i], w); yM = lerp(yM, yj, w); hop = w * .42; set('Spine1', (snap * .75 - (1 - snap) * .28) * w); set('Neck', snap * .35 * w); set('Head', (snap * .5 - .15) * w); fast = act === 'head'; }
+      const near = B && !p.gk && B.owner < 0 && lastB.y > 1.45 && lastB.y < 3.4 && B.vy < 1.5 && !(rig.trT > 0) && hyp(B.x - p.x, B.z - p.z) < 1.8 ? 1 : 0; rig.hj = (rig.hj || 0) + ((act === 'head' || (near && !(rig.hl >= 0)) ? 1 : 0) - (rig.hj || 0)) * Math.min(1, (act === 'head' ? 30 : near ? 7 : rig.hl >= 0 ? 8 : 5) * dt);
+      if (rig.hj < .06 && act !== 'head') rig.hl = -1;   // 헤딩하고 내려오는 자세를 땅에 닿을 때까지 이어 간다
+      if (rig.hj > .02) { const w = rig.hj, snap = act === 'head' ? Math.sin(Math.PI * clamp((1 - p.actT / .38) * 1.6, 0, 1)) : 0, yj = samp(MV.jumpA, .42, TB); for (let i = 0; i < NB; i++) TQ[i].slerp(TB[i], w); yM = lerp(yM, yj, w); 
+        if (act === 'head') rig.hl = clamp(1 - p.actT / .38, 0, 1); else if (rig.hl >= 0) rig.hl = 1; const hu = rig.hl ?? -1, fall = hu < 0 ? 0 : ez((hu - .30) / .70), arch = hu < 0 ? 1 : 1 - ez(hu / .3);   // arch: 뜨며 젖힌 정도, fall: 내려오는 정도
+        hop = w * .42 * (1 - .86 * fall * fall); { const tk = snap * .42 + arch * -.18, ex = 1 - fall; set('L_Thigh', (-tk + .22 * fall) * w); set('R_Thigh', (-tk * .7 - .10 * fall) * w); set('L_Calf', (arch * .55 - .75 * fall) * w * (.4 + .6 * ex)); set('R_Calf', (arch * .35 - .35 * fall) * w); setArm('L_UpperArm', (.25 * arch - .75 * fall) * w, (.75 * snap - .35 * arch) * w); setArm('R_UpperArm', (-.25 * arch + .75 * fall) * w, (.75 * snap - .35 * arch) * w); set('L_Forearm', -.45 * snap * w); set('R_Forearm', -.45 * snap * w); }
+        set('Spine1', (snap * .75 - (1 - snap) * .28 * (1 - .7 * fall)) * w); set('Neck', snap * .35 * w); set('Head', (snap * .5 - .15) * w); fast = act === 'head'; }
       // 가슴 트래핑: 뜬 공을 받는 순간 가슴을 뒤로 젖히고 두 팔을 벌려 죽인다
       if (hasBall && !rig.had && lastB.y > .75 && !p.gk) rig.trT = .42; rig.had = hasBall; if (rig.trT > 0) { rig.trT -= dt; const w = Math.sin(Math.PI * clamp(rig.trT / .42, 0, 1)); set('Spine1', -.5 * w); set('Spine', -.2 * w); setArm('L_UpperArm', -.8 * w, .4 * w); setArm('R_UpperArm', .8 * w, -.4 * w); hop = Math.max(hop, .05 * w); }
       if (kw > 0) { const yk = samp(kc, kt / kc.d, TB); for (let i = 0; i < NB; i++) TQ[i].slerp(TB[i], kw); yM = lerp(yM, yk, kw); }
@@ -125,7 +132,7 @@ export async function createLook(cv, onLoad = () => { }) {
     // 머리와 목이 공을 따라 돈다(달릴 때는 조금만)
     let lk = 0; if (B && !low && act !== 'cheer' && !hasBall) { const a = Math.atan2(B.z - p.z, B.x - p.x) - rig.yaw; lk = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.15, 1.15) * (sp > 5 ? .45 : .9); }
     rig.lk += (lk - rig.lk) * Math.min(1, 6 * dt); { const w = low || (act && act !== 'cheer') || p.gk || rig.trT > 0 || rig.hj > .05 ? 0 : 1; rig.upr = (rig.upr || 0) + (w * (.10 * sm((sp - 1) / 2.5) + .16 * sm((sp - 2.6) / 2.2) + .08 * sm((sp - 5) / 2)) - (rig.upr || 0)) * Math.min(1, 9 * dt); }   // 녹화 동작은 달릴 때 몸을 28~36도나 숙인다. 사람처럼 12~18도로 세우고 고개는 앞을 보게 둔다
-    const ur = rig.upr, tl = Math.abs(rig.lk) > .02 ? rig.lk : 0; if (tl) set('Spine2', 0, 0, -tl * .15); if (ur > .004) { bendX('Spine', -ur * .42); bendX('Spine1', -ur * .34); bendX('Spine2', -ur * .24); setArm('L_UpperArm', -ur * .62, -ur * .5); setArm('R_UpperArm', ur * .62, -ur * .5); } rig.fly = (rig.fly || 0) + ((act === 'cheer' && sp > 1.7 ? 1 : 0) - (rig.fly || 0)) * Math.min(1, (act === 'cheer' ? 6 : 14) * dt);
+    const ur = rig.upr, tl = Math.abs(rig.lk) > .02 ? rig.lk : 0; if (tl) set('Spine2', 0, 0, -tl * .15); if (ur > .004) { bendX('Spine', -ur * .42); bendX('Spine1', -ur * .34); bendX('Spine2', -ur * .24); addArm('L_UpperArm', -ur * .62, -ur * .5); addArm('R_UpperArm', ur * .62, -ur * .5); } rig.fly = (rig.fly || 0) + ((act === 'cheer' && sp > 1.7 ? 1 : 0) - (rig.fly || 0)) * Math.min(1, (act === 'cheer' ? 6 : 14) * dt);
       // 팔은 옆으로 덜 벌리고 조금 앞에서 흔든다 if (tl || ur > .004) { set('Neck', -ur * .35, 0, -tl * .3); set('Head', ur * (hasBall ? 1.75 : 1.3), 0, -tl * .5); }
     applyPose(rig, rig.mq); if (rig.pw > .01) for (let i = 0; i < NB; i++) rig.bones[i].quaternion.slerp(rig.pq[i], rig.pw);
     rig.g.position.set(p.x, lerp(rig.my * 1.15, yP, rig.pw), p.z); rig.g.rotation.y = Math.PI / 2 - rig.yaw + Math.PI * (rig.fl || 0); rig.tilt.rotation.x = low || jumped ? 0 : clamp(rig.ac * .022, -.16, .2); rig.tilt.rotation.z = low ? 0 : clamp(rig.tr * sp * .022, -.3, .3); if (p.gk) rig.tilt.position.set(0, 0, 0);
@@ -165,7 +172,7 @@ export async function createLook(cv, onLoad = () => { }) {
       jT.x += lx * o + c * w; jT.y += h; jT.z += lz * o + n * w; armIK(rig, k, jT, jP, f); }
   }
   // ---- 디딤발: 땅에 닿은 발은 뗄 때까지 그 자리에 붙잡고, 땅속으로 들어간 발은 들어 올린다(다리 뼈 두 개를 거꾸로 맞춘다)
-  const toe0 = men.src.getObjectByName('Bip01_L_Toe0').getWorldPosition(new V3()).y, ank0 = men.src.getObjectByName('Bip01_L_Foot').getWorldPosition(new V3()).y, fT = new V3(), fA = new V3(), fQ = new Q4(), fP = new Q4();
+  const toe0 = men.src.getObjectByName('Bip01_L_Toe0').getWorldPosition(new V3()).y, ank0 = men.src.getObjectByName('Bip01_L_Foot').getWorldPosition(new V3()).y, fT = new V3(), fA = new V3(), fQ = new Q4(), fP = new Q4(), fQ2 = new Q4(), toeS = (() => { const a = men.src.getObjectByName('Bip01_L_Foot').getWorldPosition(new V3()), t = men.src.getObjectByName('Bip01_L_Toe0').getWorldPosition(new V3()); return Math.atan2(a.y - t.y, hyp(t.x - a.x, t.z - a.z)); })();
   function legIK(L, T, fx, fz) {
     L.hip.getWorldPosition(ikS); if (!L.l1) { L.knee.getWorldPosition(ikE); L.ank.getWorldPosition(ikW); L.l1 = ikS.distanceTo(ikE); L.l2 = ikE.distanceTo(ikW); }
     ikD.subVectors(T, ikS); const d = clamp(ikD.length(), Math.abs(L.l1 - L.l2) + .02, (L.l1 + L.l2) * .998); ikD.normalize(); const ca = clamp((L.l1 * L.l1 + d * d - L.l2 * L.l2) / (2 * L.l1 * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
@@ -184,7 +191,10 @@ export async function createLook(cv, onLoad = () => { }) {
       if (tele) L.ox = L.oz = L.oy = 0;
       const q = L.on ? 1 : Math.min(1, 13 * dt), tx = L.on ? L.x - fT.x : 0, tz = L.on ? L.z - fT.z : 0; L.ox += (tx - L.ox) * q; L.oz += (tz - L.oz) * q; L.ank.getWorldPosition(fA);
       const up = lying ? 0 : Math.max(0, -h, ank0 * sc * .92 - fA.y), dn = L.on && !hop && h > .004 ? -Math.min(h, .05) : 0; L.oy += (up + (up > 0 ? 0 : dn) - L.oy) * Math.min(1, 26 * dt);
-      if (Math.abs(L.ox) + Math.abs(L.oz) + Math.abs(L.oy) > .003) { fA.x += L.ox; fA.z += L.oz; fA.y += L.oy; legIK(L, fA, fx, fz); } L.toe.getWorldPosition(L.t); L.h = h; }
+      if (Math.abs(L.ox) + Math.abs(L.oz) + Math.abs(L.oy) > .003) { fA.x += L.ox; fA.z += L.oz; fA.y += L.oy; legIK(L, fA, fx, fz); } L.toe.getWorldPosition(L.t); L.h = h;
+      if (!rig.dim) {   // 뒤꿈치가 들리면 앞코는 땅에 남아 신발이 발볼에서 휜다
+        if (!L.q0) { L.q0 = L.toe.quaternion.clone(); L.tb = 0; } L.ank.getWorldPosition(fA); const hx = L.t.x - fA.x, hz = L.t.z - fA.z, hh = hyp(hx, hz), pit = Math.atan2(fA.y - L.t.y, hh) - toeS, near = clamp((.10 - (L.t.y - toe0 * sc)) / .07, 0, 1), want = lying || hh < .02 ? 0 : clamp(pit, 0, .80) * near;
+        L.tb += (want - L.tb) * (dt > 0 ? Math.min(1, 28 * dt) : 0); if (L.tb > .01 || L.tw) { L.toe.quaternion.copy(L.q0); L.tw = L.tb > .01; if (L.tw) { L.ank.getWorldQuaternion(fQ); fT.set(-hz / (hh || 1), 0, hx / (hh || 1)); fP.setFromAxisAngle(fT, L.tb); L.toe.quaternion.premultiply(fP.premultiply(fQ2.copy(fQ).invert()).multiply(fQ)); } L.toe.updateMatrixWorld(true); } } }
   }
   // 표정과 몸 상태: 깜빡임, 가쁜 숨, 힘주는 얼굴, 웃음. 뛴 만큼 땀이 배고 넘어지면 흙이 묻는다
   function living(rig, p, dt, time) {
@@ -194,6 +204,17 @@ export async function createLook(cv, onLoad = () => { }) {
     if (rig.face && rig.dim) rig.face.morphTargetInfluences.fill(0); else if (rig.face) { const I = rig.face.morphTargetInfluences, bp = 2.6 + rig.blink * .7, b = (((time + rig.blink) % bp) + bp) % bp, k = Math.min(1, 9 * dt); rig.pant = (rig.pant || 0) + (run - (rig.pant || 0)) * Math.min(1, .4 * dt); { const lid = rig.lid + .012 * Math.sin(rig.blink * 7.3); I[0] = b < .16 ? lid + (1 - lid) * Math.sin(b / .16 * Math.PI) : lid; }   /* 눈꺼풀이 눈동자 위를 살짝 덮는다(부릅뜬 눈 막기) */ I[1] += (clamp(.12 + rig.pant * .75 + .22 * Math.sin(time * (3.2 + rig.pant * 3) + rig.blink * 3) * (.3 + rig.pant), 0, 1) - I[1]) * k; I[2] += ((p.act === 'cheer' ? 1 : 0) - I[2]) * k; I[3] += ((p.act === 'kick' || p.act === 'tackle' || p.act === 'push' || p.act === 'head' || p.act === 'dive' || p.act === 'over' ? 1 : run * .25) - I[3]) * k; }
   }
   const legPh = (th, kn) => (HIP - .399 * (1 - Math.cos(th)) - .397 * (1 - Math.cos(th + kn))) * SC;   // 무릎을 굽힌 만큼 낮아진 골반 높이
+  // 몸을 던질 때의 두 손: 몸이 뻗은 끝에 나란히 모으고, 공이 손 닿는 곳에 오면 공을 따라간다. 막았는지는 sim.js가 정하고 여기는 보이는 팔만 맞춘다
+  const dA = new V3(), dL = new V3(), dT = new V3(), dH = new V3(), dP = new V3();
+  function diveArms(rig, p, dt, inHand, B, ph, roll) {
+    const K = rig.k, D = diveOf(p.side), sg = p.side < 0 ? -1 : 1, u = clamp(1 - p.actT / D.dT, 0, 1), a = Math.abs(roll), c = Math.cos(p.dir), n = Math.sin(p.dir), dx = -n * sg, dz = c * sg, w = ez((u - .06) / .26) * (inHand ? 1 : 1 - ez((u - .84) / .16)); if (w <= 0) return;
+    dA.set(dx * Math.sin(a), Math.cos(a), dz * Math.sin(a)); dL.set(dx * Math.cos(a), -Math.sin(a), dz * Math.cos(a));   // dA: 몸이 뻗은 방향, dL: 아래쪽 팔이 있는 옆
+    dT.set(c * .16, 0, n * .16).addScaledVector(dA, 1.30);
+    if (!inHand) { dH.set(B.x - p.x, B.y - ph, B.z - p.z); const up = dH.dot(dA), k = ez((1.95 - dH.length()) / .75) * ez((up - .1) / .4); if (k > 0) dT.lerp(dH, k); }
+    if (!K.dv) K.dv = new V3().copy(dT); else K.dv.lerp(dT, 1 - Math.exp(-20 * dt));
+    rig.g.updateMatrixWorld(true); const low = sg > 0 ? 1 : 0; dP.set(c * .25, 0, n * .25);
+    for (let k = 0; k < 2; k++) { const m = k === low ? 1 : -1; ikT.set(p.x, ph, p.z).add(K.dv).addScaledVector(dL, m * .115); ikT.y = Math.max(.08, ikT.y); ikPole.copy(dL).multiplyScalar(m).add(dP); armIK(rig, k, ikT, ikPole, w); }
+  }
   function animateKeeper(rig, p, dt, inHand, time, B) {
     const K = rig.k || (rig.k = { vx: 0, vz: 0, sh: 0, act: null, t: 1, prev: {}, cur: {}, out: null, d: 1 }), o = K.cur, h = Math.max(dt, .001);
     const ivx = (p.x - rig.px) / h, ivz = (p.z - rig.pz) / h, q = Math.min(1, 12 * dt); rig.px = p.x; rig.pz = p.z; if (hyp(ivx, ivz) < 14) { K.vx += (ivx - K.vx) * q; K.vz += (ivz - K.vz) * q; }
@@ -266,6 +287,7 @@ export async function createLook(cv, onLoad = () => { }) {
     const a = out.roll; rig.tilt.rotation.set(0, 0, a); rig.tilt.position.set(HIP * Math.sin(a), HIP * (1 - Math.cos(a)), 0);
     rig.g.position.set(p.x, out.ph - HIP * SC, p.z); rig.g.rotation.y = Math.PI / 2 - p.dir;
     // ---- 손: 든 공은 자리를 먼저 정하고 두 손을 거기에 맞춘다. 공 없이 일어날 때는 두 손으로 땅을 짚는다
+    if (act === 'dive') diveArms(rig, p, dt, inHand, B, out.ph, out.roll); else K.dv = null;
     rig.ball = null; const upU = act === 'up' ? clamp(1 - p.actT / GK.up, 0, 1) : 0, plant = act === 'up' && !inHand ? ez(upU / .18) * (1 - ez((upU - .42) / .2)) : 0;
     if (!inHand && plant <= 0) { K.held = false; return; }
     rig.g.updateMatrixWorld(true); const rx = -sn, rz = cs;   // (rx, rz): 골키퍼의 오른쪽

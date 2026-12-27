@@ -63,11 +63,14 @@ export function makeNet(w, h, dt0, db, mat) {
 }
 
 // ---- 심판 셋: 주심은 공을 대각선으로 따라다니고 부심 둘은 옆줄에서 마지막 수비수를 맞춘다. 경기 규칙에는 끼어들지 않는다
+let flagT = null;
 export function makeReferees(F, makePlayer, field, kits, blob) {
   const HL = F.L / 2, HW = F.W / 2, far = (a, b) => { const x = new THREE.Color(a), y = new THREE.Color(b); return hyp(x.r - y.r, x.g - y.g, x.b - y.b); }, used = kits.flatMap(k => [k.k[0], k.gk]);
   const c = ['#15171c', '#d9e021', '#19b5c9', '#e2479b'].sort((a, b) => Math.min(...used.map(u => far(u, b))) - Math.min(...used.map(u => far(u, a))))[0], kit = { id: 'REF', k: [c, '#0c0d10', '#101216', '#101216', 0], gk: c, seed: 5 };
+  /* 부심 깃발: 노랑과 주황 바둑판, 달리면 물결친다 */
+  if (!flagT) { const [fc, fg] = canvas(128, 128); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { fg.fillStyle = (a + b) & 1 ? '#e8391c' : '#f4d21a'; fg.fillRect(a * 32, b * 32, 32, 32); } fg.fillStyle = 'rgba(20,20,24,.55)'; fg.fillRect(0, 0, 5, 128); flagT = new THREE.CanvasTexture(fc); flagT.colorSpace = THREE.SRGBColorSpace; flagT.anisotropy = 4; }
   const L = [0, 1, 2].map(i => { const r = makePlayer(kit, 100, false, 9, 90 + i), p = { i: 90 + i, num: 100, team: 0, gk: false, x: i ? (i === 1 ? -HL / 2 : HL / 2) : 4, z: i ? (i === 1 ? -1 : 1) * (HW + 1.1) : 9, vx: 0, vz: 0, dir: i === 1 ? Math.PI / 2 : -Math.PI / 2, act: '', actT: 0 }; r.g.position.set(p.x, 0, p.z); field.add(r.g); const b = blob(); field.add(b);
-    if (i) { const s = new THREE.Group(), st = new THREE.Mesh(new THREE.CylinderGeometry(.009, .009, .5, 6), new THREE.MeshStandardMaterial({ color: 0x111111 })), fl = new THREE.Mesh(new THREE.PlaneGeometry(.3, .26, 4, 1), new THREE.MeshStandardMaterial({ color: 0xffb400, side: THREE.DoubleSide, roughness: .8 })); st.position.y = -.2; fl.position.set(.15, -.32, 0); s.add(st, fl); r.hands[1].add(s); s.position.x = .09; s.scale.setScalar(1 / r.hands[1].getWorldScale(new V3()).x); }
+    if (i) { const s = new THREE.Group(), st = new THREE.Mesh(new THREE.CylinderGeometry(.009, .009, .5, 6), new THREE.MeshStandardMaterial({ color: 0x111111 })), fl = new THREE.Mesh(new THREE.PlaneGeometry(.36, .30, 10, 4).translate(.18, 0, 0), new THREE.MeshStandardMaterial({ map: flagT, side: THREE.DoubleSide, roughness: .75 })), gr = new THREE.Mesh(new THREE.CylinderGeometry(.014, .012, .12, 8), new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: .9 })); st.position.y = -.2; gr.position.y = -.02; fl.position.set(.008, -.30, 0); s.add(st, gr, fl); p.flag = { g: fl.geometry, b: fl.geometry.attributes.position.array.slice(), t: i * 2 }; r.hands[1].add(s); s.position.x = .09; s.scale.setScalar(1 / r.hands[1].getWorldScale(new V3()).x); }
     return { r, p, b }; });
   return { L, tick(S, dt, jump, anim) { const B = S.ball;
     for (let i = 0; i < 3; i++) { const { r, p, b } = L[i]; let tx, tz, mx = 5.6;
@@ -75,7 +78,7 @@ export function makeReferees(F, makePlayer, field, kits, blob) {
       else { const s = i === 1 ? -1 : 1, T = s < 0 ? 0 : 1, xs = S.P.filter(q => q.team === T).map(q => q.x * s).sort((a, b) => b - a); tx = s * clamp(Math.max(xs[1] ?? 0, B.x * s, 0), 0, HL); tz = i === 1 ? -(HW + 1.1) : HW + 1.1; }
       if (jump) { p.x = tx; p.z = tz; p.vx = p.vz = 0; r.tp = true; }
       const ex = tx - p.x, ez = tz - p.z, d = hyp(ex, ez), v = d < .7 ? 0 : Math.min(mx, d * .75), a = Math.min(1, 2.6 * dt); p.vx += ((d ? ex / d : 0) * v - p.vx) * a; p.vz += ((d ? ez / d : 0) * v - p.vz) * a; p.x += p.vx * dt; p.z += p.vz * dt;
-      const sp = hyp(p.vx, p.vz), aim = sp > 1.2 ? Math.atan2(p.vz, p.vx) : Math.atan2(B.z - p.z, B.x - p.x), da = Math.atan2(Math.sin(aim - p.dir), Math.cos(aim - p.dir)); p.dir += da * Math.min(1, 6 * dt); anim(r, p, dt); b.position.x = p.x; b.position.z = p.z; } } };
+      const sp = hyp(p.vx, p.vz), aim = sp > 1.2 ? Math.atan2(p.vz, p.vx) : Math.atan2(B.z - p.z, B.x - p.x), da = Math.atan2(Math.sin(aim - p.dir), Math.cos(aim - p.dir)); p.dir += da * Math.min(1, 6 * dt); anim(r, p, dt); if (p.flag) { const f = p.flag, A = f.g.attributes.position, k = Math.min(1, .35 + sp * .14); f.t += dt * (3 + sp * 1.6); for (let n = 0; n < A.count; n++) { const x = f.b[n * 3], y = f.b[n * 3 + 1], u = x / .36; A.setXYZ(n, x * (1 - .10 * k * u), y - .05 * (1 - k * .6) * u * u, Math.sin(u * 5.2 - f.t * 2.2 + y * 4) * .045 * k * u); } A.needsUpdate = true; f.g.computeVertexNormals(); } b.position.x = p.x; b.position.z = p.z; } } };
 }
 
 // ---- 전광판 두 대: 양쪽 골대 뒤 지붕 아래

@@ -280,7 +280,7 @@ const gcopy = (c, n, u) => {
 <script>
 /* 게임 받기. 못 받으면 알리고 다시 받는다. 게임 코드(모듈)는 한 번 실패하면 이 화면에서 다시 부를 수 없는 브라우저가 있어, 빠진 파일을 모두 새로 받아 둔 다음 화면을 새로 연다 */
 if (!window.GATE) (() => {
-  const T = 'https://cdn.jsdelivr.net/npm/three@0.187.0/', CODE = ['game', 'look', 'sim', 'teams', 'net', 'snd', 'men', 'stage', 'stadium', 'load'].map(n => n + '.js?v=0.31.0')
+  const T = 'https://cdn.jsdelivr.net/npm/three@0.187.0/', CODE = ['game', 'look', 'sim', 'teams', 'net', 'snd', 'men', 'stage', 'stadium', 'load'].map(n => n + '.js?v=0.35.0')
     .concat(['build/three.module.min.js', 'build/three.core.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js', 'examples/jsm/utils/SkeletonUtils.js', 'examples/jsm/libs/meshopt_decoder.module.js'].map(n => T + n));
   const q = id => document.getElementById(id), bad = new Map(), KEY = 'gukdae-again'; let last = Date.now();
   const say = (t, b) => { const n = q('loadNote'), k = q('loadBtn'); if (n && n.textContent !== t) n.textContent = t; if (k) k.style.display = b ? '' : 'none'; };
@@ -291,7 +291,7 @@ if (!window.GATE) (() => {
     LOAD.bad('code'); for (let n = 0; ; n++) { await new Promise(r => setTimeout(r, Math.min(6000, 500 * 2 ** n))); try { await Promise.all(CODE.map(async u => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw 0; await r.text(); })); break; } catch { } }
     let c = 9; try { c = +sessionStorage.getItem(KEY) || 0; sessionStorage.setItem(KEY, c + 1); } catch { } if (c < 3) location.reload();   /* 세 번 새로 열어도 안 되면 단추에 맡긴다 */
   };
-  const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.31.0'; s.onerror = again; document.body.append(s);
+  const s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0.35.0'; s.onerror = again; document.body.append(s);
 })();
 </script>
 </body>
