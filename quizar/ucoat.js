@@ -61,7 +61,7 @@ export function initBake(renderer,D){R=renderer;
   w=clamp(w,0.,1.);
   vec3 wc=WH*(.95+.06*strand)*(.97+.06*nz);wc=mix(wc,skin,smoothstep(.25,.95,m.r)*.85);wc=mix(wc,skin*1.08,head*smoothstep(1.60,1.53,y)*.4);
   c=mix(c,wc,w);c*=1.-.14*w*(1.-w)*4.;
-  c*=mix(vec3(.30,.24,.22),vec3(1.),smoothstep(.0,.75,m.a))*mix(.80,1.04,smoothstep(.50,.97,m.a));
+  float er=smoothstep(1.99,2.025,y)*smoothstep(1.03,1.07,z),ma=max(m.a,er*.82);c=mix(c,skin*vec3(1.05,1.25,1.25),er*smoothstep(.03,.05,ax)*smoothstep(.85,.45,m.a)*.25);c*=mix(vec3(.30,.24,.22),vec3(1.),smoothstep(.0,.75,ma))*mix(.80,1.04,smoothstep(.50,.97,ma));
   float gloss=(1.-.75*smoothstep(.2,.9,m.r))*mix(1.,.72,w)*(.82+.3*nz);
   gl_FragColor=vec4(sqrt(clamp(c,0.,1.)),.25+.75*clamp(gloss,0.,1.));}`});
  scene=new THREE.Scene();const M=new THREE.Mesh(g,mat);M.frustumCulled=false;scene.add(M);cam=new THREE.Camera();

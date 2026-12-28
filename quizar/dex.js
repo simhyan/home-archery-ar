@@ -41,8 +41,8 @@ export function collect(w) { const e = DEX[w].find(x => !have().has(x[0])); if (
 // 세계마다: 배경 사진, 지평선 자리, 해가 오는 쪽과 빛깔, 뒤에서 드는 빛, 둘레 빛 세기
 const SET = {
   dino: { f: 'pl_jun', hy: 0.47, sun: [-2.7, 3.7, 0.5], c: 0xffeccb, i: 4.2, rim: [2.4, 2.4, -3, 0xcfe6b0, 1.6], env: 0.95 },
-  sea: { f: 'pl_sea', hy: 0.42, sun: [-1.2, 4.4, 0.9], c: 0xc9f4ff, i: 3.0, rim: [2.2, 2.6, -3, 0x7fe0ff, 1.8], env: 1.0 },
-  space: { f: 'pl_moon', hy: 0.385, sun: [3.4, 2.7, 0.9], c: 0xfff6ea, i: 6.0, rim: [-2.6, 1.6, -3, 0x6d95ff, 0.9], env: 0.35 },
+  sea: { f: 'pl_sea2', hy: 0.42, sun: [-1.2, 4.4, 0.9], c: 0xc9f4ff, i: 3.0, rim: [2.2, 2.6, -3, 0x7fe0ff, 1.8], env: 1.0 },
+  space: { f: 'pl_moon3', hy: 0.385, sun: [3.4, 2.7, 0.9], c: 0xfff6ea, i: 6.0, rim: [-2.6, 1.6, -3, 0x6d95ff, 0.9], env: 0.35 },
   animal: { f: 'pl_sav', hy: 0.388, sun: [-3.0, 3.6, 0.3], c: 0xffe2b4, i: 4.6, rim: [2.6, 2.2, -3, 0xffd6a0, 1.4], env: 0.85 },
   magic: { f: 'pl_mag', hy: 0.45, sun: [-2.4, 3.9, -0.1], c: 0xfff0c8, i: 3.6, rim: [2.4, 2.4, -3, 0xd8ffd0, 1.6], env: 0.95 },
 }, KD = 0.80;

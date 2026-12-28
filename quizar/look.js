@@ -1,7 +1,7 @@
 // 3D를 배경 사진에 붙이는 일 두 가지
 //  1) plateLit: 작은 물건(조약돌·잎·돌)이 제가 놓인 자리의 땅 색과 밝기를 배경 사진에서 읽어 따라간다
 //  2) Contact: 땅에 가까운 것(발·바퀴·돌·버섯)만 위에서 본 그림 한 장에 담아 번지게 한 뒤 바닥에 깐다(닿는 자리의 그늘)
-import { T, scene, renderer, space, water, power, plateU, softShadow } from './ar.js';
+import { T, scene, renderer, space, water, power, plateU, softShadow, bounceC, beat } from './ar.js';
 
 const GLSL_AT = 'uniform sampler2D pLo; uniform vec4 pM; uniform vec3 pH; vec3 pAt(vec3 w){ vec3 r=w-cameraPosition; float A=max(-r.z,.1); return textureLod(pLo,vec2(pM.x+r.x/A*pM.z,pM.y+(r.y/A+pH.x)*pM.w),0.).rgb; }';
 export { GLSL_AT };
@@ -64,7 +64,7 @@ export class Contact {
   mark() { this.sc.traverse(o => { if (o.isMesh && o.castShadow && !o.isInstancedMesh && !o.userData.lit && (o.layers.mask & 1)) o.layers.enable(this.layer); }); } // 그림자를 지는 것만 담는다
   // z: 그림 가운데의 앞뒤 자리(m, 앞이 +), y: 바닥 높이, on: 켤지
   step(dt, z, on = true, y = 0.0025) {
-    this.g.visible = on && power.lv < 2; if (!this.g.visible) return; if ((this.t += dt) > 0.7) { this.t = 0; this.mark(); } if (this.n++ % (power.lv ? 3 : 2)) return;
+    this.g.visible = on && power.lv < 2; if (!this.g.visible) return; if ((this.t += dt) > 0.7) { this.t = 0; this.mark(); } if (this.sc === scene ? beat.s !== (power.lv ? 2 : 1) : this.n++ % (power.lv ? 3 : 2)) return; /* 놀이 화면에서는 그림자를 그린 다음 장에만 그린다 */
     const U = this.U, r = renderer, old = r.getRenderTarget(), cc = r.getClearColor(new T.Color()).clone(), ca = r.getClearAlpha(), au = r.shadowMap.needsUpdate, ov = this.sc.overrideMaterial, bg = this.sc.background; U.cx.value.y = z; if (!this.flat) U.hi.value = space.on && space.kind === 1 ? 2.6 : 0.85; U.dr.value = space.on && !this.flat ? 1 : 0; this.g.position.set(0, y, z); this.cam.position.set(0, 12, z); this.cam.updateMatrixWorld();
     r.shadowMap.needsUpdate = false; this.g.visible = false; this.sc.overrideMaterial = this.mat; this.sc.background = null; r.setClearColor(0, 0); r.setRenderTarget(this.a); r.clear(true, false, false); r.render(this.sc, this.cam); this.sc.overrideMaterial = ov; this.sc.background = bg;
     for (const [from, to, x, v] of [[this.a, this.b, 1 / this.nx, 0], [this.b, this.a, 0, 1 / this.nz]]) { this.src.value = from.texture; this.d.value.set(x, v); r.setRenderTarget(to); r.render(this.fs, this.fl); }
@@ -114,6 +114,15 @@ export function baked(m, env = 0.85, dk = 0.5, nk = 1) {
   if (m.userData.bk) return m; m.userData.bk = 1; m.metalness = 0; m.roughness = 1; m.envMapIntensity = env; m.normalScale.setScalar(nk); for (const t of [m.map, m.normalMap, m.aoMap]) if (t) t.anisotropy = 8; const p = m.onBeforeCompile, k = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : '';
   m.onBeforeCompile = (s, r) => { p?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>\n#ifdef USE_AOMAP\n{ float k_=mix(1.,smoothstep(0.,.85,ambientOcclusion),${dk.toFixed(2)}); reflectedLight.directDiffuse*=k_; reflectedLight.directSpecular*=k_; }\n#endif`); }; m.customProgramCacheKey = () => 'baked' + dk + '|' + k; return m;
 }
+export function bounce(m, [x, y, z, a]) {
+  if (m.userData.bn) return m; m.userData.bn = 1; const p = m.onBeforeCompile, k = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : p ? p.toString() : '', F = v => Number(v).toFixed(3);
+  m.onBeforeCompile = (s, r) => { p?.call(m, s, r); s.uniforms.uBn = bounceC; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uBn;').replace('#include <opaque_fragment>', `{ vec3 bl=normalize((viewMatrix*vec4(${F(x)},${F(y)},${F(z)},0.)).xyz); float bk=clamp(dot(normal,bl)*.62+.38,0.,1.); bk*=bk;
+#ifdef USE_AOMAP
+ bk*=mix(.45,1.,ambientOcclusion);
+#endif
+ outgoingLight+=diffuseColor.rgb*uBn*bk*${F(a)}; }\n#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => `bn${[x, y, z, a]}|${k}`; m.needsUpdate = true; return m;
+}
 export const hideOn = { value: 1 }; // 절약할 때 0
 export function hide(m, g, f, o = {}) {
   if (m.userData.hd) return m; m.userData.hd = 1; g.computeBoundingBox(); const b = g.boundingBox, L = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), v = { n: 5, bump: 0.004, alb: 0.7, map: 0, ro: 0.62, cav: 0.5, ...o }, F = x => Number(x).toFixed(5);
@@ -131,7 +140,7 @@ export function hide(m, g, f, o = {}) {
 
 // ───────── 배경 사진의 깊이: 사진 속 풀·바위·나무뿌리·산호가 그 뒤에 선 동물을 가리고, 그 위에도 그림자가 진다 ─────────
 //  pd_<이름>.webp의 값은 "그 점에 보이는 물건의 밑동이 지평선보다 얼마나 아래인가"다(깊이그리기.py). 땅의 굽이까지 풀어 실제 거리로 바꾼 뒤, 색 대신 깊이만 적는다
-const DEEP = { sea: 'pf_sea', animal: 'pf_sav', magic: 'pf_mag', moon: 'pd_moon' }; // pf_: 빨강 = 가리는 정도(풀잎·가지 모양 그대로 옅어진다), 초록 = 밑동(테두리그리기.py). pd_: 밑동만
+const DEEP = { sea: 'pf_sea2', animal: 'pf_sav', magic: 'pf_mag', moon: 'pd_moon3' }; // pf_: 빨강 = 가리는 정도(풀잎·가지 모양 그대로 옅어진다), 초록 = 밑동(테두리그리기.py). pd_: 밑동만
 export class PlateDepth {
   constructor() {
     this.U = { cM: mainC ? mainC.U.map : { value: null }, cX: mainC ? mainC.U.cx : { value: new T.Vector4(0, 0, 1, 1) }, cK: { value: new T.Vector3() }, pd: { value: null }, pm: plateU.pM, hor: space.W.hor, view: water.W.view, crv: { value: 0 }, far_: { value: .98 }, sf: { value: 0 }, cut: { value: .5 }, er: { value: 0 }, plt: { value: null }, skip: { value: 0 } }; this.key = '';
@@ -148,7 +157,7 @@ export class PlateDepth {
         vec4 pt=texture2D(pd,uv+vec2(0.,er)); vec2 co=sf>.5?vec2(pt.r,pt.g*.9):vec2(step(.0134,pt.r),pt.r*.9); ${fore ? 'if(skip>1.5||co.x<.02||(skip<.5&&co.x>=cut)||co.y<.012||uv.y<.015) discard;' : 'if(co.x<cut||co.y<.012||uv.y<.015) discard;'} // co: 가리는 정도, 밑동의 기울기
         K_=hor.y*crv; H_=view.w; float S=co.y+hor.x, sg=-(d.y/A), z=zOf(S), h0=max(0.,z*(S-sg)), zg=sg>.004?zOf(sg):1e3; z=min(z,zg*.995); vec3 P=vec3(d.x/A*z,view.w+d.y/A*z,-z); float fz=far_*${fore ? '.996' : '1.'}; vec4 cl=projectionMatrix*viewMatrix*vec4(d.x/A*z*fz,view.w+d.y/A*z*fz,-z*fz,1.); float zn=cl.z/cl.w, on_=step(-1.,zn), ct_=0.; if(zn>1.) discard; ${fore ? 'if(zn<-1.) discard; ' : ''}gl_FragDepth=clamp(zn*.5+.5,0.,1.); // h0: 땅에서 솟은 높이. 이번 차례의 거리에 들지 않으면 색을 칠하지 않는다
         #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-          float z0; { float Sb=pt.b*.9+hor.x, zb=zOf(Sb), hb=max(0.,zb*(Sb-sg)), fz_=(dot(textureLod(plt,uv,0.).rgb,vec3(.33))-.42)*.16*smoothstep(.0,.05,pt.b); if(sf<.5||pt.b<.012){ zb=z; hb=h0; fz_=0.; } z0=mix(sg>hor.x+.02?zg:z,min(zb,zg*.995),smoothstep(.10,.35,hb)); z0+=fz_*clamp(z0*z0/(view.w*9.),.6,5.); } /* 그림자는 고르게 다듬은 자리에서 읽고, 풀 결만큼만 끝을 흐트러뜨린다 */ float sm_=0.; { float soft=(sf>.5&&pt.b>.012)?.022:0.; if(soft>0.&&skip<3.){ for(int i=0;i<3;i++){ float zz=z0*(1.+soft*(float(i)-1.)); myC[0]=directionalShadowMatrix[0]*vec4(d.x/A*zz,view.w+d.y/A*zz,-zz,1.); sm_+=getShadowMask()*.3333; } } else { myC[0]=directionalShadowMatrix[0]*vec4(d.x/A*z0,view.w+d.y/A*z0,-z0,1.); sm_=getShadowMask(); } } // 키 큰 풀과 바위는 제 자리에서, 낮은 것은 땅에서 그림자를 읽는다. 풀밭에서는 앞뒤 세 자리를 섞어 가는 그림자가 풀 위로 번지게 한다
+          float ed_=1.; if(sf>.5&&pt.b>.012){ float j_=.5+h2_(gl_FragCoord.xy); ed_=smoothstep(.5,1.,(textureLod(pd,uv+vec2(.0075*j_,er),0.).r+textureLod(pd,uv+vec2(-.0075*j_,er),0.).r+textureLod(pd,uv+vec2(.015*j_,er),0.).r+textureLod(pd,uv+vec2(-.015*j_,er),0.).r)*.25); } /* 풀밭의 가장자리로 갈수록 맨땅의 그림자와 같아지게 한다 */ float z0; { float Sb=pt.b*.9+hor.x, zb=zOf(Sb), hb=max(0.,zb*(Sb-sg)), fz_=(dot(textureLod(plt,uv,0.).rgb,vec3(.33))-.42)*.16*smoothstep(.0,.05,pt.b); if(sf<.5||pt.b<.012){ zb=z; hb=h0; fz_=0.; } z0=mix(sg>hor.x+.02?zg:z,min(zb,zg*.995),smoothstep(.10,.35,hb)); z0+=ed_*fz_*clamp(z0*z0/(view.w*9.),.6,5.); } /* 그림자는 고르게 다듬은 자리에서 읽고, 풀 결만큼만 끝을 흐트러뜨린다 */ float sm_=0.; { float soft=(sf>.5&&pt.b>.012)?.022*ed_:0.; if(soft>0.&&skip<3.){ for(int i=0;i<3;i++){ float zz=z0*(1.+soft*(float(i)-1.)); myC[0]=directionalShadowMatrix[0]*vec4(d.x/A*zz,view.w+d.y/A*zz,-zz,1.); sm_+=getShadowMask()*.3333; } } else { myC[0]=directionalShadowMatrix[0]*vec4(d.x/A*z0,view.w+d.y/A*z0,-z0,1.); sm_=getShadowMask(); } } // 키 큰 풀과 바위는 제 자리에서, 낮은 것은 땅에서 그림자를 읽는다. 풀밭에서는 앞뒤 세 자리를 섞어 가는 그림자가 풀 위로 번지게 한다
           vec2 cq=(vec2(d.x/A*z0,-z0)-cX.xy)/cX.zw*.5+.5, ce=smoothstep(vec2(0.),vec2(.04),cq)*smoothstep(vec2(1.),vec2(.96),cq); vec4 ct=texture2D(cM,cq); ct_=(1.-(1.-cK.x*smoothstep(0.,.5,ct.r))*(1.-cK.y*ct.g))*ce.x*ce.y*cK.z*(1.-smoothstep(.06,.40,sf>.5&&pt.b>.012?h0*.45:h0)); // 풀밭에 선 짐승의 발밑 그늘(Contact의 그림을 함께 쓴다). 키 큰 덤불에는 지지 않는다
         #else
           float sm_=1.;
@@ -172,6 +181,7 @@ function ridge(U) {
 }
 
 // 배경 사진의 한 점(가로 1344, 세로 756 기준)이 땅의 어디인지: 버섯·수정처럼 가만히 선 것을 사진 속 뿌리나 바위 옆에 꼭 맞춰 세운다
+export function plateOn(px, py, z, o = new T.Vector3()) { /* 사진의 한 점을 지나는 눈길이 앞으로 z만큼 간 곳: 바위 윗면처럼 땅에서 솟은 자리의 높이를 얻는다 */ const M = plateU.pM.value, h = water.W.view.value.w || 1.5; return o.set((px / 1344 - M.x) / M.z * z, h - (Math.max(0.004, (M.y - (1 - py / 756)) / M.w) + space.W.hor.value.x) * z, -z); }
 export function plateAt(px, py, o = new T.Vector3()) {
   const M = plateU.pM.value, h = water.W.view.value.w || 1.5, m = space.W.hor.value.x, K = space.on ? space.W.hor.value.y : 0, zc = space.W.hor.value.z, V = Math.max(0.004, (M.y - (1 - py / 756)) / M.w), S = V + m; let z = h / S;
   if (K > 0 && z > zc) { const b = 2 * K * zc + S, D = b * b - 4 * K * (K * zc * zc + h); z = D > 0 ? (b - Math.sqrt(D)) / (2 * K) : 40; } return o.set((px / 1344 - M.x) / M.z * z, K > 0 ? -K * Math.max(0, z - zc) ** 2 : 0, -z);

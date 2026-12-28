@@ -5,7 +5,7 @@
   let V, files, lm, name = 'full', cost = [], swapping = false, small, sg, tiny, tg, grid, gg, last = 0, nth = 0, lightAt = -1e9, peer = null, seg = null, box = null, miss = 0, nextLook = 0, side = 0, mate = null, asking = 0, reply = null, pv, pg, mv, mg, mi, cut, cg, cp, cq;
   const mk = (w, h) => typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
   // 사람 영역 그림 읽기: 기기에 따라 실수 그림을 바로 못 읽는 그래픽 칩이 있어(전부 0이 나온다) 네 점씩 묶은 보통 색 그림으로 옮겨 그린 뒤 읽는다
-  let gc; const RS = new Map();
+  let gc, dg = ''; const RS = new Map();
   function readMask(m, cv) {
     const gl = cv.getContext('webgl2'); let R = RS.get(gl); if (!gl || !m.hasWebGLTexture()) throw new Error('그림 없음'); const w = m.width, h = m.height, W = w >> 2;
     if (!R) { const sh = (t, x) => { const o = gl.createShader(t); gl.shaderSource(o, x); gl.compileShader(o); return o; }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 a=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(a*2.-1.,0.,1.); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform highp sampler2D t; out vec4 o; void main(){ ivec2 q=ivec2(gl_FragCoord.xy); q.x*=4; o=vec4(texelFetch(t,q,0).r,texelFetch(t,q+ivec2(1,0),0).r,texelFetch(t,q+ivec2(2,0),0).r,texelFetch(t,q+ivec2(3,0),0).r); }')); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); R = { gl, p, u: gl.getUniformLocation(p, 't'), f: gl.createFramebuffer(), v: gl.createVertexArray(), t: null, w: 0, h: 0 }; RS.set(gl, R); }
@@ -18,9 +18,10 @@
   function maskOf(m) { if (gc) try { return readMask(m, gc); } catch (e) { console.warn('사람 영역을 다른 방법으로 읽습니다', e); gc = null; } const f = m.getAsFloat32Array(), d = new Uint8Array(f.length); for (let i = 0; i < f.length; i++) d[i] = f[i] * 255; return { d, w: m.width, h: m.height }; }
   async function make() {
     let c; const one = delegate => V.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL(name), delegate }, canvas: (c = mk(64, 64)), runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputSegmentationMasks: true });
-    try { const l = await one('GPU'); gc = c; return l; } catch (e) { console.warn('GPU 안 됨', e); const l = await one('CPU'); gc = null; return l; }
+    try { const l = await one('GPU'); gc = c; dg = 'GPU'; return l; } catch (e) { console.warn('GPU 안 됨', e); const l = await one('CPU'); gc = null; dg = 'CPU'; return l; }
   }
-  async function init(lib, lite) { if (lite) name = 'lite'; V = await import(lib + '/vision_bundle.mjs'); files = await V.FilesetResolver.forVisionTasks(lib + '/wasm'); lm = await make(); peerInit(lib); }
+  async function init(lib, lite) { if (lite) name = 'lite'; V = await import(lib + '/vision_bundle.mjs'); files = await V.FilesetResolver.forVisionTasks(lib + '/wasm'); lm = await make(); pi = peerInit(lib); }
+  let warmMs = 0, pi = null; function heat() { if (nth) return; try { const c = mk(512, 288), g = c.getContext('2d'), t = performance.now(); g.fillStyle = '#888'; g.fillRect(0, 0, 512, 288); lm.detectForVideo(c, ++last, r => r.segmentationMasks?.forEach(m => m.close())); warmMs = performance.now() - t; } catch (e) { console.warn('미리 돌려 보기는 건너뜁니다', e); } } // 처음 한 번은 셰이더를 번역하느라 몇 초가 걸리고 그동안 화면도 끊긴다. 첫 화면에서 빈 그림으로 미리 치른다
   function run(src, w, h, ts) { // 작은 그림에서 몸과 사람 영역을 찾는다
     const mw = 512, mh = Math.round(512 * h / w / 2) * 2, t0 = performance.now();
     if (!small || small.height !== mh) { small = mk(mw, mh); sg = small.getContext('2d', { alpha: false }); tiny = mk(32, 18); tg = tiny.getContext('2d', { alpha: false, willReadFrequently: true }); grid = mk(96, 54); gg = grid.getContext('2d', { alpha: false, willReadFrequently: true }); }
@@ -32,7 +33,7 @@
       const m = r.segmentationMasks?.[0]; if (m) { const k = maskOf(m); out.mask = k.d; out.mw = k.w; out.mh = k.h; m.close(); }
     });
     const t1 = performance.now(); if (out.mask) others(out, src); out.n = box ? 1 : 0; out.sg = performance.now() - t1;
-    out.ms = performance.now() - t0; out.model = name; watch(out.ms); return out;
+    out.ms = performance.now() - t0; out.model = name; out.dg = dg; out.wm = warmMs; watch(out.ms); return out;
   }
   // 옆에 있는 다른 사람: 문제를 푸는 사람을 지운 그림에서 두 번째 몸 인식으로 자리와 손발을 가끔 찾고(peer), 그 사람만 바짝 오려 가벼운 윤곽 모형에 매번 보여 준다(seg).
   // 혼자일 때는 1초에 한 번만 살핀다. 안 되면 조용히 건너뛴다(한 사람만 남는다).
@@ -78,7 +79,7 @@
     const d = e.data;
     if (d.friend) { try { V = await import(d.friend + '/vision_bundle.mjs'); files = await V.FilesetResolver.forVisionTasks(d.friend + '/wasm'); await makePeer(); postMessage({ ready: true }); } catch (x) { postMessage({ fail: String(x) }); } return; }
     if (d.im) { const t = performance.now(); let p = null; try { p = peer.detectForVideo(d.im, d.ts).landmarks?.[0]?.map(a => ({ x: a.x, y: a.y, visibility: a.visibility ?? 1 })); } catch {} postMessage({ p, ts: d.ts, ms: performance.now() - t }); return; }
-    if (d.lib) { try { await init(d.lib, d.lite); postMessage({ ready: true }); } catch (x) { postMessage({ fail: String(x) }); } return; }
+    if (d.lib) { try { await init(d.lib, d.lite); postMessage({ ready: true }); Promise.resolve(pi).finally(heat); /* 옆 사람 찾기 준비가 뒤로 밀리지 않게 그다음에 */ } catch (x) { postMessage({ fail: String(x) }); } return; }
     let o = {}; try { o = run(d.bmp, d.w, d.h, d.ts); } catch (x) { o.err = String(x); } o.bmp = d.bmp; o.ts = d.ts; o.cap = d.cap; postMessage(o, [d.bmp, ...(o.mask ? [o.mask.buffer] : [])]);
   };
 })();

@@ -32,12 +32,12 @@ export function shrink(A, B) {
 async function still(s) { // 카메라 화면 한 장을 작은 흑백으로
   const v = document.createElement('video'); v.muted = v.playsInline = true; v.srcObject = s; await v.play(); await new Promise(r => setTimeout(r, 700)); const w = 96, h = Math.round(w * v.videoHeight / v.videoWidth), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, w, h); v.srcObject = null; const q = g.getImageData(0, 0, w, h).data; return { w, h, d: Float32Array.from({ length: w * h }, (_, i) => q[i * 4] * 0.3 + q[i * 4 + 1] * 0.6 + q[i * 4 + 2] * 0.1) };
 }
-export async function openCamera(video, { back = false, zoom = 1, hd = false, light = false } = {}) { // hd: 앞 카메라도 1080으로 받는다(화면을 확대해 보여 줄 때)
+export async function openCamera(video, { back = false, zoom = 1, hd = false, light = false, fps = 0 } = {}) { // hd: 앞 카메라도 1080으로 받는다(화면을 확대해 보여 줄 때)
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('insecure'), { name: 'Insecure' });
   const wide = zoom < 1, face = back ? 'environment' : 'user', stop = s => s?.getTracks().forEach(t => t.stop());
   // 넓게 찍을 때는 잘라 내지 않은 그대로를 받고, 휴대폰은 위아래도 넓은 4:3으로 받는다
   // 뒤 카메라는 1080, 앞 카메라는 720으로 받는다(몸 인식은 어차피 작게 줄여서 본다)
-  const ask = id => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: face }), width: { ideal: !light && (back || hd) ? 1920 : 1280 }, height: { ideal: !light && (back || hd) ? (wide && PHONE ? 1440 : 1080) : wide && PHONE ? 960 : 720 }, frameRate: { ideal: wide || light ? 30 : 60, min: 15 }, ...(wide ? { resizeMode: { ideal: 'none' } } : {}) } });
+  const ask = id => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: face }), width: { ideal: !light && (back || hd) ? 1920 : 1280 }, height: { ideal: !light && (back || hd) ? (wide && PHONE ? 1440 : 1080) : wide && PHONE ? 960 : 720 }, frameRate: { ideal: fps || (wide || light ? 30 : 60), min: 15 }, ...(wide ? { resizeMode: { ideal: 'none' } } : {}) } });
   const range = s => { try { return s.getVideoTracks()[0].getCapabilities?.().zoom || null; } catch { return null; } };
   const set = async (s, z) => { try { await s.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: z }] }); return true; } catch { return false; } };
   stop(video.srcObject); video.srcObject = null;

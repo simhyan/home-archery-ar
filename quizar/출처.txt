@@ -1,4 +1,4 @@
-퀴즈월드 AR 0.38.0에 쓴 자료와 출처
+퀴즈월드 AR 0.46.0에 쓴 자료와 출처
 (모형은 면 수를 줄이고 그림을 작게 다시 저장했으며, 공룡의 걷기·쳐다보기 같은 움직임은 새로 더했습니다.) 0.8.0에서는 우주비행사·우주왕복선·목 긴 공룡 모형의 겹친 점을 합치고 산호·보물상자·돌의 그림을 작게 했습니다.
 
 [공룡 — Creative Commons Attribution 4.0 (CC BY 4.0), 만든 사람 표시 의무]
@@ -118,6 +118,10 @@ namaqualand_stones_01, food_apple_01, treasure_chest, rock_face_03, rainforest_t
 - 다섯 세계의 배경 사진 a/tex/pl_*.webp : 구글 제미나이로 만든 그림을 다듬음 (0.26.0에서 앞쪽 풀과 돌을 더함, 그것도 제미나이 그림)
 - 공룡 월드의 흙과 낙엽 바닥 a/tex/soil.webp : 구글 제미나이로 만든 그림을 다듬음
 - 티라노·트리케라톱스·목 긴 공룡·코끼리·기린·미어캣·용·돌고래·거북(0.26.0), 익룡·고래·우주비행사(0.27.0)의 비늘·주름·그늘 : 블렌더(무료, blender.org)로 직접 새겨 위에 적은 모형의 그림에 구워 넣음. 모형을 만든 사람과 조건은 위와 같음
+- 세계마다 다른 보기 판의 틀 a/fr_*.bin, a/tex/fr_*.webp (0.44.0) : 블렌더(무료)로 모양과 무늬를 셈으로 직접 빚어 구움. 받은 자료 없음
+- 세계마다 다른 문제 판과 점수 판 a/tex/pn_*.webp, a/tex/ps_*.webp (0.45.0) : 블렌더(무료)로 직접 빚어 그림. 받은 자료 없음
+- 이끼 통나무 a/log.bin, a/tex/log_*.webp (0.46.0) : 블렌더(무료)로 직접 빚어 구움. 받은 자료 없음
+a/cry.bin, a/tex/cry_c·n·m.webp : 맞힌 순간 솟는 결정 무더기. 무료 블렌더로 직접 빚어 구움(받은 자료 없음). 색은 세계마다 놀이에서 입힘
 - 그 배경에서 앞뒤 가림을 재는 그림 a/tex/pd_*.webp, a/tex/pf_*.webp : 위 배경 사진을 보고 직접 계산해 만듦
 - 용 날개 막 a/tex/wing.webp : 코드로 직접 그림(모형의 날개 자리에 맞춤)
 - 살갗과 우주복 천 무늬 a/tex/hide_*.webp, 버섯 그림 a/tex/shr_*.webp, 화면 앞쪽의 흐린 풀 a/tex/fg_*.webp, 발자국 : 코드로 직접 그림. 새로 받은 자료 없음
@@ -136,3 +140,4 @@ This License becomes null and void to the extent applicable to Fonts or Font Sof
 The Font Software may be sold as part of a larger software package but no copy of one or more of the Font Software typefaces may be sold by itself.
 
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL MAGENTA OR PERSONS OR BODIES IN CHARGE OF ADMINISTRATION AND MAINTENANCE OF THE FONT SOFTWARE BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
+- 초2·초3 문제 questions23.js (0.48.0, 0.49.0에서 89개 바꿈) : 새로 직접 씀. 받은 자료 없음

@@ -43,13 +43,16 @@ const sfx = {
 function hover(p) { if (!hov) return; const t = ac.currentTime; hov.g.gain.setTargetAtTime(p > 0 ? 0.03 + p * 0.05 : 0, t, 0.04); if (p > 0) hov.o.frequency.setTargetAtTime(392 * Math.pow(2, p), t, 0.03); } // 빛이 차오를수록 높아지는 소리
 
 // ───────── 읽어 주는 목소리 ─────────
+/* 식과 단위를 우리말로 읽는다: 3/4 → 4분의 3, 7×8 → 7 곱하기 8, 5cm → 5 센티미터 */
+const UNIT = { mm: '밀리미터', cm: '센티미터', km: '킬로미터', m: '미터', mL: '밀리리터', L: '리터', kg: '킬로그램', g: '그램', t: '톤' };
+export const aloud = t => String(t).replace(/(\d+)\/(\d+)/g, '$2분의 $1').replace(/(^|[^A-Za-z\s])\s*(mm|cm|km|mL|kg|m|L|g|t)(?![A-Za-z])/g, (_, n, u) => n + ' ' + UNIT[u]).replace(/=\s*\?/g, '?').replace(/\s*×\s*/g, ' 곱하기 ').replace(/\s*÷\s*/g, ' 나누기 ').replace(/\s*\+\s*/g, ' 더하기 ').replace(/([\d)□])\s*[-−–]\s*(?=[\d(□])/g, '$1 빼기 ').replace(/(\S)\s*=\s*/g, (_, c) => c + (/[013678]/.test(c) ? '은 ' : '는 ')).replace(/□(?=[\d○△□])/g, ' 네모 ').replace(/□/g, ' 네모').replace(/○/g, ' 동그라미').replace(/△/g, ' 세모').replace(/\(\s*\)/g, '빈칸').replace(/→/g, ' ').replace(/([가-힣ㄱ-ㅎ])-(?=[가-힣ㄱ-ㅎ])/g, '$1, ').replace(/^\s*>\s*$/, '크다').replace(/^\s*<\s*$/, '작다');
 const synth = window.speechSynthesis || null; let voice = null, stopSpeak = () => {};
 function findVoice() { if (!synth) return; const v = synth.getVoices().filter(x => /^ko/i.test((x.lang || '').replace('_', '-'))); voice = v.find(x => /Google|SunHi|Yuna|Heami/i.test(x.name)) || v[0] || null; }
 if (synth) { findVoice(); synth.addEventListener?.('voiceschanged', findVoice); }
 const plain = s => s.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
 const estimate = s => 0.5 + s.length * 0.17;
 function speak(text, done) { // 끝나면(또는 목소리가 없어 읽을 시간만큼 기다린 뒤) done
-  stopSpeak(); const t = plain(text), t0 = performance.now(), quiet = clamp(estimate(t) * 0.55, 1.2, 3.2) * 1000; let over = false, timer = 0, u = null; // quiet: 소리 없이 눈으로 읽을 시간
+  stopSpeak(); const t = plain(aloud(text)), t0 = performance.now(), quiet = clamp(estimate(t) * 0.55, 1.2, 3.2) * 1000; let over = false, timer = 0, u = null; // quiet: 소리 없이 눈으로 읽을 시간
   const fin = () => { if (over) return; over = true; clearTimeout(timer); speaking = Math.max(0, speaking - 1); duck(); done && done(); };
   const end = () => { const el = performance.now() - t0; if (over || el >= estimate(t) * 350) return fin(); clearTimeout(timer); timer = setTimeout(fin, Math.max(0, quiet - el)); }; // 소리를 못 내고 바로 끝났다고 하는 기기에서는 읽을 시간만큼 기다린다
   speaking++; duck();
