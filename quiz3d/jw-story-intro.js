@@ -501,7 +501,7 @@ var CH=[{p:'c1',r:0,b:'base',rd:'raid0',w:'winsAt'},{p:'c2',r:1,b:'base2',rd:'ra
 /* 4~7장은 지역 3~6, 8장부터는 지역 6 안에서 정답 수로만(free) */
 [[4,3],[5,4],[6,5],[7,6],[8,6,1],[9,6,1],[10,6,1],[11,6,1],[12,6,1],[13,6,1],[14,6,1],[15,6,1],[16,6,1],[17,6,1],[18,6,1],[19,6,1],[20,6,1],[21,6,1],[22,6,1],[23,6,1],[24,6,1],[25,6,1],[26,6,1],[27,6,1],[28,6,1],[29,6,1],[30,6,1],[31,6,1],[32,6,1],[33,6,1],[34,6,1],[35,6,1],[36,6,1],[37,6,1],[38,6,1],[39,6,1],[40,6,1],[41,6,1],[42,6,1],[43,6,1],[44,6,1]].forEach(function(a){CH.push({p:'c'+a[0],r:a[1],b:'base'+a[0],rd:'raidc'+a[0],w:'winsAtc'+a[0],need:'c'+(a[0]-1)+'s5',free:a[2]})});
 var last=null;
-function tick(){var k=pk();if(!k){last=null;return}
+function tick(){var k=pk();if(!k){last=null;return}if(W.JWTown&&W.JWTown.hold()){last=null;return}
   var s=st();if(!s||!s.seen.intro)return;
   var g=growth(),b=battle();
   if(!last||last.k!==k){last={k:k,n:g.n,c:g.c};if(s.base==null){s.base=g.c;s.reg0=Number(b.region)||0;save(s)}return}
@@ -526,8 +526,8 @@ function tick(){var k=pk();if(!k){last=null;return}
 setInterval(function(){try{if(!root)tick()}catch(e){}},700);
 
 /* ── 첫 그림책: 탐험가로 들어갈 때 ── */
-function maybe(){if(root)return;var s=st();if(FORCE||(s&&!s.seen.intro))setTimeout(function(){show('intro')},600)}
-W.JWStory={chapters:CH,region:function(){try{return Number(battle().region)||0}catch(e){return 0}},busy:function(){return !!root},book:function(id){return BOOKS[id]},games:GAMES,show:show,close:close,komi:komi,state:st,reset:function(){var k=pk();if(k)try{localStorage.removeItem('jw_story_v1_'+k);localStorage.removeItem('jw_story_intro_v1_'+k)}catch(e){}}};
+function maybe(){if(root)return;if(W.JWTown?W.JWTown.on():(window.JWTOY&&W.JW3D&&W.JW3D.ok!==false&&!/[?&](town=0|testchar=)/.test(location.search)))return;var s=st();if(FORCE||(s&&!s.seen.intro))setTimeout(function(){show('intro')},600)}
+W.JWStory={mark:function(ids){var s=st();if(!s)return;ids.forEach(function(i){s.seen[i]=1});save(s)},first:function(){var s=st();if(s&&!s.seen.intro)show('intro')},chapters:CH,region:function(){try{return Number(battle().region)||0}catch(e){return 0}},busy:function(){return !!root},book:function(id){return BOOKS[id]},games:GAMES,show:show,close:close,komi:komi,state:st,reset:function(){var k=pk();if(k)try{localStorage.removeItem('jw_story_v1_'+k);localStorage.removeItem('jw_story_intro_v1_'+k)}catch(e){}}};
 W.JWStoryIntro={show:function(){show('intro')},close:close,reset:W.JWStory.reset};
 var orig=W.enterExplorer;
 if(typeof orig==='function'){W.enterExplorer=function(){var r=orig.apply(this,arguments);try{last=null;maybe()}catch(e){}return r};}

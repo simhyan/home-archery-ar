@@ -11,7 +11,6 @@ var D=document,W=window;
 var BASE=(function(){var s=D.currentScript&&D.currentScript.src;return s?s.replace(/[^\/]*$/,''):'./'})();
 var LOCKS=[
  {id:'gear',sel:'[data-action=gear]',need:10,name:'영웅 장비실',t:'영웅 장비실이 열렸어! 멋진 장비를 입어 볼 수 있어.'},
- {id:'village',sel:'#jwVillageBtn',need:20,name:'마을',t:'마을이 열렸어! 친구들을 만나고 몬스터 대결도 할 수 있어.'},
  {id:'craft',sel:'[data-action=craft]',need:30,name:'제작 공방',t:'제작 공방이 열렸어! 모은 재료로 장비를 만들 수 있어.'},
  {id:'blueprints',sel:'[data-action=blueprints]',need:50,name:'도안 공방',t:'도안 공방이 열렸어! 새 장비의 도안을 만들 수 있어.'},
  {id:'salvage',sel:'[data-action=salvage]',need:80,name:'용해 공방',t:'용해 공방이 열렸어! 필요 없는 장비를 녹여서 재료로 바꿀 수 있어.'}];
@@ -90,7 +89,7 @@ function locks(s,i){LOCKS.forEach(function(L){
     var tx='🔒 문제 '+left+'개 더';if(bd.textContent!==tx)bd.textContent=tx})})})}
 
 /* ── 다음 안내 고르기 ── */
-function next(s,i){if(cur||busyStory())return;
+function next(s,i){if(cur||busyStory())return;if(townOpen())return;if(W.JWTown&&W.JWTown.on())s.done.explore=s.done.start=1;
   var h=home();
   if(h&&s.queue&&s.queue.length){var id=s.queue[0];s.queue=s.queue.slice(1);save(s);var L=LOCKS.filter(function(x){return x.id===id})[0],el=L&&find(L.sel);
     if(el){el.classList.add('jwgNew');tell({id:'',qid:id,el:el,newEl:el,yay:1,text:'🎉 '+L.t,btn:'좋아!'})}return}
@@ -102,7 +101,9 @@ function next(s,i){if(cur||busyStory())return;
   if(!s.done.chest&&h&&i.chests>0){var ch=find('[data-action=chest]');if(ch){tell({id:'chest',el:ch,sel:'[data-action=chest]',yay:1,text:'보물상자가 생겼어! 눌러서 열어 보자!',btn:'나중에'});return}}}
 
 var t0=0;function sched(){if(t0)return;t0=setTimeout(function(){t0=0;tick()},120)}
-function tick(){var k=pk();if(!k){if(cur)clear();return}
+/* 마을이 화면에 보이면 메뉴 안내는 쉼 */
+function townOpen(){var b=D.getElementById('jwVillage');return !!(b&&!b.hidden)||!!D.querySelector('.jw3tCover:not(.off)')}
+function tick(){var k=pk();if(!k){if(cur)clear();return}if(cur&&townOpen())drop();
   var s=st();if(!s)return;
   if(!s.fresh){if(cur)clear();return}
   var i=info();hook(D);roots().forEach(function(r){if(r!==D&&r.querySelector('[data-action]'))hook(r)});

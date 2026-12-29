@@ -21,8 +21,8 @@ function layers(){var L=[];
   var s=shadow();
   if(s){var veil=s.getElementById('veil');var sheet=s.querySelector('.sheet');
     if(veil&&vis(veil)&&sheet&&vis(sheet))L.push({k:'sheet',back:function(){var c=s.getElementById('close');if(c)c.click();}});}
-  if(vOpen)L.push({k:'village',back:function(){try{JWVillageGame.close();}catch(e){}}});
-  else if(!s&&hasPlayer()&&D.querySelector('#view .screen')){
+  if(vOpen&&!(W.JWTown&&W.JWTown.on()))L.push({k:'village',back:function(){try{JWVillageGame.close();}catch(e){}}});
+  else if(!vOpen&&!s&&hasPlayer()&&D.querySelector('#view .screen')){
     L.push({k:'view',back:function(){var b=D.getElementById('jw139SubjectBack');if(b&&vis(b))b.click();else goGameHome();}});}
   return L;}
 function goGameHome(){var h=D.getElementById('home');if(h)h.click();else try{menu();}catch(e){}}
