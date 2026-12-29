@@ -1,0 +1,33 @@
+Junior Quiz World (주니어퀴즈월드) — All Rights Reserved
+Copyright (c) 2026 심실장 (GitHub: simhyan). All rights reserved.
+
+[English]
+This repository and the game it contains are published only so that the game can be played in a web browser. No license is granted except the following.
+
+PERMITTED: Playing the game in a web browser for personal, family or classroom, non-commercial use, and linking to the game's web address.
+
+NOT PERMITTED without prior written permission from the copyright holder:
+ 1. Copying, downloading for reuse, modifying, translating, or redistributing the source code, scripts, or data.
+ 2. Extracting or reusing the quiz questions, answers, explanations, or question bank (in whole or part), including for training datasets, other apps, books, worksheets for sale, or websites.
+ 3. Extracting or reusing the artwork, characters (including the fairy and knight characters), animations, icons, music, sound effects, or voice files.
+ 4. Hosting a copy or a derivative of the game, or presenting it as your own work.
+ 5. Any commercial use, and using the contents to train machine-learning models.
+Public visibility on GitHub does not grant any of these rights (GitHub's Terms of Service allow only viewing and forking within GitHub).
+
+THE GAME IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+[한국어]
+이 저장소와 게임은 브라우저에서 게임을 플레이할 수 있도록 공개한 것이며, 아래 허용 사항 외에는 어떠한 이용 허락도 하지 않습니다.
+
+허용: 개인·가정·학급에서의 비영리 플레이, 게임 주소 링크 공유.
+
+저작권자의 사전 서면 허락 없이는 금지:
+ 1. 소스 코드·스크립트·데이터의 복제, 재사용 목적의 내려받기, 수정, 번역, 재배포
+ 2. 퀴즈 문제·보기·정답·해설·문제 은행의 전부 또는 일부 추출·재사용 (다른 앱, 책, 판매용 학습지, 웹사이트, AI 학습 데이터 포함)
+ 3. 원화, 캐릭터(여요정·남기사 포함), 애니메이션, 아이콘, 음악, 효과음, 음성 파일의 추출·재사용
+ 4. 게임 또는 파생물의 복제 호스팅, 자기 작품으로 표시하는 행위
+ 5. 모든 상업적 이용, 기계학습 모델 학습에의 사용
+GitHub에 공개되어 있다는 사실이 위 권리를 허락한다는 뜻은 아닙니다.
+
+게임은 있는 그대로 제공되며 어떠한 보증도 하지 않습니다.
+문의/허락 요청: GitHub simhyan
