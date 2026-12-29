@@ -78,7 +78,7 @@ function book(){var s=st();if(!s)return;var L=stickerList(),h='',rg='';
     h+='<div class="jd-sk'+(got?'':' jd-no')+(au?' jd-au':'')+'"><img alt="" src="'+x.src+'"><div class="jd-n">'+(got?esc(x.name):'?')+'</div></div>'});
   panel('<h2>📒 몬스터 스티커북 <small style="font-size:.6em">'+s.stickers.length+'/'+L.length+'</small></h2><div class="jd-book">'+h+'</div><div class="jd-row"><button class="jd-bt" data-goals>🌟 오늘의 모험</button><button class="jd-bt jd-y" data-close>닫기</button></div>')}
 function celebrate(s){var x=s.pend&&stickerList().filter(function(y){return y.id===s.pend.id})[0];var au=s.pend&&s.pend.gold;
-  panel('<div class="jd-yay"><img class="jd-tori" alt="" src="'+BASE+'guide/tori_yay.webp"><h2>오늘의 모험 완료! <span class="jd-stamp">💮</span></h2>'+stampsHtml(s)+
+  panel('<div class="jd-yay"><img class="jd-tori" alt="" src="'+(window.JWTOY||BASE)+'guide/tori_yay.webp"><h2>오늘의 모험 완료! <span class="jd-stamp">💮</span></h2>'+stampsHtml(s)+
    (x?'<div class="jd-note" style="margin-top:10px">'+(au?'도장 7개! 반짝 황금 스티커를 받았어요!':'새 스티커를 받았어요!')+'</div><div class="jd-new'+(au?' jd-au':'')+'"><img alt="" src="'+x.src+'"><b>'+esc(x.name)+'</b></div>':'')+
    '<div class="jd-row"><button class="jd-bt" data-book>📒 스티커북 보기</button><button class="jd-bt jd-y" data-close>좋아!</button></div></div>');
   say('오늘의 모험 완료! 도장 쾅! '+(x?(au?'반짝 황금 ':'새 ')+'스티커, '+x.name+'!':''));s.pend=null;save(s)}
@@ -111,7 +111,7 @@ function first(){var host=D.getElementById('jq38ui'),r=host&&host.shadowRoot,lg=
   if(!D.getElementById('jwfBg')){var s=D.createElement('style');s.id='jwfBg';s.textContent=BG;D.head.appendChild(s)}
   if(!r.getElementById('jwfCss')){var c=D.createElement('style');c.id='jwfCss';c.textContent=FCSS;r.appendChild(c)}
   var ct=r.getElementById('loginContent');if(ct&&!ct.querySelector('.jwfBan')){var d=D.createElement('div');d.className='jwfBan';
-    d.innerHTML='<img alt="" src="'+BASE+'guide/tori_point.webp"><div><b>토리와 함께 새벽별 등불을 밝혀<br>잠든 아르누리를 깨워요!</b><small><span>📚 문제 풀기</span><span>⚔️ 몬스터 물리치기</span><span>🎁 보물·장비</span><span>📖 이야기</span></small></div>';
+    d.innerHTML='<img alt="" src="'+(window.JWTOY||BASE)+'guide/tori_point.webp"><div><b>토리와 함께 새벽별 등불을 밝혀<br>잠든 아르누리를 깨워요!</b><small><span>📚 문제 풀기</span><span>⚔️ 몬스터 물리치기</span><span>🎁 보물·장비</span><span>📖 이야기</span></small></div>';
     ct.insertBefore(d,ct.firstChild)}}
 
 setInterval(function(){try{first()}catch(e){}try{tick()}catch(e){}},600);

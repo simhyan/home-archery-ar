@@ -417,7 +417,7 @@ function hush(){try{W.speechSynthesis&&W.speechSynthesis.cancel()}catch(e){}}
 
 /* ── 그림책 재생 ── */
 var root=null,P=null,ix=0,busy=false,curId='',queue=[];
-function src(p){return BASE+'story/'+p.img+'.webp?v=4'}
+function src(p){return (window.JWTOY?window.JWTOY+'story/':BASE+'story/')+p.img+'.webp?v=4'}
 function draw(){var p=P[ix];wdEnd();
   root.querySelectorAll('.pg').forEach(function(e,i){e.classList.toggle('on',i===ix)});
   root.querySelectorAll('.dots i').forEach(function(e,i){e.classList.toggle('on',i===ix)});
@@ -452,10 +452,10 @@ function press(d){if(!wd||wd.lock)return;var k=wd.L[wd.i],q=DIR[d],lt=wd.el.quer
   else{lt.style.transform='translate(calc(-50% + '+q[2]*9+'vh),calc(-50% + '+q[3]*9+'vh)) rotate(20deg)';ding([440,392]);tx.querySelector('.ko').textContent=d+(d==='Up'||d==='Down'?'은 ':'는 ')+q[1]+' 가는 거예요. 편지가 돌아왔어요, 다시 해 봐요!';
     after(function(){lt.style.transform='';tx.querySelector('.ko').textContent='';wd.lock=false;wd.hint()},1500)}}
 /* ── 골라 맞히기 놀이(규칙·계절·그림자·길·밤·인사·물): 틀려도 벌 없음, 두 번 틀리거나 오래 있으면 정답이 반짝 ── */
-function ico(o){return o[0].charAt(0)==='@'?'<img alt="" src="'+BASE+'story/'+o[0].slice(1)+'.webp">':'<i>'+o[0]+'</i>'}
+function ico(o){return o[0].charAt(0)==='@'?'<img alt="" src="'+(window.JWTOY?window.JWTOY+'story/':BASE+'story/')+o[0].slice(1)+'.webp">':'<i>'+o[0]+'</i>'}
 function pick(p){var K=GAMES[p.k],el=D.createElement('div');el.className='pk';root.appendChild(el);root.querySelector('.nx').style.visibility='hidden';wd={el:el,K:K,i:0,T:[],lock:false,miss:0};round()}
 function round(){var K=wd.K,r=K.r[wd.i],snd=K.o[0].length>3,L=r.p||K.o.map(function(_,i){return i}).slice(0,r.n||9),h='';wd.T.forEach(clearTimeout);wd.T=[];wd.lock=false;wd.miss=0;
-  if(r.sh!=null)h='<div class="sil"><img alt="" src="'+BASE+'story/'+K.o[r.sh][0].slice(1)+'.webp"></div>';
+  if(r.sh!=null)h='<div class="sil"><img alt="" src="'+(window.JWTOY?window.JWTOY+'story/':BASE+'story/')+K.o[r.sh][0].slice(1)+'.webp"></div>';
   else if(r.s)h='<div class="sh">'+r.s.map(function(x){return '<i style="--c:'+K.o[x][2]+'">'+K.o[x][0]+'</i>'}).join(snd?'':'<b>▶</b>')+(snd?'':'<b>▶</b>')+'<i class="q">?</i>'+(snd?'<button class="rp" data-rp="1">🔁 다시</button>':'')+'</div>';
   wd.el.innerHTML=h+'<div class="os">'+L.map(function(x){var o=K.o[x];return '<button class="op'+(snd?' pl':'')+'" data-o="'+x+'" style="--c:'+o[2]+(snd?';--h:'+o[4]:'')+'">'+ico(o)+'<span>'+o[1]+'</span></button>'}).join('')+'</div>';
   ask2(r.q);if(snd)after(seq,1500);after(function(){hint2()},snd?14000:11000)}
@@ -492,7 +492,7 @@ function show(id){if(!BOOKS[id])return;if(root){if(queue.indexOf(id)<0&&curId!==
 /* ── 꼬미: 정답이면 냠, 틀리면 뿌… ── */
 var kT=0;
 function komi(ok,puff){var ks=st()||{seen:{}},big=!!ks.seen.c8s5&&puff!=='fly'&&puff!==true;addCss();var k=D.getElementById('jwKomi');if(!k){k=D.createElement('div');k.id='jwKomi';k.innerHTML='<img alt=""><b></b>';D.body.appendChild(k)}
-  var fly=puff==='fly';k.querySelector('img').src=BASE+'story/'+(big?(ok?'c8/k_big':'c8/k_bsad'):puff==='gold'?'c7/k_gold':fly?'c3/k_fly':puff?'c2/k_puff':ok?'c1/k_eat':'c1/k_sad')+'.webp';k.querySelector('b').textContent=puff==='gold'&&!big?'후~!':fly?'슝~!':puff?'퐁!':ok?'냠!':'뿌…';
+  var fly=puff==='fly';k.querySelector('img').src=(window.JWTOY?window.JWTOY+'story/':BASE+'story/')+(big?(ok?'c8/k_big':'c8/k_bsad'):puff==='gold'?'c7/k_gold':fly?'c3/k_fly':puff?'c2/k_puff':ok?'c1/k_eat':'c1/k_sad')+'.webp';k.querySelector('b').textContent=puff==='gold'&&!big?'후~!':fly?'슝~!':puff?'퐁!':ok?'냠!':'뿌…';
   k.className='';void k.offsetWidth;k.className=fly?'fly':ok?'eat':'sad';clearTimeout(kT);kT=setTimeout(function(){k.className=''},1700)}
 
 /* ── 1장 진행: 문제를 푼 직후에만 확인 ── */

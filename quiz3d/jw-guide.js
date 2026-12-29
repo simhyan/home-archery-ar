@@ -64,7 +64,7 @@ function place(){if(!cur)return;var dim=D.getElementById('jwgDim'),bub=D.getElem
 function tell(o){clear();addCss(D);cur=o;
   if(o.el){var d=D.createElement('div');d.id='jwgDim';D.body.appendChild(d)}
   var b=D.createElement('div');b.id='jwgBub';
-  b.innerHTML='<img alt="" src="'+BASE+'guide/'+(o.yay?'tori_yay':'tori_point')+'.webp"><div class="bx"><b>토리</b><br>'+o.text+(o.btn?'<button class="ok">'+o.btn+'</button>':'')+'</div>';
+  b.innerHTML='<img alt="" src="'+(window.JWTOY||BASE)+'guide/'+(o.yay?'tori_yay':'tori_point')+'.webp"><div class="bx"><b>토리</b><br>'+o.text+(o.btn?'<button class="ok">'+o.btn+'</button>':'')+'</div>';
   D.body.appendChild(b);var ok=b.querySelector('.ok');if(ok)ok.addEventListener('click',function(e){e.stopPropagation();finish()});
   place();say(o.text.replace(/<[^>]+>/g,''));
   if(o.auto)setTimeout(function(){if(cur===o)finish()},o.auto)}
