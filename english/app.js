@@ -290,7 +290,7 @@ function loadApi() {
 }
 function cannotPlay(v, from, back, peek) {
   show(`<div class="panel narrow"><h1>이 영상을 열 수 없어요</h1>
-    <p>${location.protocol === "file:" ? "파일을 바로 열면 유튜브가 나오지 않아요. 같은 폴더의 '영어극장 시작.bat'으로 열어 주세요." : "인터넷 연결을 확인하거나 다른 영상을 골라 주세요. 유튜브에서 지워진 영상일 수도 있어요."}</p>
+    <p>${location.protocol === "file:" ? "파일을 바로 열면 유튜브가 나오지 않아요. 같은 폴더의 '영어극장 시작.bat'으로 열어 주세요." : "인터넷 연결을 확인하거나 다른 영상을 골라 주세요. 유튜브에서 지워진 영상일 수도 있어요."}</p>${window.ytErr ? `<p class="soft">유튜브가 알려 준 오류 번호: ${+window.ytErr}</p>` : ""}
     <div class="row"><button class="btn" data-do="retry">다시 열기</button><button class="btn plain" data-do="out">${back ? "돌아가기" : "다른 영상 고르기"}</button></div></div>`,
     { retry: () => watch(v.id, from, back, peek, true), out: () => (back ? back() : home()) });
 }
@@ -320,6 +320,7 @@ async function watch(id, from, back, peek, met) {
   </div>`, { leave: () => (clip ? back() : peek ? parents() : home()), quiz: () => after(v), found: (n, b) => { b.setAttribute("aria-pressed", "true"); b.lastElementChild.textContent = "찾았다!"; }, first: () => { if (player && player.seekTo) { player.seekTo(0, true); player.playVideo(); } } });
   const my = playToken;
   if (location.protocol === "file:") return cannotPlay(v, from, back, peek);
+  window.ytErr = 0;
   try { await loadApi(); } catch (e) { if (my === playToken) cannotPlay(v, from, back, peek); return; }
   if (my !== playToken) return;
   const seen = unpack(old && old.s); let total = v.sec || 0, opened = false, at = old ? old.t : 0, saved = 0;
