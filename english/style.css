@@ -208,3 +208,5 @@ td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .flip.got { background: var(--good-bg); border-color: var(--good); }
 .flip .en { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
 .flip .pic { font-size: 40px; line-height: 1.2; }
+.nextup { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: center; padding: 14px; border-radius: 16px; background: var(--wall); }
+.nextup > div:last-child { display: grid; gap: 8px; justify-items: start; }

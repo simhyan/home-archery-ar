@@ -273,6 +273,16 @@ async function watch(id, from, back, peek) {
     k.pos = k.pos || {}; k.pos[v.id] = { t: Math.floor(at), s: pack(seen), i: Date.now() }; k.skip = 0; save();
   };
   const open = () => { if (opened || clip || peek) return; opened = true; const b = $("#go"); b.disabled = false; b.textContent = v.lv ? "단어시험 보기" : "따라 말하기"; };
+  // 끝까지 가면 저절로 시험으로. 많이 건너뛰었으면 처음 건너뛴 곳부터 이어서 보여 준다. 유튜브 추천 화면에 머물지 않게.
+  const finish = () => {
+    if (clip) return back();
+    if (peek) return parents();
+    if (opened || seen.size >= total * 0.7) { at = total; return after(v); }
+    let t = 0; while (t < total - 3 && (seen.has(t) || seen.has(t + 1) || seen.has(t + 2))) t++;
+    if (t >= total - 3) t = 0;
+    last = at = t; $("#go").textContent = "건너뛴 곳을 이어서 보여 줄게요";
+    player.seekTo(t, true); player.playVideo();
+  };
   let quiet = false, shown = false; // 한 번만 끈다. 그 뒤에 아이나 부모가 직접 켜는 것은 그대로 둔다
   const start = clip ? Math.max(0, from - 2) : old ? Math.max(0, old.t - 3) : 0; // 3초 앞에서 이어 준다
   player = new YT.Player("yt", {
@@ -284,18 +294,14 @@ async function watch(id, from, back, peek) {
       onApiChange: e => { if (my === playToken && !quiet) { quiet = true; noCaptions(e.target); } },
       onStateChange: e => {
         if (my === playToken && e.data === 1 && !shown) { shown = true; for (const t of [0, 1200, 3500]) setTimeout(() => { if (my === playToken) noCaptions(e.target); }, t); } // 늦게 켜지는 기기도 있다
-        if (my !== playToken || e.data !== YT.PlayerState.ENDED) return;
-        if (clip) return back();
-        if (peek) return parents();
-        if (opened) { at = total; return after(v); } // 끝까지 가면 바로 시험으로. 유튜브 추천 화면에 머물지 않게.
-        at = 0; $("#go").textContent = "건너뛴 곳이 많아요. 한 번 더 봐요";
+        if (my === playToken && e.data === YT.PlayerState.ENDED) finish();
       },
     },
   });
   let last = start;
   timer = setInterval(() => {
     if (!player || !player.getPlayerState || player.getPlayerState() !== 1) return;
-    if (clip) { if (player.getCurrentTime() > start + 14) { player.pauseVideo(); clearInterval(timer); } return; }
+    if (clip) { if (player.getCurrentTime() > start + 14) back(); return; }
     // 실제로 지나간 초만 센다. 같은 곳을 되풀이하거나 건너뛴 곳은 치지 않는다.
     const pos = player.getCurrentTime();
     for (let t = pos >= last && pos - last < 4 ? last : pos; t <= pos; t++) seen.add(Math.floor(t));
@@ -305,6 +311,7 @@ async function watch(id, from, back, peek) {
     const need = total * 0.7; // 노래 앞뒤 화면을 빼고 70%를 보면 시험이 열림
     $("#bar").style.width = Math.min(100, seen.size / need * 100) + "%";
     if (need && seen.size >= need) open();
+    if (total && player.getDuration() - pos < 0.7) finish(); // 끝났다는 신호가 안 오는 기기도 있다
   }, 500);
 }
 
@@ -658,10 +665,12 @@ function result(v, words, r, spoke) {
   const full = k.hist.slice(k.from || 0).filter(h => h.lv === 0 && daysOf(k, h.v) >= REPEAT), lastOf = Object.values(Object.fromEntries(full.map(h => [h.v, h])));
   const move = v.lv !== k.lv ? 0 : k.lv === 0 ? (lastOf.length > 1 && lastOf.slice(-2).every(h => rate(h) >= 0.85) ? 1 : 0)
     : two.length < 2 ? 0 : k.lv < 3 && two.every(h => rate(h) >= 0.85) ? 1 : k.lv > 0 && two.every(h => rate(h) < 0.5) ? -1 : 0;
-  resultScreen(v, words, r, s, n, move);
+  resultScreen(v, words, r, s, n, move, true);
 }
-function resultScreen(v, words, r, s, n, move) {
+// go: 잠시 뒤 다음 영상으로 저절로 넘어간다. 화면을 만지면 멈춘다. 단계를 바꿀지 물을 때는 기다린다.
+function resultScreen(v, words, r, s, n, move, go) {
   const k = kid(), miss = words.filter((_, i) => !r[i]);
+  const nx = pick().find(x => x.id !== v.id && !k.hist.some(h => h.v === x.id && h.d === day())); // 오늘 안 본 영상
   show(`<div class="panel" style="max-width:760px;margin:0 auto">
     <div class="ticket"><span class="t">${esc(v.ko)}</span><span class="holes">${r.map(x => `<i class="${x ? "hit" : "miss"}"></i>`).join("")}</span></div>
     <h1>${n}개 가운데 ${s}개 맞혔어요</h1>
@@ -670,13 +679,21 @@ function resultScreen(v, words, r, s, n, move) {
       : "<p>영상에 나온 단어를 모두 알아들었어요!</p>"}
     ${move ? `<div class="note" style="background:var(--wall)"><h2>${move > 0 ? `잘하고 있어요. ${k.lv + 1}단계, ${LEVELS[k.lv + 1].name}에 가 볼까요?` : `조금 더 쉬운 ${lvName(k.lv - 1)}부터 볼까요?`}</h2>
       <div class="row" style="margin-top:12px"><button class="btn" data-do="move">좋아요</button></div></div>` : ""}
-    ${v.lv ? `<button class="btn${move ? " plain" : ""}" data-do="speak">🎤 따라 말하기</button>` : ""}
-    <div class="row"><button class="btn${move || v.lv ? " plain" : ""}" data-do="home">처음으로</button><button class="btn plain" data-do="again">시험 다시 보기</button></div></div>`, {
+    ${v.lv ? `<button class="btn${move || nx ? " plain" : ""}" data-do="speak">🎤 따라 말하기</button>` : ""}
+    ${nx && !move ? `<div class="nextup"><div>${thumb(nx)}</div><div><span class="soft" id="cd">다음 영상</span><b>${esc(nx.ko)}</b><button class="btn" data-do="nextv">다음 영상 보기</button></div></div>` : ""}
+    <div class="row"><button class="btn plain" data-do="home">처음으로</button><button class="btn plain" data-do="again">시험 다시 보기</button></div></div>`, {
     clip: w => { const x = words.find(y => y.w === w); watch(v.id, x.t, () => resultScreen(v, words, r, s, n, move)); },
     move: () => { k.lv += move; k.from = k.hist.length; k.skip = 0; save(); home(); },
     again: () => videoQuiz(v),
-    speak: () => speak(v.ko, sentences(v, miss), c => { const h = k.hist[k.hist.length - 1]; if (h && h.v === v.id) h.sp = (h.sp || 0) + c; save(); resultScreen(v, words, r, s, n, move); }),
+    speak: () => speak(v.ko, sentences(v, miss), c => { const h = k.hist[k.hist.length - 1]; if (h && h.v === v.id) h.sp = (h.sp || 0) + c; save(); resultScreen(v, words, r, s, n, move, true); }),
+    nextv: () => watch(nx.id),
   });
+  if (!go || !nx || move) return;
+  const my = playToken; let left = miss.length ? 15 : 8;
+  const stop = () => { clearInterval(t); removeEventListener("pointerdown", stop); document.removeEventListener("visibilitychange", stop); if (my === playToken) $("#cd").textContent = "다음 영상"; };
+  const tick = () => { if (my !== playToken) return stop(); if (left <= 0) { stop(); return watch(nx.id); } $("#cd").textContent = `${left--}초 뒤에 다음 영상이 나와요. 화면을 누르면 멈춰요`; };
+  const t = setInterval(tick, 1000); tick();
+  addEventListener("pointerdown", stop); document.addEventListener("visibilitychange", stop);
 }
 
 /* ───────── 엄마 아빠 ───────── */
