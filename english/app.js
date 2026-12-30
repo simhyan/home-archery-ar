@@ -86,6 +86,7 @@ const common = {
   say: w => say(w),
   kid: i => { S.cur = +i; save(); tested(kid()) ? home() : beforeTest(); },
   parents: () => gate(),
+  shortcut: () => Shortcut.open(),
 };
 const wordRow = (w, extra = "") => `<button class="word" data-do="say" data-v="${esc(w.w)}" aria-label="${esc(w.w)} 듣기">
   <span aria-hidden="true">${w.pic || "🔊"}</span><span class="en" lang="en">${esc(w.w)}</span><span class="soft">${esc(w.ko)}</span></button>${extra}`;
@@ -187,6 +188,7 @@ function home() {
         ${others.map(o => `<button class="mini" data-do="watch" data-v="${esc(o.id)}">${thumb(o)}<span><b>${esc(o.ko)}</b><span class="meta">${mmss(o.sec)}</span></span></button>`).join("")}
         ${wrong ? `<button class="note" data-do="review"><h2>틀린 단어 ${wrong}개 다시 풀기</h2><span class="soft">맞히면 여기서 사라져요</span></button>` : ""}
         <button class="note" data-do="retest"><h2>단어 테스트 다시 하기</h2><span class="soft">지금은 ${lvName(k.lv)}</span></button>
+        ${typeof Shortcut !== "undefined" && Shortcut.wanted() ? '<button class="note" data-do="shortcut"><h2>바탕화면에 바로가기 만들기</h2><span class="soft">아이콘만 누르면 바로 열려요</span></button>' : ""}
       </section>
     </div>
   </main>`, {
@@ -605,4 +607,4 @@ function parents(msg = "") {
 }
 
 if (S.cur >= S.kids.length) S.cur = 0;
-home();
+window.addEventListener("DOMContentLoaded", () => home()); // shortcut.js까지 읽은 뒤에

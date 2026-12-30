@@ -6,16 +6,22 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#cfe9f2">
 <title>영어극장</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon192.png">
+<link rel="apple-touch-icon" href="icon180.png">
+<meta name="apple-mobile-web-app-title" content="영어극장">
+<script>addEventListener("beforeinstallprompt", e => { e.preventDefault(); window.askAdd = e; });</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Jua&display=swap">
-<link rel="stylesheet" href="style.css?v=0.3.1">
+<link rel="stylesheet" href="style.css?v=0.3.2">
 </head>
 <body>
 <div id="app" aria-live="polite"></div>
-<script src="data.js?v=0.3.1"></script>
-<script src="config.js?v=0.3.1"></script>
-<script src="find.js?v=0.3.1"></script>
-<script src="app.js?v=0.3.1"></script>
+<script src="data.js?v=0.3.2"></script>
+<script src="config.js?v=0.3.2"></script>
+<script src="find.js?v=0.3.2"></script>
+<script src="shortcut.js?v=0.3.2" defer></script>
+<script src="app.js?v=0.3.2"></script>
 </body>
 </html>

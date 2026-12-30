@@ -1,0 +1,16 @@
+{
+  "id": "/home-archery-ar/english/",
+  "name": "영어극장",
+  "short_name": "영어극장",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#cfe9f2",
+  "theme_color": "#cfe9f2",
+  "icons": [
+    { "src": "icon192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

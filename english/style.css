@@ -172,3 +172,14 @@ td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 
 .panel, .stack, .quiz, .stage-in, .watch > * { grid-template-columns: minmax(0, 1fr); }
 .ticket .t { white-space: normal; }
+
+/* 바탕화면 바로가기 */
+#add { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; overflow: auto; background: rgba(23, 38, 74, .6); }
+#add .panel { width: 100%; max-width: 440px; text-align: center; justify-items: center; }
+#add img { width: 104px; height: 104px; border-radius: 24px; }
+#add #addb { width: 100%; }
+#add .btn { width: 100%; }
+#add [hidden] { display: none; }
+#add ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: n; text-align: left; }
+#add li { counter-increment: n; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; }
+#add li::before { content: counter(n); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ticket); color: var(--ticket-dark); }
