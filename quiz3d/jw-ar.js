@@ -7,9 +7,9 @@
 (function(W){'use strict';
 var TRY=/[?&]ar=1\b/.test(location.search);if(W.JWAR||/[?&]ar=0\b/.test(location.search)||!TRY&&/[?&]shop=0\b/.test(location.search))return;
 function SH(){return TRY?null:W.JWShop}function bag(k){return TRY?1:Math.min(1,SH().state()[k])}
-var D=document,BASE=(function(){var s=D.currentScript&&D.currentScript.src;return s?s.replace(/[^\/]*$/,''):'./'})(),V='?v=1',KING,BOOM,CIRC;
+var D=document,BASE=(function(){var s=D.currentScript&&D.currentScript.src;return s?s.replace(/[^\/]*$/,''):'./'})(),V='?v=2',KING,BOOM,CIRC;
 function pre(){if(KING)return;KING=img('king');BOOM=img('boom');CIRC=img('circle');['slime','fire','bat','boss','hand','bg'].forEach(function(k){var i=new Image();i.src=BASE+'ar/'+k+'.webp'+V})}
-function img(n){var i=new Image();i.src=BASE+'ar/'+n+'.webp?v=1';return i}
+function img(n){var i=new Image();i.src=BASE+'ar/'+n+'.webp?v=2';return i}
 /* 몬스터: 그림 칸 0·1 걷기, 2 준비, 3 장난, 4 맞음, 5 항복 */
 var M={slime:{n:'새싹 슬라임',hp:2,h:.8,c:'#8fe06a'},fire:{n:'꼬마 불꽃',hp:2,h:.86,c:'#ff9a4a'},bat:{n:'보석 박쥐',hp:3,h:.9,fly:.2,c:'#c98bff'},boss:{n:'솜뭉치 설인 대장',hp:22,h:1.42,c:'#8fd4ff',boss:1}};
 /* 나오는 순서: [가장 빠른 때(초), 누구, 자리(-1 왼쪽~1 오른쪽), 다가오는 시간(초)] */
@@ -35,7 +35,7 @@ var CSS='#jwAr{position:fixed;inset:0;z-index:2147483592;overflow:hidden;backgro
 '#jwAr video,#jwAr .ar-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#jwAr .ar-bg{background:#2b3a5a url('+BASE+'ar/bg.webp'+V+') center/cover}#jwAr .ar-dim{position:absolute;inset:0;background:#120b2a2e}#jwAr.cam .ar-bg{display:none}#jwAr:not(.cam) .ar-dim{display:none}'+
 '#jwAr .ar-st{position:absolute;inset:0;overflow:hidden;z-index:0}#jwAr .ar-m{position:absolute;left:0;top:0;will-change:transform;pointer-events:none}#jwAr .ar-m .pic{position:absolute;inset:0;background-repeat:no-repeat;background-size:600% 100%;transform-origin:50% 96%}#jwAr .ar-m .pic.fl{filter:brightness(1.5)}'+
 '#jwAr .ar-sh{position:absolute;left:0;top:0;width:200px;height:40px;border-radius:50%;background:radial-gradient(closest-side,#100a24cc,#100a2400);will-change:transform;pointer-events:none}'+
-'#jwAr .ar-m .hpb{position:absolute;left:22%;right:22%;top:-7%;height:5.5%;border-radius:99px;background:#1d1338cc;overflow:hidden;border:4px solid #fff}#jwAr .ar-m .hpb i{display:block;height:100%;background:linear-gradient(#ffe27a,#ff9f3c);transform-origin:0 50%}'+
+'#jwAr .ar-m .hpb{position:absolute;left:22%;right:22%;top:3%;height:5.5%;border-radius:99px;background:#1d1338cc;overflow:hidden;border:4px solid #fff}#jwAr .ar-m .hpb i{display:block;height:100%;background:linear-gradient(#ffe27a,#ff9f3c);transform-origin:0 50%}'+
 '#jwAr .ar-ring{position:absolute;left:0;top:0;width:200px;height:200px;border-radius:50%;border:12px solid #ffcf4a;will-change:transform;pointer-events:none;opacity:0}'+
 '#jwAr canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#jwAr .ar-hand{position:absolute;right:9vh;bottom:-3vh;height:46vh;aspect-ratio:1;background:url('+BASE+'ar/hand.webp'+V+') 0 0/300% 100% no-repeat;pointer-events:none;will-change:transform;transform-origin:80% 100%}'+
 '#jwAr .ar-fire{position:absolute;right:22px;bottom:22px;width:118px;height:118px;border-radius:50%;border:5px solid #fff;background:radial-gradient(circle at 38% 30%,#fff3b0,#ffc13a 60%,#f08a1c);box-shadow:0 8px 0 #b55a0a,0 12px 22px #0007;font-size:56px!important;line-height:1;color:#fff;padding:0}#jwAr .ar-fire{touch-action:none!important}#jwAr .ar-fire:active{filter:brightness(1.08)}#jwAr .ar-fire::before{content:"";position:absolute;inset:-19px;border-radius:50%;background:conic-gradient(#ff7ab8,#ffb03a,#ffe84a,#6ad7ff,#b98aff var(--p,0%),#0000 var(--p,0%));-webkit-mask:radial-gradient(closest-side,#0000 82%,#000 83%);mask:radial-gradient(closest-side,#0000 82%,#000 83%);pointer-events:none}'+
@@ -91,7 +91,7 @@ function click(e){var b=e.target.closest('button');if(!b)return;var a=b.dataset.
   if(a==='cam'){useCam=true;ov('<div class="ar-card"><h2>📷 카메라를 켜고 있어요</h2><p>카메라를 써도 되는지 물어보면 어른과 함께 눌러요.</p><div class="ar-go"><button class="y" data-a="forest">🌲 그냥 숲에서 하기</button></div></div>');
     startCam().then(function(){if(useCam)start()},function(er){if(root&&useCam&&er&&er.name!=='late'){useCam=false;stopCam();if(N)lobby(camMsg(er));else intro(camMsg(er))}})}
   else if(a==='forest'){useCam=false;stopCam();start()}
-  else if(a==='duo')duoMenu();else if(a==='invite')invite();else if(a==='joinin')joinIn();else if(a==='scan'){scan.re=0;scan()}else if(a==='lobby')lobby();
+  else if(a==='duo')gate(function(){duoMenu()});else if(a==='paroff'){JWParent.off();intro('친구랑 둘이 하기를 껐어요. 다시 하려면 부모님을 불러 주세요.')}else if(a==='invite')invite();else if(a==='joinin')joinIn();else if(a==='scan'){scan.re=0;scan()}else if(a==='lobby')lobby();
   else if(a==='out')close();else if(a==='shop'){close();if(SH())SH().open()}else if(a==='pause')pause();else if(a==='home')intro();
   else if(a==='resume'){if(useCam&&!stream){b.disabled=true;startCam().then(go,function(){if(!root)return;useCam=false;stopCam();go()})}else go()}
   else if(a==='again'&&N)lobby();else if(a==='again'){if(useCam&&!stream)startCam().then(begin,function(){if(!root)return;useCam=false;stopCam();begin()});else begin()}
@@ -225,7 +225,8 @@ function leave(){var n=N;N=null;scanOff();if(root)root.classList.remove('duo');i
 function start(){if(!N)return begin();N.me=1;N.l.send({k:'r',v:1});lobby();both()}
 function both(){if(N&&N.host&&N.me&&N.fr&&!G)begin()}
 function back(a,t){return '<button data-a="'+a+'" style="background:#8a7fa8;box-shadow:0 5px 0 #5f5580;min-height:60px">'+t+'</button>'}
-function duoMenu(msg){leave();stopCam();ov('<div class="ar-card"><h2>👫 친구랑 둘이 하기</h2><p>'+(msg||'태블릿 두 대가 필요해요. 한 명이 초대하고, 한 명은 초대를 받아요.')+'</p><div class="ar-go" style="margin:18px 0"><button class="y" data-a="invite" style="min-height:120px">📣 내가 초대할래</button><button data-a="joinin" style="min-height:120px">💌 초대받았어</button></div><p class="sf">입장권은 한 명에 한 장씩 써요. 이름이나 카메라 화면은 친구에게 보내지 않아요.</p><div class="ar-go" style="margin-top:4px">'+back('home','뒤로')+'</div></div>')}
+function gate(f){if(!W.JWParent)return;if(JWParent.ok())return f();JWParent.ask(function(v){if(v&&root)f()})}
+function duoMenu(msg){leave();stopCam();ov('<div class="ar-card"><h2>👫 친구랑 둘이 하기</h2><p>'+(msg||'태블릿 두 대가 필요해요. 한 명이 초대하고, 한 명은 초대를 받아요.')+'</p><div class="ar-go" style="margin:18px 0"><button class="y" data-a="invite" style="min-height:120px">📣 내가 초대할래</button><button data-a="joinin" style="min-height:120px">💌 초대받았어</button></div><p class="sf">입장권은 한 명에 한 장씩 써요. 이름이나 카메라 화면은 친구에게 보내지 않아요.</p><div class="ar-go" style="margin-top:4px">'+back('home','뒤로')+back('paroff','부모님: 둘이 하기 끄기')+'</div></div>')}
 function net(host,code){leave();var n={host:host,on:0,me:0,fr:0,lv:sel,d:1,h:3,mx:4},mine=function(f){return function(a){if(N===n&&root)f(a)}};
   var cb={code:mine(function(c){n.code=c;inviteCard(c)}),open:mine(function(){n.on=1;var c=+n.l.code,a=c%8,b=(a+1+Math.floor(c/8)%7)%8,s=stat();n.pair=AN[a]+AN[b];n.l.send({k:'hi',v:1,d:s.dmg,h:s.hearts,l:sel});SN.heal();lobby()}),msg:mine(function(o){try{recv(o)}catch(e){console.warn('duo',e)}}),close:mine(lost),
    fail:mine(function(w){N=null;duoMenu(w==='none'?'그 숫자로 기다리는 친구가 없어요. 숫자를 다시 봐 줘요!':w==='path'?'두 태블릿을 잇지 못했어요. 같은 와이파이에 있는지 봐 줘요!':w==='old'?'오래 기다려서 초대가 끝났어요. 다시 초대해 줘요!':'인터넷에 닿지 않아요. 와이파이를 확인하고 다시 해 봐요!')})};
@@ -235,7 +236,7 @@ function inviteCard(c){ov('<div class="ar-card"><h2>📣 친구에게 보여 줘
 function joinIn(){leave();stopCam();typed='';ov('<div class="ar-card"><h2>💌 친구 화면의 숫자를 눌러요</h2><div class="du-in"></div><div style="display:flex;justify-content:center"><div class="du-key">'+[1,2,3,4,5,6,7,8,9,0].map(function(i){return '<button data-n="'+i+'">'+i+'</button>'}).join('')+'</div></div><div class="ar-go"><button data-n="x" style="background:#8a7fa8;box-shadow:0 5px 0 #5f5580;min-height:60px">⌫ 지우기</button>'+(canScan()?'<button class="y" data-a="scan" style="min-height:60px">📷 QR 찍기</button>':'')+back('duo','뒤로')+'</div></div>');boxes()}
 function boxes(){var e=$('.du-in');if(e)e.innerHTML=[0,1,2,3,4,5].map(function(i){return '<i class="'+(i===typed.length?'on':'')+'">'+(typed[i]||'')+'</i>'}).join('')}
 function key(n){if(!$('.du-in')||typed.length>5)return;typed=n==='x'?typed.slice(0,-1):typed+n;SN.cnt(1);boxes();if(typed.length===6)setTimeout(function(){if(typed.length===6&&$('.du-in'))joinTo(typed)},250)}
-function joinTo(c){scanOff();stopCam();net(false,c);ov('<div class="ar-card"><h2>🔎 친구를 찾고 있어요…</h2><p class="du-no">'+c.slice(0,3)+' '+c.slice(3)+'</p><div class="ar-go">'+back('joinin','그만하기')+'</div></div>')}
+function joinTo(c){if(!W.JWParent||!JWParent.ok())return gate(function(){joinTo(c)});scanOff();stopCam();net(false,c);ov('<div class="ar-card"><h2>🔎 친구를 찾고 있어요…</h2><p class="du-no">'+c.slice(0,3)+' '+c.slice(3)+'</p><div class="ar-go">'+back('joinin','그만하기')+'</div></div>')}
 /* QR 찍기: 화면만 읽고 저장하지 않음. 지원하지 않는 기기는 버튼이 안 보임(기본 카메라로 찍어도 됨) */
 var scT=0;function canScan(){return !!(W.BarcodeDetector&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
 function scanOff(){clearTimeout(scT);var o=$('.ar-ov');if(o)o.classList.remove('scan')}
@@ -298,7 +299,7 @@ var HC='.jwArCard{position:relative;display:flex;flex-direction:column;justify-c
 function card(){var h=D.getElementById('jq38ui'),r=h&&h.shadowRoot,e=r&&r.querySelector('[data-action=explore].explore');if(!e||!SH())return;var c=r.querySelector('.jwArCard');
   if(!c){if(!r.getElementById('jwArHc')){var s=D.createElement('style');s.id='jwArHc';s.textContent=HC;r.appendChild(s)}c=D.createElement('button');c.type='button';c.className='jwArCard';c.setAttribute('aria-label','몬스터 숲');c.innerHTML='<b>🔮 몬스터 숲</b><span></span><i class="a"></i><i class="b"></i>';c.addEventListener('click',function(x){x.preventDefault();x.stopPropagation();open()});e.insertAdjacentElement('afterend',c)}
   var l=SH().left(),t=l.done?'오늘은 다 놀았어요. 내일 또 만나자!':'혼자서도, 친구랑 둘이도!',q=c.querySelector('span');if(q.textContent!==t)q.textContent=t}
-function map(m){if(m.objects.some(function(o){return o.id==='b_arena'}))return m;m.assets.jw_gate={id:'jw_gate',name:'몬스터 숲',category:'Building',src:BASE+'ar/gate.webp?v=1',w:446,h:554,drawScale:.42,pivot:{x:.5,y:.955}};
+function map(m){if(m.objects.some(function(o){return o.id==='b_arena'}))return m;m.assets.jw_gate={id:'jw_gate',name:'몬스터 숲',category:'Building',src:BASE+'ar/gate.webp?v=2',w:446,h:554,drawScale:.42,pivot:{x:.5,y:.955}};
   m.objects.push({id:'b_arena',name:'몬스터 숲',kind:'building',assetId:'jw_gate',layer:'building',x:548,y:478,collision:[],blocking:false,castShadow:false,entrance:{x:66,y:14},actionId:'arena',buildingId:'arena',opacity:1});return m}
 if(!TRY){setInterval(function(){try{card()}catch(e){}},900);(function hook(n){try{var A=W.JWVillageGame&&JWVillageGame.ACTIONS;if(A){A.arena={label:'몬스터 숲',available:function(){return !!SH()},run:open};return}}catch(e){}if(n<60)setTimeout(function(){hook(n+1)},500)})(0)}
 W.JWAR={_n:function(){return N},open:open,map:map,close:close,stat:stat,_g:function(){return G},_cam:function(){return stream}};

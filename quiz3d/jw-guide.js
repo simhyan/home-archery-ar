@@ -89,21 +89,21 @@ function locks(s,i){LOCKS.forEach(function(L){
     var tx='🔒 문제 '+left+'개 더';if(bd.textContent!==tx)bd.textContent=tx})})})}
 
 /* ── 다음 안내 고르기 ── */
-function next(s,i){if(cur||busyStory())return;if(townOpen())return;if(W.JWTown&&W.JWTown.on()){/* 마을에서는 토리와 직접 해 보므로 메뉴 안내는 쉬고 첫 문제 안내만 */if(!s.done.quiz&&!(W.JWTour&&W.JWTour.on())&&find('button.answer'))tell({id:'quiz',text:'알맞은 답을 콕 눌러 봐! 모르면 🔊 다시 듣기나 힌트를 써도 돼.',auto:7000});if(s.queue&&s.queue.length){s.queue=[];save(s)}return}
+function next(s,i){if(cur||busyStory())return;if(townOpen())return;if(W.JWTown&&W.JWTown.on()){/* 마을에서는 토리와 직접 해 보므로 메뉴 안내는 쉬고 첫 문제 안내만 */if(!s.done.quiz&&!(W.JWTour&&W.JWTour.on())&&find('button.answer'))tell({id:'quiz',text:'알맞은 답을 콕 눌러 봐! 모르면 '+(find('#repeat')?'🔊 다시 듣기나 ':'')+'힌트를 써도 돼.',auto:7000});if(s.queue&&s.queue.length){s.queue=[];save(s)}return}
   var h=home();
   if(h&&s.queue&&s.queue.length){var id=s.queue[0];s.queue=s.queue.slice(1);save(s);var L=LOCKS.filter(function(x){return x.id===id})[0],el=L&&find(L.sel);
     if(el){el.classList.add('jwgNew');tell({id:'',qid:id,el:el,newEl:el,yay:1,text:'🎉 '+L.t,btn:'좋아!'})}return}
   if(!s.done.explore&&h){tell({id:'explore',el:h,sel:'[data-action=explore].explore',text:'안녕! 나는 토리야. 여기를 눌러서 첫 탐험을 떠나 보자!',btn:'나중에'});return}
   var go=find('.choice[data-action=all]');
   if(!s.done.start&&go){tell({id:'start',el:go,sel:'.choice[data-action=all]',text:'🚀 탐험시작을 누르면 문제가 나와!',btn:'나중에'});return}
-  if(!s.done.quiz&&find('button.answer')){tell({id:'quiz',text:'알맞은 답을 콕 눌러 봐! 모르면 🔊 다시 듣기나 힌트를 써도 돼.',auto:7000});return}
+  if(!s.done.quiz&&find('button.answer')){tell({id:'quiz',text:'알맞은 답을 콕 눌러 봐! 모르면 '+(find('#repeat')?'🔊 다시 듣기나 ':'')+'힌트를 써도 돼.',auto:7000});return}
   if(!s.done.bag&&h&&i.n>=10){var bag=find('[data-action=bag]');if(bag){tell({id:'bag',el:bag,sel:'[data-action=bag]',yay:1,text:'잘했어! 문제를 풀어 모은 재료는 아이템 가방에 쏙 들어가. 열어 볼까?',btn:'나중에'});return}}
   if(!s.done.chest&&h&&i.chests>0){var ch=find('[data-action=chest]');if(ch){tell({id:'chest',el:ch,sel:'[data-action=chest]',yay:1,text:'보물상자가 생겼어! 눌러서 열어 보자!',btn:'나중에'});return}}}
 
 var t0=0;function sched(){if(t0)return;t0=setTimeout(function(){t0=0;tick()},120)}
 /* 마을이 화면에 보이면 메뉴 안내는 쉼 */
 function townOpen(){var b=D.getElementById('jwVillage');return !!(b&&!b.hidden)||!!D.querySelector('.jw3tCover:not(.off)')}
-function tick(){var k=pk();if(!k){if(cur)clear();return}if(cur&&townOpen())drop();
+function tick(){var k=pk();if(!k){if(cur)clear();return}if(cur&&cur.id==='quiz'&&(!find('button.answer')||find('#response .feedback,button.answer.correct,button.answer.wrong')))finish();if(cur&&townOpen())drop();
   var s=st();if(!s)return;
   if(!s.fresh){if(cur)clear();return}
   var i=info();hook(D);roots().forEach(function(r){if(r!==D&&r.querySelector('[data-action]'))hook(r)});

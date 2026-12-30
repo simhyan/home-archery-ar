@@ -41,8 +41,9 @@ function link(code,host,cb){var h,pc=null,ch=null,opened=false,over=false,last=0
     p.createOffer().then(function(o){return p.setLocalDescription(o)}).then(function(){return gather(p)}).then(function(){if(over)return;var s=function(){if(p.signalingState==='have-local-offer')h.pub({t:'offer',n:since,s:p.localDescription.sdp})};s();again=setInterval(s,2500)}).catch(function(){stop('net')})}
   L={code:code,host:host,send:function(o){if(!over&&opened&&ch.readyState==='open'&&ch.bufferedAmount<60000)try{ch.send(JSON.stringify(o))}catch(e){}},close:function(){L.send({k:'bye'});stop('me')}};
   h=hub(code,msg,up,function(){if(!opened)stop('net')});wait=setTimeout(function(){stop(pc&&pc.remoteDescription?'path':host?'old':'none')},host?600000:22000);return L}
-function host(cb){var a=new Uint32Array(1);crypto.getRandomValues(a);return link(String(100000+a[0]%900000),true,cb)}
-function join(code,cb){return link(String(code),false,cb)}
+function shut(cb){if(W.JWParent&&JWParent.ok())return null;setTimeout(function(){cb.fail('ask')},0);return {send:function(){},close:function(){}}}/* 부모님이 켜기 전에는 바깥에 닿지 않음 */
+function host(cb){var q=shut(cb);if(q)return q;var a=new Uint32Array(1);crypto.getRandomValues(a);return link(String(100000+a[0]%900000),true,cb)}
+function join(code,cb){return shut(cb)|| link(String(code),false,cb)}
 /* ── QR (바이트 방식, 오류 정정 L, 4~5판) ── */
 var EX=[],LG=[];(function(){for(var i=0,x=1;i<255;i++){EX[i]=x;LG[x]=i;x<<=1;if(x>255)x^=285}for(i=255;i<512;i++)EX[i]=EX[i-255]})();
 function rs(d,n){var g=[1],i,j,r;for(i=0;i<n;i++){var t=g.concat([0]);for(j=0;j<g.length;j++)t[j+1]^=EX[LG[g[j]]+i];g=t}r=d.concat(new Array(n).fill(0));for(i=0;i<d.length;i++){var c=r[i];if(c)for(j=0;j<g.length;j++)r[i+j]^=EX[LG[g[j]]+LG[c]]}return r.slice(d.length)}
@@ -59,7 +60,7 @@ function matrix(text){var b=Array.from(enc.encode(text)),v=b.length<=78?4:5,cap=
   mask.forEach(function(f,n){pos.forEach(function(p,q){M[p[0]][p[1]]=(S[q]||0)^(f(p[0],p[1])===0?1:0)});fmt(n);var s=0,dk=0,y,x,a,run;for(a=0;a<2;a++)for(y=0;y<N;y++)for(x=run=1;x<N;x++){if((a?M[x][y]===M[x-1][y]:M[y][x]===M[y][x-1])){run++;if(run===5)s+=3;else if(run>5)s++}else run=1}
     for(y=0;y<N;y++)for(x=0;x<N;x++){dk+=M[y][x];if(y&&x&&M[y][x]===M[y-1][x]&&M[y][x]===M[y][x-1]&&M[y][x]===M[y-1][x-1])s+=3}s+=Math.floor(Math.abs(dk/N/N-.5)*20)*10;if(s<bs){bs=s;best=M.map(function(q){return q.slice()})}});return best}
 function qr(text,px){var m=matrix(text),n=m.length+8,k=Math.max(4,Math.floor((px||360)/n)),c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=n*k;x.fillStyle='#fff';x.fillRect(0,0,n*k,n*k);x.fillStyle='#000';m.forEach(function(r,y){r.forEach(function(v,i){if(v)x.fillRect((i+4)*k,(y+4)*k,k,k)})});return c}
-function url(code){var l=location;return (/^https?:$/.test(l.protocol)&&!/^(localhost|appassets)/.test(l.hostname)?l.origin+l.pathname.replace(/index\.html$/,''):'https://simhyan.github.io/little-explorer-game/')+'?join='+code}
+function url(code){var l=location;return (/^https?:$/.test(l.protocol)&&!/^(localhost|appassets)/.test(l.hostname)?l.origin+l.pathname.replace(/index\.html$/,''):'https://simhyan.github.io/home-archery-ar/quiz3d/')+'?join='+code}
 function read(t){var m=/[?&]join=(\d{6})\b/.exec(t)||/^\s*(\d{6})\s*$/.exec(t);return m?m[1]:''}
 W.JWDuo={ok:ok,host:host,join:join,qr:qr,url:url,read:read};
 })(window);
