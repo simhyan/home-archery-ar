@@ -199,7 +199,9 @@ td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .pairs .choice { min-height: 74px; }
 .pairs .choice.pic { font-size: 46px; }
 .pairs .choice[aria-pressed="true"] { background: var(--ticket); border-color: var(--ink); }
-.game { padding: 18px; }
+.game { padding: 18px; text-align: left; }
+.game span { padding: 0; }
+.game b { font-weight: 400; font-size: 21px; }
 .game .pic { font-size: 56px; line-height: 1.2; }
 .deck { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px; }
 @media (min-width: 640px) { .deck { grid-template-columns: repeat(4, 1fr); } }
@@ -218,8 +220,11 @@ td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .meet .en { font-size: 26px; overflow-wrap: anywhere; }
 .meet .on { border-color: var(--ink); background: var(--ticket); }
 .word.find[aria-pressed="true"] { background: var(--ticket); }
-.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
 .chip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--wall); border-radius: 14px; padding: 10px 14px; text-align: left; line-height: 1.25; }
 .chip > span:first-child { font-size: 30px; }
-.chip .en { font-size: 20px; overflow-wrap: anywhere; }
+.chip .en { font-size: 19px; }
 .chip .grow { font-size: 24px; }
+.check { display: flex; gap: 12px; align-items: center; }
+.check input { width: 26px; height: 26px; flex: none; margin: 0; }
+.src { text-align: center; font-size: 15px; }

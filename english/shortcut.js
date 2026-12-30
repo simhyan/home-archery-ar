@@ -6,8 +6,8 @@ const Shortcut = (() => {
   const ios = /iPhone|iPod|iPad/.test(ua) || (navigator.platform === "MacIntel" && touch);
   const tablet = ios || /Android/i.test(ua) || (/Linux|CrOS/.test(ua) && touch); // 갤럭시 탭은 PC용 화면으로 열려 Android라고 안 적힐 때가 있다
   const kakao = /KAKAOTALK/i.test(ua), inapp = kakao || /NAVER\(|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua), samsung = /SamsungBrowser/i.test(ua);
-  if (/[?&]app=1/.test(location.search)) try { sessionStorage.setItem("app", 1); } catch (e) {} // 설치한 앱으로 열었으면 바로가기가 필요 없다
-  const inApp = () => { try { return !!sessionStorage.getItem("app"); } catch (e) { return false; } };
+  if (/[?&]app=/.test(location.search)) try { sessionStorage.setItem("app", 1); } catch (e) {} // 설치한 앱으로 열었으면 바로가기가 필요 없다
+  const inApp = () => { if (window.STORE) return true; try { return !!sessionStorage.getItem("app"); } catch (e) { return false; } };
   const inside = () => inApp() || navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
   let made = false;
   addEventListener("appinstalled", () => { made = true; const d = document.getElementById("add"); if (d) d.dispatchEvent(new Event("made")); });

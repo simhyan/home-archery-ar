@@ -87,6 +87,7 @@ function choose(list, by, lv, known, likes = []) {
 /* ───────── 유튜브에 물어보기 ─────────
    로그인 열쇠(token)는 저장하지 않는다. 화면을 닫으면 사라진다. */
 const CLIENT_ID = window.GOOGLE_CLIENT_ID || "";
+let ytToken = ""; // 연결 끊기에 쓴다. 화면을 닫으면 사라진다
 const API = "https://www.googleapis.com/youtube/v3/";
 let gis = null;
 function loadGis() {
@@ -123,7 +124,8 @@ async function channelVideos(token, handle, pages) {
     const ids = (p.items || []).map(i => i.contentDetails.videoId);
     if (ids.length) for (const v of (await ask(token, "videos", { part: "snippet,contentDetails,status", id: ids.join(","), maxResults: 50 })).items || [])
       out.push({ id: v.id, title: v.snippet.title, desc: v.snippet.description || "", sec: seconds(v.contentDetails.duration),
-        ok: v.status.embeddable && v.status.privacyStatus === "public" && inKorea(v.contentDetails) && !(v.contentDetails.contentRating || {}).ytRating && (v.snippet.liveBroadcastContent || "none") === "none" });
+        ok: v.status.embeddable && v.status.madeForKids === true && // 유튜브가 아동용으로 정한 영상만
+           v.status.privacyStatus === "public" && inKorea(v.contentDetails) && !(v.contentDetails.contentRating || {}).ytRating && (v.snippet.liveBroadcastContent || "none") === "none" });
     page = p.nextPageToken; if (!page) break;
   }
   return out;

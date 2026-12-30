@@ -7,7 +7,8 @@ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.
   S = Object.assign(S, s);
   if (S.found && Date.now() - S.found.at > FIND.days * 864e5) S.found = null; // 유튜브에서 받아 온 내용은 30일까지만 둔다
 } } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { const t = JSON.stringify(S); try { localStorage.setItem(KEY, t); } catch (e) {}
+  try { webkit.messageHandlers.save.postMessage(t); } catch (e) {} }; // 아이폰 앱은 앱 안에도 한 벌 둔다
 const kid = () => S.kids[S.cur];
 const newKid = name => ({ name, lv: null, hist: [], mem: {}, skip: 0 });
 
@@ -96,6 +97,7 @@ function hello() {
   show(`<form class="panel narrow" id="f">
     <h1>영어극장에 온 걸 환영해요</h1>
     <p>아이 이름이나 별명을 적어 주세요. 이 기기에만 저장돼요.</p>
+    <p class="soft">영상은 YouTube에서 재생돼요. 시작하면 ${outLink(TERMS, "YouTube 서비스 약관")}과 ${outLink("privacy.html", "개인정보 처리방침")}에 동의하는 것이 돼요. 엄마 아빠가 읽어 주세요.</p>
     <label>첫째 <input name="a" maxlength="10" required autocomplete="off"></label>
     <label>둘째 (없으면 비워 두세요) <input name="b" maxlength="10" autocomplete="off"></label>
     <button class="btn">시작하기</button></form>`);
@@ -253,6 +255,7 @@ function home() {
         ${typeof Shortcut !== "undefined" && Shortcut.wanted() ? '<button class="note" data-do="shortcut"><h2>바탕화면에 바로가기 만들기</h2><span class="soft">아이콘만 누르면 바로 열려요</span></button>' : ""}
       </section>
     </div>
+    <p class="soft src">영상 출처: YouTube</p>
   </main>`, {
     watch: id => watch(id),
     other: () => { k.skip = (k.skip + 1) % n; save(); home(); },
@@ -310,7 +313,7 @@ async function watch(id, from, back, peek, met) {
   <div class="watch"><div class="stack">
       <div class="player"><p>영상을 불러오고 있어요</p><div id="yt"></div></div>
       ${clip ? '<button class="btn" data-do="leave">돌아가기</button>' : `<div class="bar" role="presentation"><i id="bar"></i></div>
-      ${peek ? "" : `<button class="btn" id="go" data-do="quiz" disabled>${v.lv ? "영상을 보면 단어 놀이가 열려요" : "영상을 보면 따라 말하기가 열려요"}</button>`}
+      ${peek ? "" : `<button class="btn plain" id="go" data-do="quiz">${v.lv ? "단어 놀이 하기" : "따라 말하기"}</button>`}
       ${old ? '<button class="link" data-do="first">처음부터 보기</button>' : ""}`}</div>
     <section class="wordlist">${look.length ? `<h2>들리면 눌러요</h2>${look.map((w, n) => `<button class="word find" data-do="found" data-v="${n}" aria-pressed="false"><span aria-hidden="true">${w.pic || "👂"}</span><span class="en" lang="en">${esc(w.w)}</span><span class="soft">${esc(w.ko)}</span></button>`).join("")}`
       : `<h2>이 영상의 단어</h2>${v.words.map(w => wordRow(w)).join("")}`}</section>
@@ -324,25 +327,22 @@ async function watch(id, from, back, peek, met) {
     if (seen.size < 5) return;
     k.pos = k.pos || {}; k.pos[v.id] = { t: Math.floor(at), s: pack(seen), i: Date.now() }; k.skip = 0; save();
   };
-  const open = () => { if (opened || clip || peek) return; opened = true; const b = $("#go"); b.disabled = false; b.textContent = v.lv ? "단어 놀이 하기" : "따라 말하기"; };
-  // 끝까지 가면 저절로 단어 놀이로. 많이 건너뛰었으면 처음 건너뛴 곳부터 이어서 보여 준다. 유튜브 추천 화면에 머물지 않게.
+  // 다 본 것을 조건으로 놀이를 잠그지 않는다(유튜브 규칙: 시청을 대가로 삼지 않기). 70%를 보면 단추가 도드라진다.
+  const open = () => { if (opened || clip || peek) return; opened = true; $("#go").classList.remove("plain"); };
+  // 끝까지 가면 저절로 단어 놀이로
   const finish = () => {
     if (clip) return back();
     if (peek) return parents();
-    if (opened || seen.size >= total * 0.7) { at = total; return after(v); }
-    let t = 0; while (t < total - 3 && (seen.has(t) || seen.has(t + 1) || seen.has(t + 2))) t++;
-    if (t >= total - 3) t = 0;
-    last = at = t; $("#go").textContent = "건너뛴 곳을 이어서 보여 줄게요";
-    player.seekTo(t, true); player.playVideo();
+    at = total; after(v);
   };
   let quiet = false, shown = false; // 한 번만 끈다. 그 뒤에 아이나 부모가 직접 켜는 것은 그대로 둔다
   const start = clip ? Math.max(0, from - 2) : old ? Math.max(0, old.t - 3) : 0; // 3초 앞에서 이어 준다
   player = new YT.Player("yt", {
-    videoId: v.id,
+    videoId: v.id, host: "https://www.youtube-nocookie.com", // 시청 기록을 맞춤 추천에 쓰지 않는 재생기
     playerVars: { rel: 0, playsinline: 1, autoplay: 1, hl: "ko", start, origin: location.origin },
     events: {
       onReady: e => { if (my === playToken) { total = e.target.getDuration() || total; e.target.playVideo(); } },
-      onError: () => { if (my === playToken) cannotPlay(v, from, back, peek); },
+      onError: e => { window.ytErr = e.data; if (my === playToken) cannotPlay(v, from, back, peek); },
       onApiChange: e => { if (my === playToken && !quiet) { quiet = true; noCaptions(e.target); } },
       onStateChange: e => {
         if (my === playToken && e.data === 1 && !shown) { shown = true; for (const t of [0, 1200, 3500]) setTimeout(() => { if (my === playToken) noCaptions(e.target); }, t); } // 늦게 켜지는 기기도 있다
@@ -764,7 +764,7 @@ function resultScreen(v, ws, old, move, go) {
     speak: () => speak(v.ko, sentences(v, ws), c => { const h = k.hist[k.hist.length - 1]; if (h && h.v === v.id) h.sp = (h.sp || 0) + c; save(); resultScreen(v, ws, old, move, true); }),
     nextv: () => watch(nx.id),
   });
-  if (!go || !nx || move) return;
+  if (!go || !nx || move || !autoNext()) return;
   const my = playToken; let left = 8;
   const stop = () => { clearInterval(t); removeEventListener("pointerdown", stop); document.removeEventListener("visibilitychange", stop); if (my === playToken) $("#cd").textContent = "다음 영상"; };
   const tick = () => { if (my !== playToken) return stop(); if (left <= 0) { stop(); return watch(nx.id); } $("#cd").textContent = `${left--}초 뒤에 다음 영상이 나와요. 화면을 누르면 멈춰요`; };
@@ -780,6 +780,18 @@ function gate() {
     <div class="row"><button class="btn">들어가기</button><button type="button" class="btn plain" data-do="home">돌아가기</button></div></form>`);
   const f = $("#f"); f.x.focus();
   f.onsubmit = e => { e.preventDefault(); if (+f.x.value === a * b) parents(); else { $("#e").textContent = "답이 달라요."; f.x.value = ""; } };
+}
+const autoNext = () => (S.auto === undefined ? !window.STORE : S.auto); // 스토어 판은 부모가 켜야 저절로 넘어간다
+const outLink = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+const TERMS = "https://www.youtube.com/t/terms", GPRIV = "https://policies.google.com/privacy", GPERM = "https://security.google.com/settings/security/permissions";
+// 모두 지우기는 두 번 눌러야 지워진다
+function wipe(b) {
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "정말 지울까요? 되돌릴 수 없어요"; return; }
+  S = { v: 2, kids: [], cur: 0, custom: [] }; save(); home();
+}
+function cutGoogle(b) {
+  if (ytToken && window.google && google.accounts) { google.accounts.oauth2.revoke(ytToken, () => {}); ytToken = ""; S.found = null; save(); return parents("구글 연결을 끊고 찾은 영상을 지웠어요."); }
+  S.found = null; save(); parents("찾은 영상을 지웠어요. 아래 '구글 계정에서 연결 관리'에서 영어극장 연결도 끊을 수 있어요.");
 }
 const WHY = {
   gis: "구글 로그인 창을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.", popup: "로그인 창이 막혔어요. 브라우저에서 이 사이트의 팝업을 허용하고 다시 눌러 주세요.",
@@ -805,7 +817,7 @@ async function find() {
   b.disabled = true; er.textContent = ""; b.textContent = "로그인을 기다리고 있어요";
   try {
     if (!(window.google && google.accounts)) await loadGis();
-    const token = await signIn();
+    const token = ytToken = await signIn();
     const known = new Set(VIDEOS.concat(S.custom).map(v => v.id));
     const got = await findVideos(token, known, (n, all, by) => { b.textContent = `${by} 살펴보는 중 (${n + 1}/${all})`; }, allLikes());
     S.found = { at: Date.now(), list: got.list, like: allLikes() }; save();
@@ -835,12 +847,19 @@ function parents(msg = "") {
     <label>익힐 단어 (한 줄에 하나, 3개에서 12개)<textarea name="w" required placeholder="apple = 사과&#10;run = 달리다&#10;happy = 행복한"></textarea></label>
     <p class="err" id="e"></p><button class="btn">넣기</button></form>
   ${S.custom.length ? `<section class="panel"><h2>직접 넣은 영상</h2>${S.custom.map(c => `<div class="row" style="justify-content:space-between"><span>${esc(c.ko)} (${lvName(c.lv)})</span><button class="link" data-do="del" data-v="${esc(c.id)}">빼기</button></div>`).join("")}</section>` : ""}
+  <section class="panel"><h2>설정과 안내</h2>
+    <label class="check"><input type="checkbox" id="an"${autoNext() ? " checked" : ""}> 단어 놀이가 끝나면 다음 영상을 저절로 보여 주기</label>
+    <p>영상은 YouTube에서 재생돼요. 이 앱을 쓰면 ${outLink(TERMS, "YouTube 서비스 약관")}에 동의하는 것이 돼요.</p>
+    <p>${outLink("privacy.html", "개인정보 처리방침")} · ${outLink(GPRIV, "Google 개인정보처리방침")}${CLIENT_ID ? ` · ${outLink(GPERM, "구글 계정에서 연결 관리")}` : ""}</p>
+    <div class="row">${CLIENT_ID && (S.found || ytToken) ? '<button class="btn plain" data-do="cut">구글 연결 끊기</button>' : ""}<button class="btn plain" data-do="wipe">이 기기의 기록 모두 지우기</button></div></section>
   <section><h2 style="margin:8px 0 12px">모든 영상 ${allVideos().length}편</h2><div class="grid">${allVideos().map(v => `<button class="card" data-do="watch" data-v="${esc(v.id)}">${thumb(v)}<span>${esc(v.ko)}<br><span class="soft">${lvName(v.lv)}${v.sec ? ", " + mmss(v.sec) : ""}, ${esc(v.by || "직접 넣음")}</span></span></button>`).join("")}</div></section></div>`, {
     find, unfind: () => { S.found = null; save(); parents("찾은 영상을 모두 뺐어요."); },
     watch: id => watch(id, undefined, undefined, true),
+    wipe: (_, b) => wipe(b), cut: () => cutGoogle(),
     del: id => { S.custom = S.custom.filter(c => c.id !== id); save(); parents("영상을 뺐어요."); },
   });
   app.querySelectorAll("[data-lv]").forEach(s => { s.onchange = () => { const k = S.kids[+s.dataset.lv]; k.lv = s.value === "" ? null : +s.value; k.from = k.hist.length; k.skip = 0; save(); }; });
+  $("#an").onchange = e => { S.auto = e.target.checked; save(); };
   if ($("#kidf")) $("#kidf").onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (n) { S.kids.push(newKid(n)); save(); parents(`${n} 이름을 더했어요.`); } };
   $("#vf").onsubmit = e => {
     e.preventDefault();
