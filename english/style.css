@@ -210,3 +210,16 @@ td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .flip .pic { font-size: 40px; line-height: 1.2; }
 .nextup { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: center; padding: 14px; border-radius: 16px; background: var(--wall); }
 .nextup > div:last-child { display: grid; gap: 8px; justify-items: start; }
+/* 단어 만나기와 내 단어 */
+.meet { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.meet .card { padding: 16px 8px; text-align: center; border: 4px solid transparent; }
+.meet .card span { padding: 0; }
+.meet .pic { font-size: 68px; line-height: 1.25; }
+.meet .en { font-size: 26px; overflow-wrap: anywhere; }
+.meet .on { border-color: var(--ink); background: var(--ticket); }
+.word.find[aria-pressed="true"] { background: var(--ticket); }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.chip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--wall); border-radius: 14px; padding: 10px 14px; text-align: left; line-height: 1.25; }
+.chip > span:first-child { font-size: 30px; }
+.chip .en { font-size: 20px; overflow-wrap: anywhere; }
+.chip .grow { font-size: 24px; }

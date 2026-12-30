@@ -9,7 +9,7 @@ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.
 } } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const kid = () => S.kids[S.cur];
-const newKid = name => ({ name, lv: null, hist: [], wrong: {}, skip: 0 });
+const newKid = name => ({ name, lv: null, hist: [], mem: {}, skip: 0 });
 
 /* ───────── 도우미 ───────── */
 const app = document.getElementById("app");
@@ -152,15 +152,58 @@ function placed(lv) {
   const k = kid(); k.lv = lv; k.placed = day(); k.from = k.hist.length; k.skip = 0; save();
   show(`<div class="panel narrow">
     <h1>${esc(k.name)}에게는 ${lv ? `${lv}단계, ` : ""}${LEVELS[lv].name} 영상이 좋아요</h1>
-    <p>${LEVELS[lv].desc}. 시험을 잘 보면 다음 단계로 올라가요.</p>
+    <p>${LEVELS[lv].desc}. 영상을 잘 알아들으면 다음 단계로 올라가요.</p>
     <button class="btn" data-do="home">영상 고르러 가기</button></div>`);
 }
 
+/* ───────── 기억 ─────────
+   잊어버릴 때쯤 다시 만나야 오래 남는다. 떠올릴 때마다 다음에 만날 날이 멀어지고, 생각이 안 나면 한 단계만 물러나 내일 다시 만난다.
+   k.mem[단어] = { b: 몇 번째 간격, d: 다음에 만날 날, vid: 만난 영상, ko, pic } */
+const GAPS = [1, 2, 5, 12, 28, 75]; // 날 수
+const KNOWN = 3; // 하루, 이틀, 닷새 뒤에도 떠올렸으면 기억한 말로 친다
+const FOCUS = { 0: 3, 1: 3, 2: 4, 3: 4 }, WITH_VIDEO = 5, ONLY = 4; // 영상 하나의 새 단어 수, 영상 뒤에 섞을 단어 수, 따로 만날 때의 단어 수
+const later = n => day(new Date(Date.now() + n * 864e5));
+const grown = m => (m.b >= KNOWN ? "🌸" : m.b ? "🌱" : "🌰");
+function memOf(k) {
+  if (!k.mem) { // 예전 판에서 틀린 단어와 본 영상의 단어부터 다시 만난다
+    k.mem = {};
+    const put = w => { if (w && !k.mem[w.w]) k.mem[w.w] = { b: 0, d: day(), vid: w.vid, ko: w.ko, pic: w.pic }; };
+    for (const [w, vid] of Object.entries(k.wrong || {})) put(findWord(w, vid));
+    for (const id of new Set(k.hist.map(h => h.v))) { const v = video(id); if (v) v.words.slice(0, FOCUS[v.lv]).forEach(put); }
+    delete k.wrong; save();
+  }
+  return k.mem;
+}
+function memWord(w, m) { // 영상이 목록에서 빠졌어도 단어는 남는다
+  return findWord(w, m.vid) || allVideos().flatMap(v => v.words).find(x => x.w === w) || { w, ko: m.ko, pic: m.pic || "", ex: "", exKo: "", vid: m.vid };
+}
+const late = m => (Math.round((new Date(day()) - new Date(m.d)) / 864e5) + 1) / GAPS[m.b]; // 간격에 견주어 많이 늦은 단어, 곧 잊기 쉬운 단어부터
+const dueWords = k => Object.entries(memOf(k)).filter(([, m]) => m.d <= day()).sort((a, b) => late(b[1]) - late(a[1])).map(([w, m]) => memWord(w, m));
+function remember(w, ok) {
+  const mem = memOf(kid()), m = mem[w.w];
+  if (!m) mem[w.w] = { b: 0, d: later(GAPS[0]), vid: w.vid, ko: w.ko, pic: w.pic };
+  else if (!ok) { m.b = Math.max(0, m.b - 1); m.d = later(1); }
+  else if (m.d <= day()) { m.b = Math.min(GAPS.length - 1, m.b + 1); m.d = later(GAPS[m.b]); } // 때가 되기 전에 맞힌 것은 간격을 늘리지 않는다
+  save();
+}
+// 다시 만날 단어가 밀려 있으면 새 단어를 줄인다. 많이 만나고 잊는 것보다 적게 만나고 남는 것이 낫다.
+const roomFor = lv => { const n = dueWords(kid()).length; return n > 5 ? 2 : n > 3 ? 3 : FOCUS[lv]; };
+// 이 영상에서 만날 단어: 다시 만날 때가 된 것, 처음 보는 것, 덜 익은 것 차례. 다시 볼 때마다 새 단어로 바뀐다.
+function focusOf(v) {
+  const mem = memOf(kid()), rank = w => { const m = mem[w.w]; return !m ? (v.lv < 2 && !w.pic ? 2 : 1) : m.d <= day() ? 0 : 3 + m.b; };
+  return v.words.map((w, i) => ({ w, i, r: rank(w) })).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, roomFor(v.lv)).map(x => x.w);
+}
+// 단어가 나오는 장면. 두 번 넘게 떠올린 단어는 되도록 다른 영상의 장면을 보여 준다.
+function sceneOf(w) {
+  const all = allVideos().flatMap(v => v.words).filter(x => x.w === w.w && x.t !== undefined && x.t !== null), m = memOf(kid())[w.w];
+  return (m && m.b >= 2 && all.find(x => x.vid !== m.vid)) || all.find(x => x.vid === w.vid) || all[0] || null;
+}
+
 /* ───────── 영상 골라 주기 ─────────
-   지금 단계에서 안 본 것 먼저, 다 봤으면 본 지 오래된 것과 점수가 낮았던 것 먼저. */
+   지금 단계에서 안 본 것 먼저, 다 봤으면 본 지 오래된 것 먼저. */
 function pick() {
   const k = kid(), last = {};
-  k.hist.forEach((h, i) => { last[h.v] = { i, bad: h.s / h.n < 0.7 }; });
+  k.hist.forEach((h, i) => { last[h.v] = { i }; });
   const list = allVideos().filter(v => v.lv === k.lv);
   const mine = v => (S.custom.includes(v) || S.custom.some(c => c.id === v.id) ? 0 : 1);
   const liked = v => (k.like || []).find(t => v.tp.includes(t)), why = v => (liked(v) ? `좋아하는 ${topicName(liked(v))} 영상` : "아직 안 본 영상");
@@ -170,9 +213,9 @@ function pick() {
     return list.map((v, i) => ({ v, key: half(v) ?? key(v, i), d: daysOf(k, v.id) })).sort((a, b) => a.key - b.key)
       .map(x => ({ ...x.v, days: x.d, why: half(x.v) !== null ? "보다 만 영상" : !x.d ? "아직 안 본 영상" : x.d < REPEAT ? `${x.d}일 본 영상` : "닷새를 다 채운 영상" }));
   }
-  return list.map((v, i) => ({ v, key: half(v) ?? (last[v.id] ? 1e6 + last[v.id].i - (last[v.id].bad ? 3 : 0) : (mine(v) ? (liked(v) ? 1 : 2) : 0) * 1e4 + i) })) // 직접 넣은 것, 좋아하는 것, 나머지. 그 안에서는 적어 둔 차례대로
+  return list.map((v, i) => ({ v, key: half(v) ?? (last[v.id] ? 1e6 + last[v.id].i : (mine(v) ? (liked(v) ? 1 : 2) : 0) * 1e4 + i) })) // 직접 넣은 것, 좋아하는 것, 나머지. 그 안에서는 적어 둔 차례대로
     .sort((a, b) => a.key - b.key)
-    .map(x => ({ ...x.v, why: half(x.v) !== null ? "보다 만 영상" : !last[x.v.id] ? why(x.v) : last[x.v.id].bad ? "단어를 더 익힐 영상" : "전에 본 영상" }));
+    .map(x => ({ ...x.v, why: half(x.v) !== null ? "보다 만 영상" : !last[x.v.id] ? why(x.v) : "전에 본 영상" }));
 }
 const topBar = () => `<div class="top"><div class="who">${S.kids.map((k, i) =>
   `<button data-do="kid" data-v="${i}" aria-pressed="${i === S.cur}">${esc(k.name)}</button>`).join("")}</div>
@@ -185,7 +228,7 @@ function home() {
   const k = kid(); if (!k) return hello(); if (!tested(k)) return beforeTest();
   const list = pick(), n = list.length, at = k.skip % n;
   const v = list[at], others = [1, 2].filter(d => d < n).map(d => list[(at + d) % n]);
-  const wrong = Object.keys(k.wrong).length, first = k.lv === 0 && v.days < REPEAT;
+  const mem = Object.values(memOf(k)), due = Math.min(ONLY, dueWords(k).length), known = mem.filter(m => m.b >= KNOWN).length, first = k.lv === 0 && v.days < REPEAT;
   const p = posOf(k, v.id);
   const today = k.hist.some(h => h.v === v.id && h.d === day());
   show(`${topBar()}
@@ -202,10 +245,11 @@ function home() {
       </section>
       <section class="side">
         ${others.map(o => `<button class="mini" data-do="watch" data-v="${esc(o.id)}">${thumb(o)}<span><b>${esc(o.ko)}</b><span class="meta">${mmss(o.sec)}</span></span></button>`).join("")}
-        ${wrong ? `<button class="note" data-do="review"><h2>틀린 단어 ${wrong}개 다시 풀기</h2><span class="soft">맞히면 여기서 사라져요</span></button>` : ""}
+        ${due ? `<button class="note" data-do="review"><h2>단어 ${due}개를 다시 만나요</h2><span class="soft">잊어버리기 전에 한 번 더 만나요. 영상을 보고 나서도 나와요</span></button>` : ""}
+        ${mem.length ? `<button class="note" data-do="words"><h2>내 단어 ${mem.length}개</h2><span class="soft">🌸 기억한 말 ${known}개, 🌱 자라는 말 ${mem.length - known}개</span></button>` : ""}
         <button class="note" data-do="games"><h2>단어 놀이</h2><span class="soft">짝 맞추기, 카드 뒤집기, 문장 만들기</span></button>
         <button class="note" data-do="likes"><h2>좋아하는 것 고르기</h2><span class="soft">${(k.like || []).length ? k.like.map(t => TOPICS[t][1] + " " + topicName(t)).join(", ") : "좋아하는 영상이 먼저 나와요"}</span></button>
-        <button class="note" data-do="retest"><h2>단어 테스트 다시 하기</h2><span class="soft">지금은 ${lvName(k.lv)}</span></button>
+        <button class="note" data-do="retest"><h2>내 단계 다시 찾기</h2><span class="soft">지금은 ${lvName(k.lv)}</span></button>
         ${typeof Shortcut !== "undefined" && Shortcut.wanted() ? '<button class="note" data-do="shortcut"><h2>바탕화면에 바로가기 만들기</h2><span class="soft">아이콘만 누르면 바로 열려요</span></button>' : ""}
       </section>
     </div>
@@ -213,6 +257,7 @@ function home() {
     watch: id => watch(id),
     other: () => { k.skip = (k.skip + 1) % n; save(); home(); },
     review: () => review(),
+    words: () => myWords(),
     retest: () => beforeTest(),
     likes: () => likes(() => home()),
     games: () => games(),
@@ -243,8 +288,8 @@ function loadApi() {
 function cannotPlay(v, from, back, peek) {
   show(`<div class="panel narrow"><h1>이 영상을 열 수 없어요</h1>
     <p>${location.protocol === "file:" ? "파일을 바로 열면 유튜브가 나오지 않아요. 같은 폴더의 '영어극장 시작.bat'으로 열어 주세요." : "인터넷 연결을 확인하거나 다른 영상을 골라 주세요. 유튜브에서 지워진 영상일 수도 있어요."}</p>
-    <div class="row"><button class="btn" data-do="retry">다시 열기</button><button class="btn plain" data-do="out">${back ? "결과로 돌아가기" : "다른 영상 고르기"}</button></div></div>`,
-    { retry: () => watch(v.id, from, back, peek), out: () => (back ? back() : home()) });
+    <div class="row"><button class="btn" data-do="retry">다시 열기</button><button class="btn plain" data-do="out">${back ? "돌아가기" : "다른 영상 고르기"}</button></div></div>`,
+    { retry: () => watch(v.id, from, back, peek, true), out: () => (back ? back() : home()) });
 }
 // 유튜브가 기기 설정대로 자막을 켜는 일이 있어 시작할 때마다 끈다
 function noCaptions(p) {
@@ -252,17 +297,24 @@ function noCaptions(p) {
 }
 // back이 있으면 "그 부분만 다시 듣기"로, 끝나면 back으로 돌아간다
 // peek: 엄마 아빠가 미리 보는 것이라 아이의 이어 보기에 남기지 않는다
-async function watch(id, from, back, peek) {
-  const v = video(id); if (!v) return home();
+let focusNow = null; // 지금 보는 영상에서 찾을 단어
+async function watch(id, from, back, peek, met) {
+  const v = video(id); if (!v) return back ? back() : home();
   const clip = from !== undefined && back, k = kid(), old = clip || peek ? null : posOf(k, v.id);
-  show(`<div class="top"><h2>${esc(v.ko)}</h2><button class="link" data-do="leave">${clip ? "결과로 돌아가기" : "그만 보기"}</button></div>
+  if (!clip && !peek) {
+    if (!focusNow || focusNow.id !== v.id || !met) focusNow = { id: v.id, ws: focusOf(v) };
+    if (!old && !met) return meet(v, focusNow.ws);
+  }
+  const look = clip || peek ? [] : focusNow.ws;
+  show(`<div class="top"><h2>${esc(v.ko)}</h2><button class="link" data-do="leave">${clip ? "돌아가기" : "그만 보기"}</button></div>
   <div class="watch"><div class="stack">
       <div class="player"><p>영상을 불러오고 있어요</p><div id="yt"></div></div>
-      ${clip ? '<button class="btn" data-do="leave">결과로 돌아가기</button>' : `<div class="bar" role="presentation"><i id="bar"></i></div>
-      ${peek ? "" : `<button class="btn" id="go" data-do="quiz" disabled>${v.lv ? "영상을 보면 시험이 열려요" : "영상을 보면 따라 말하기가 열려요"}</button>`}
+      ${clip ? '<button class="btn" data-do="leave">돌아가기</button>' : `<div class="bar" role="presentation"><i id="bar"></i></div>
+      ${peek ? "" : `<button class="btn" id="go" data-do="quiz" disabled>${v.lv ? "영상을 보면 단어 놀이가 열려요" : "영상을 보면 따라 말하기가 열려요"}</button>`}
       ${old ? '<button class="link" data-do="first">처음부터 보기</button>' : ""}`}</div>
-    <section class="wordlist"><h2>${clip ? "이 영상의 단어" : "이 단어가 나오면 찾아봐요"}</h2>${v.words.map(w => wordRow(w)).join("")}</section>
-  </div>`, { leave: () => (clip ? back() : peek ? parents() : home()), quiz: () => after(v), first: () => { if (player && player.seekTo) { player.seekTo(0, true); player.playVideo(); } } });
+    <section class="wordlist">${look.length ? `<h2>들리면 눌러요</h2>${look.map((w, n) => `<button class="word find" data-do="found" data-v="${n}" aria-pressed="false"><span aria-hidden="true">${w.pic || "👂"}</span><span class="en" lang="en">${esc(w.w)}</span><span class="soft">${esc(w.ko)}</span></button>`).join("")}`
+      : `<h2>이 영상의 단어</h2>${v.words.map(w => wordRow(w)).join("")}`}</section>
+  </div>`, { leave: () => (clip ? back() : peek ? parents() : home()), quiz: () => after(v), found: (n, b) => { b.setAttribute("aria-pressed", "true"); b.lastElementChild.textContent = "찾았다!"; }, first: () => { if (player && player.seekTo) { player.seekTo(0, true); player.playVideo(); } } });
   const my = playToken;
   if (location.protocol === "file:") return cannotPlay(v, from, back, peek);
   try { await loadApi(); } catch (e) { if (my === playToken) cannotPlay(v, from, back, peek); return; }
@@ -272,8 +324,8 @@ async function watch(id, from, back, peek) {
     if (seen.size < 5) return;
     k.pos = k.pos || {}; k.pos[v.id] = { t: Math.floor(at), s: pack(seen), i: Date.now() }; k.skip = 0; save();
   };
-  const open = () => { if (opened || clip || peek) return; opened = true; const b = $("#go"); b.disabled = false; b.textContent = v.lv ? "단어시험 보기" : "따라 말하기"; };
-  // 끝까지 가면 저절로 시험으로. 많이 건너뛰었으면 처음 건너뛴 곳부터 이어서 보여 준다. 유튜브 추천 화면에 머물지 않게.
+  const open = () => { if (opened || clip || peek) return; opened = true; const b = $("#go"); b.disabled = false; b.textContent = v.lv ? "단어 놀이 하기" : "따라 말하기"; };
+  // 끝까지 가면 저절로 단어 놀이로. 많이 건너뛰었으면 처음 건너뛴 곳부터 이어서 보여 준다. 유튜브 추천 화면에 머물지 않게.
   const finish = () => {
     if (clip) return back();
     if (peek) return parents();
@@ -308,11 +360,26 @@ async function watch(id, from, back, peek) {
     seen.add(Math.floor(pos)); last = at = pos;
     if (keepPos && Date.now() - saved > 5000) { saved = Date.now(); keepPos(); } // 갑자기 꺼져도 자리가 남게
     total = total || player.getDuration();
-    const need = total * 0.7; // 노래 앞뒤 화면을 빼고 70%를 보면 시험이 열림
+    const need = total * 0.7; // 노래 앞뒤 화면을 빼고 70%를 보면 단어 놀이가 열림
     $("#bar").style.width = Math.min(100, seen.size / need * 100) + "%";
     if (need && seen.size >= need) open();
     if (total && player.getDuration() - pos < 0.7) finish(); // 끝났다는 신호가 안 오는 기기도 있다
   }, 500);
+}
+
+// 영상 전에 단어를 그림과 소리로 먼저 만난다. 다 들려주면 저절로 영상이 시작된다.
+function meet(v, ws) {
+  show(`<div class="quiz"><div class="ask"><h1>이 말이 나오나 들어 봐!</h1><p class="soft">${esc(v.ko)}</p></div>
+    <div class="meet">${ws.map((w, n) => `<button class="card" data-do="say" data-v="${esc(w.w)}" id="m${n}"><span class="pic" aria-hidden="true">${w.pic || "👂"}</span><b class="en" lang="en">${esc(w.w)}</b><span class="soft">${esc(w.ko)}</span></button>`).join("")}</div>
+    <button class="btn" data-do="go">영상 보기</button><button class="link" data-do="home">처음으로</button></div>`, { go: () => watch(v.id, undefined, undefined, false, true) });
+  const my = playToken; let i = 0;
+  const step = () => {
+    if (my !== playToken) return;
+    ws.forEach((_, n) => $(`#m${n}`).classList.toggle("on", n === i));
+    if (i === ws.length) return watch(v.id, undefined, undefined, false, true);
+    say(ws[i++].w); setTimeout(step, 2300);
+  };
+  setTimeout(step, 700);
 }
 
 /* ───────── 문제 만들기 ───────── */
@@ -370,42 +437,57 @@ const KINDS = {
 // 볼 때마다 문제 종류와 차례가 달라지게 섞는다
 const mixKinds = (lv, n) => { const out = []; while (out.length < n) out.push(...shuffle(KINDS[lv])); return out.slice(0, n); };
 const PAIRS = 3;
-function videoQuiz(v, spoke) {
-  const mixed = shuffle(v.words), words = v.lv ? mixed.slice(0, v.lv === 1 ? 6 : 8)
-    : shuffle([...mixed.filter(w => w.pic), ...mixed.filter(w => !w.pic)].slice(0, 4)); // 첫걸음은 그림 있는 단어 먼저, 네 문제만
-  const solo = v.lv && words.length >= PAIRS + 2 ? words.slice(0, -PAIRS) : words, kinds = mixKinds(v.lv, solo.length);
-  const qs = solo.map((w, i) => makeQ(w, kinds[i], v.words));
-  if (solo !== words) qs.push(makeMatch(words.slice(-PAIRS), v.words)); // 끝은 짝 맞추기
-  runQuiz({ title: "단어시험", qs, done: r => result(v, words, r, spoke) });
+// 여러 번 떠올린 단어일수록 어렵게 묻는다. 읽기가 서툰 첫걸음과 1단계는 듣기부터.
+const LADDER = {
+  0: [["listenPic"], ["listenPic", "ox"], ["listenKo", "ox"], ["pic2word", "listenWord"]],
+  1: [["listenPic"], ["listenKo", "ox"], ["pic2word", "listenWord"], ["pic2word", "letter"], ["ko2word", "letter"]],
+  2: [["listenKo", "listenPic"], ["listenSent", "word2ko"], ["listenWord", "blank"], ["ko2word", "letter"], ["spell", "order"]],
+  3: [["listenKo", "word2ko"], ["listenSent", "blank"], ["ko2word", "blank"], ["spell", "order"]],
+};
+function recallQ(w, pool) {
+  const k = kid(), m = memOf(k)[w.w], steps = LADDER[k.lv], l = steps[Math.min(m ? m.b : 0, steps.length - 1)];
+  return makeQ(w, l[Math.floor(Math.random() * l.length)], pool);
+}
+// 새 단어를 떠올리고, 예전 단어를 몇 개 만난 뒤, 새 단어를 한 번 더 떠올린다. 사이가 떨어져야 더 잘 남는다.
+function videoQuiz(v, spoke, again) {
+  const ws = again || (focusNow && focusNow.id === v.id ? focusNow.ws : focusOf(v));
+  const old = dueWords(kid()).filter(w => !ws.some(x => x.w === w.w)).slice(0, WITH_VIDEO);
+  const last = v.lv && ws.length >= PAIRS ? [makeMatch(shuffle(ws).slice(0, PAIRS), v.words)] : shuffle(ws).map(w => makeQ(w, "ox", v.words));
+  runQuiz({ title: "단어 놀이", qs: [...shuffle(ws).map(w => recallQ(w, v.words)), ...old.map(w => recallQ(w, wordsOf(v.lv))), ...last], done: got => result(v, ws, old, got, spoke) });
 }
 function review() {
-  const k = kid(), ws = [];
-  for (const [w, vid] of Object.entries(k.wrong)) { const f = findWord(w, vid); f ? ws.push(f) : delete k.wrong[w]; }
-  save(); if (!ws.length) return home();
-  const words = shuffle(ws).slice(0, 8), kinds = mixKinds(k.lv, 8);
+  const words = dueWords(kid()).slice(0, ONLY); if (!words.length) return home();
   runQuiz({
-    title: "틀린 단어", qs: words.map((w, i) => makeQ(w, kinds[i], wordsOf(k.lv))),
-    done: r => {
-      words.forEach((w, i) => { if (r[i]) delete k.wrong[w.w]; }); save();
-      const left = Object.keys(k.wrong).length;
-      show(`<div class="panel narrow"><h1>${r.filter(Boolean).length}개를 익혔어요</h1>
-        <p>${left ? `아직 ${left}개가 남았어요. 다음에 또 풀어 봐요.` : "틀린 단어를 모두 익혔어요!"}</p>
-        <button class="btn" data-do="home">처음으로</button></div>`);
+    title: "다시 만난 단어", qs: words.map(w => recallQ(w, wordsOf(kid().lv))),
+    done: () => {
+      const left = dueWords(kid()).length;
+      show(`<div class="panel" style="max-width:760px;margin:0 auto"><h1>단어를 다시 만났어요</h1>${chips(words)}
+        <p>며칠 뒤에 또 만나면 더 오래 기억나요.</p>
+        <button class="btn" data-do="home">영상 보러 가기</button>${left ? `<button class="btn plain" data-do="more">단어 더 만나기</button>` : ""}</div>`, { more: () => review() });
     },
   });
 }
+const chips = ws => `<div class="chips">${ws.map(w => { const m = memOf(kid())[w.w]; return `<button class="chip" data-do="say" data-v="${esc(w.w)}"><span aria-hidden="true">${w.pic || "👂"}</span><span><b class="en" lang="en">${esc(w.w)}</b><br><span class="soft">${esc(w.ko)}</span></span><span class="grow" aria-hidden="true">${m ? grown(m) : ""}</span></button>`; }).join("")}</div>`;
+function myWords() {
+  const all = Object.entries(memOf(kid())).map(([w, m]) => ({ ...memWord(w, m), b: m.b }));
+  const part = (t, d, ok) => { const l = all.filter(w => ok(w.b)).reverse(); return l.length ? `<section class="panel"><h2>${t} ${l.length}개</h2><p class="soft">${d}</p>${chips(l)}</section>` : ""; };
+  show(`<div class="top"><h1>내 단어</h1><button class="btn plain" data-do="home">나가기</button></div><div class="stack">
+    ${part("🌸 기억한 말", "며칠이 지나도 떠올린 말이에요", b => b >= KNOWN)}${part("🌱 자라는 말", "다시 만나서 떠올린 말이에요", b => b > 0 && b < KNOWN)}${part("🌰 처음 만난 말", "내일 다시 만나면 싹이 나요", b => b === 0)}</div>`);
+}
 
-/* ───────── 시험 풀기 ───────── */
-function runQuiz({ title, qs, done, placement, stop }) {
-  const res = []; let i = 0, retry = [];
+/* ───────── 문제 풀기 ───────── */
+function runQuiz({ title, qs, done, placement, stop, game }) {
+  const res = [], got = new Map(); let i = 0, retry = []; // got: 단어마다 처음 떠올렸는지
+  const note = (w, ok) => { if (!placement && !got.has(w.w)) { got.set(w.w, ok); if (!game || memOf(kid())[w.w]) remember(w, ok); } };
+  const once = w => { if (!retry.some(q => q.w.w === w.w)) retry.push(makeQ(w, kid().lv < 2 ? "listenPic" : "word2ko", qs.map(x => x.w))); }; // 끝에 한 번만 더
   const label = { listenPic: "잘 듣고 그림을 골라요", listenKo: "잘 듣고 뜻을 골라요", pic2word: "그림에 맞는 단어를 골라요", word2ko: "무슨 뜻일까요?", ko2word: "영어로 무엇일까요?", blank: "빈칸에 들어갈 단어를 골라요", spell: "글자를 차례로 눌러 단어를 만들어요",
     listenWord: "잘 듣고 영어 단어를 골라요", listenSent: "문장에서 들린 단어를 골라요", letter: "빠진 글자를 골라요", ox: "뜻이 맞으면 ○, 틀리면 ✕", order: "차례대로 눌러 문장을 만들어요", match: "뜻이 같은 것끼리 짝을 지어요" };
   const exam = () => (i < qs.length ? qs[i] : retry[i - qs.length]);
-  const holes = () => qs.map((_, n) => `<i class="${placement ? (n < res.length ? "hit" : n === i ? "now" : "") : n < res.length ? ([].concat(res[n]).every(Boolean) ? "hit" : "miss") : n === i ? "now" : ""}"></i>`).join("");
+  const holes = () => qs.map((_, n) => `<i class="${n < res.length ? "hit" : n === i ? "now" : ""}"></i>`).join("");
   const next = () => {
     i++;
     if (placement && stop && stop(res)) return done(res);
-    if (i >= qs.length + retry.length) return done(res.flat());
+    if (i >= qs.length + retry.length) return done(placement ? res : got);
     draw();
   };
   function draw() {
@@ -439,7 +521,7 @@ function runQuiz({ title, qs, done, placement, stop }) {
       { choose, tile, undo, next, dunno: () => settle(false), mute: () => mute() });
     // 소리가 안 나는 기기에서는 같은 보기로 글자 문제로 바꾼다
     const mute = () => { if (locked || exam() !== q || !/^listen/.test(q.kind)) return; q.kind = { listenPic: "pic2word", listenKo: "word2ko", listenWord: "ko2word", listenSent: "blank" }[q.kind]; draw(); };
-    if (listen) say(voice, mute);
+    if (listen || q.kind === "ox") say(voice, mute); // 맞을까 틀릴까는 글자를 못 읽어도 풀 수 있게
 
     let typed = [], locked = false;
     function choose(n, b) {
@@ -464,12 +546,14 @@ function runQuiz({ title, qs, done, placement, stop }) {
     function undo() { if (!locked) { typed.pop(); paint(); } }
     function settle(ok) {
       if (locked) return; locked = true;
-      if (!extra) { res.push(ok); if (!ok && !placement) retry.push(makeQ(w, "word2ko", qs.map(x => x.w))); }
+      if (!extra) { res.push(ok); note(w, ok); if (!ok && !placement) once(w); }
       if (placement) return next();
       if ($(".holes")) $(".holes").innerHTML = holes();
       say(/^(order|listenSent)$/.test(q.kind) ? sentence(w) : w.w);
-      $("#tell").innerHTML = `<div class="tell ${ok ? "ok" : "no"}"><span>${ok ? "맞았어요!" : "아까워요."} <span class="en" lang="en">${esc(w.w)}</span> ${esc(w.ko)}${q.kind === "order" ? `<br><span class="en" lang="en">${esc(sentence(w))}</span>` : ""}</span><button class="btn" data-do="next">다음</button></div>`;
-      const b = $("#tell .btn"); b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" });
+      const sc = ok ? null : sceneOf(w); // 생각이 안 나면 그 말이 나온 장면으로
+      if (sc) acts.scene = () => watch(sc.vid, sc.t, next);
+      $("#tell").innerHTML = `<div class="tell ${ok ? "ok" : "no"}"><span>${ok ? "기억했네요!" : "이 말이에요."} ${w.pic} <span class="en" lang="en">${esc(w.w)}</span> ${esc(w.ko)}${q.kind === "order" ? `<br><span class="en" lang="en">${esc(sentence(w))}</span>` : ""}</span>${sc ? '<button class="btn plain" data-do="scene">영상에서 보기</button>' : ""}<button class="btn" data-do="next">다음</button></div>`;
+      const b = $("#tell [data-do=next]"); b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" });
     }
   }
   // 짝 맞추기: 처음 골랐을 때 틀린 단어만 틀린 것으로 친다
@@ -488,9 +572,9 @@ function runQuiz({ title, qs, done, placement, stop }) {
         if (q.right[n] !== w) { miss.add(w); b.classList.add("wrong"); setTimeout(() => b.classList.remove("wrong"), 500); return; }
         ok.add(w); for (const x of [b, l]) { x.disabled = true; x.classList.add("right"); } l.setAttribute("aria-pressed", "false"); on = null;
         if (ok.size < q.ws.length) return;
-        res.push(q.ws.map(x => !miss.has(x))); retry.push(...[...miss].map(x => makeQ(x, "word2ko", q.ws)));
+        res.push(true); for (const x of q.ws) note(x, !miss.has(x)); miss.forEach(once);
         $(".holes").innerHTML = holes();
-        $("#tell").innerHTML = `<div class="tell ${miss.size ? "no" : "ok"}"><span>${miss.size ? "모두 찾았어요. 헷갈린 단어는 한 번 더 풀어요." : "한 번에 다 찾았어요!"}</span><button class="btn" data-do="next">다음</button></div>`;
+        $("#tell").innerHTML = `<div class="tell ${miss.size ? "no" : "ok"}"><span>${miss.size ? "모두 찾았어요. 헷갈린 단어는 한 번 더 만나요." : "한 번에 다 찾았어요!"}</span><button class="btn" data-do="next">다음</button></div>`;
         const t = $("#tell .btn"); t.focus({ preventScroll: true }); t.scrollIntoView({ block: "nearest" });
       },
       next,
@@ -500,7 +584,7 @@ function runQuiz({ title, qs, done, placement, stop }) {
 }
 
 /* ───────── 단어 놀이 ─────────
-   본 영상의 단어로 논다. 단계에는 영향을 주지 않고, 맞힌 단어는 틀린 단어 목록에서 빠진다. */
+   본 영상의 단어로 논다. 단계에는 영향을 주지 않는다. */
 const GAMES = [
   ["match", "🧩", "짝 맞추기", "영어와 뜻을 이어요", () => true],
   ["cards", "🃏", "카드 뒤집기", "같은 뜻의 카드 두 장을 찾아요", () => true],
@@ -510,9 +594,10 @@ const GAMES = [
   ["mix", "🎲", "섞어서 풀기", "여러 문제가 나와요", () => true],
 ];
 function gameWords(ok) {
-  const k = kid(), seen = new Set(k.hist.map(h => h.v)), have = new Set(), out = [];
+  const k = kid(), mem = memOf(k), have = new Set(), out = [];
   const all = allVideos(), near = all.filter(v => v.lv === k.lv);
-  for (const list of [all.filter(v => seen.has(v.id)), near, all]) { // 본 영상이 적으면 지금 단계 단어로 채운다
+  const mine = { words: Object.entries(mem).map(([w, m]) => memWord(w, m)) };
+  for (const list of [[mine], near, all]) { // 만난 단어가 적으면 지금 단계 단어로 채운다
     if (out.length >= 8) break;
     for (const w of shuffle(list.flatMap(v => v.words))) if (ok(w) && !have.has(w.w) && !out.some(o => o.ko === w.ko || (o.pic && o.pic === w.pic))) { have.add(w.w); out.push(w); if (out.length === 24) break; }
   }
@@ -530,11 +615,7 @@ function play(id) {
   const kinds = id === "listen" ? ["listenPic", "listenWord", "listenKo", "listenSent"] : id === "letters" ? ["letter", "spell"] : id === "order" ? ["order"] : null;
   const mixed = kinds ? words.map((_, i) => kinds[i % kinds.length]) : mixKinds(k.lv, words.length);
   const qs = id === "match" ? [0, 3, 6].map(a => makeMatch(words.slice(a, a + 3), pool)) : words.map((w, i) => makeQ(w, mixed[i], pool));
-  runQuiz({ title: g[2], qs, done: r => {
-    words.forEach((w, i) => { if (r[i]) delete k.wrong[w.w]; else k.wrong[w.w] = w.vid; }); save();
-    const s = r.filter(Boolean).length;
-    played(s === r.length ? "모두 맞혔어요!" : `${r.length}개 가운데 ${s}개 맞혔어요`, words.filter((_, i) => !r[i]), id);
-  } });
+  runQuiz({ title: g[2], qs, game: true, done: got => played("다 했어요!", words.filter(w => got.get(w.w) === false), id) });
 }
 const played = (h, miss, id) => show(`<div class="panel" style="max-width:760px;margin:0 auto"><h1>${h}</h1>
   ${miss.length ? `<h2>다시 들어 볼 단어</h2>${miss.map(w => wordRow(w)).join("")}` : ""}
@@ -652,44 +733,39 @@ function speak(title, list, done) {
 }
 
 /* ───────── 결과와 단계 조절 ───────── */
-function result(v, words, r, spoke) {
-  const k = kid(), s = r.filter(Boolean).length, n = r.length;
-  k.hist.push({ d: day(), v: v.id, ko: v.ko, lv: v.lv, s, n, sp: spoke || 0 });
-  words.forEach((w, i) => { if (r[i]) delete k.wrong[w.w]; else k.wrong[w.w] = w.vid; });
-  if (k.pos) delete k.pos[v.id]; // 시험까지 마쳐야 다 본 것
-  k.skip = 0; save();
-  // 지금 단계 영상만 본다. 두 번 이어서 85% 넘으면 올리기, 두 번 이어서 반도 못 맞히면 내리기.
-  // 같은 영상 시험을 이어서 다시 보면 첫 점수만 친다.
+function result(v, ws, old, got, spoke) {
+  const k = kid(), n = got.size, s = [...got.values()].filter(Boolean).length;
+  k.hist.push({ d: day(), v: v.id, ko: v.ko, lv: v.lv, s, n, sp: spoke || 0 }); // 점수는 단계를 맞추는 데만 쓴다
+  if (k.pos) delete k.pos[v.id]; // 단어 놀이까지 마쳐야 다 본 것
+  k.skip = 0; focusNow = null; save();
+  // 지금 단계 영상만 본다. 두 번 이어서 85% 넘으면 올리기, 두 번 이어서 반도 못 떠올리면 내리기.
+  // 같은 영상을 이어서 다시 보면 처음 것만 친다.
   const two = k.hist.slice(k.from || 0).filter(h => h.lv === k.lv).filter((h, i, a) => !i || a[i - 1].v !== h.v).slice(-2), rate = h => h.s / h.n;
-  // 첫걸음은 닷새를 채운 영상 둘의 마지막 점수로 본다.
+  // 첫걸음은 닷새를 채운 영상 둘의 마지막 것으로 본다.
   const full = k.hist.slice(k.from || 0).filter(h => h.lv === 0 && daysOf(k, h.v) >= REPEAT), lastOf = Object.values(Object.fromEntries(full.map(h => [h.v, h])));
   const move = v.lv !== k.lv ? 0 : k.lv === 0 ? (lastOf.length > 1 && lastOf.slice(-2).every(h => rate(h) >= 0.85) ? 1 : 0)
     : two.length < 2 ? 0 : k.lv < 3 && two.every(h => rate(h) >= 0.85) ? 1 : k.lv > 0 && two.every(h => rate(h) < 0.5) ? -1 : 0;
-  resultScreen(v, words, r, s, n, move, true);
+  resultScreen(v, ws, old, move, true);
 }
 // go: 잠시 뒤 다음 영상으로 저절로 넘어간다. 화면을 만지면 멈춘다. 단계를 바꿀지 물을 때는 기다린다.
-function resultScreen(v, words, r, s, n, move, go) {
-  const k = kid(), miss = words.filter((_, i) => !r[i]);
+function resultScreen(v, ws, old, move, go) {
+  const k = kid();
   const nx = pick().find(x => x.id !== v.id && !k.hist.some(h => h.v === x.id && h.d === day())); // 오늘 안 본 영상
   show(`<div class="panel" style="max-width:760px;margin:0 auto">
-    <div class="ticket"><span class="t">${esc(v.ko)}</span><span class="holes">${r.map(x => `<i class="${x ? "hit" : "miss"}"></i>`).join("")}</span></div>
-    <h1>${n}개 가운데 ${s}개 맞혔어요</h1>
-    ${v.lv === 0 ? `${days(daysOf(k, v.id))}<p>${daysOf(k, v.id) < REPEAT ? "내일 또 같이 봐요. 되풀이할수록 말이 쉬워져요." : "이 영상은 닷새를 다 채웠어요. 다음 영상으로 가요."}</p>` : ""}
-    ${miss.length ? `<div class="again"><h2>다시 들어 볼 단어</h2>${miss.map(w => wordRow(w, w.t !== undefined && w.t !== null ? `<button class="link" data-do="clip" data-v="${esc(w.w)}">영상에서 ${esc(w.w)} 듣기</button>` : "")).join("")}</div>`
-      : "<p>영상에 나온 단어를 모두 알아들었어요!</p>"}
-    ${move ? `<div class="note" style="background:var(--wall)"><h2>${move > 0 ? `잘하고 있어요. ${k.lv + 1}단계, ${LEVELS[k.lv + 1].name}에 가 볼까요?` : `조금 더 쉬운 ${lvName(k.lv - 1)}부터 볼까요?`}</h2>
+    <h1>오늘 만난 말</h1>${chips(ws)}
+    ${old.length ? `<h2>다시 만난 말</h2>${chips(old)}` : ""}
+    <p>${v.lv ? "내일 또 만나면 더 오래 기억나요." : daysOf(k, v.id) < REPEAT ? "내일 또 같이 봐요. 되풀이할수록 말이 쉬워져요." : "이 영상은 닷새를 다 채웠어요. 다음 영상으로 가요."}</p>${v.lv ? "" : days(daysOf(k, v.id))}
+    ${move ? `<div class="note" style="background:var(--wall)"><h2>${move > 0 ? `잘 알아듣고 있어요. ${k.lv + 1}단계, ${LEVELS[k.lv + 1].name}에 가 볼까요?` : `조금 더 쉬운 ${lvName(k.lv - 1)}부터 볼까요?`}</h2>
       <div class="row" style="margin-top:12px"><button class="btn" data-do="move">좋아요</button></div></div>` : ""}
-    ${v.lv ? `<button class="btn${move || nx ? " plain" : ""}" data-do="speak">🎤 따라 말하기</button>` : ""}
     ${nx && !move ? `<div class="nextup"><div>${thumb(nx)}</div><div><span class="soft" id="cd">다음 영상</span><b>${esc(nx.ko)}</b><button class="btn" data-do="nextv">다음 영상 보기</button></div></div>` : ""}
-    <div class="row"><button class="btn plain" data-do="home">처음으로</button><button class="btn plain" data-do="again">시험 다시 보기</button></div></div>`, {
-    clip: w => { const x = words.find(y => y.w === w); watch(v.id, x.t, () => resultScreen(v, words, r, s, n, move)); },
+    <div class="row">${v.lv ? '<button class="btn plain" data-do="speak">🎤 따라 말하기</button>' : ""}<button class="btn plain" data-do="home">처음으로</button><button class="btn plain" data-do="again">한 번 더 떠올리기</button></div></div>`, {
     move: () => { k.lv += move; k.from = k.hist.length; k.skip = 0; save(); home(); },
-    again: () => videoQuiz(v),
-    speak: () => speak(v.ko, sentences(v, miss), c => { const h = k.hist[k.hist.length - 1]; if (h && h.v === v.id) h.sp = (h.sp || 0) + c; save(); resultScreen(v, words, r, s, n, move, true); }),
+    again: () => runQuiz({ title: "단어 놀이", qs: shuffle(ws).map(w => makeQ(w, mixKinds(k.lv, 1)[0], v.words)), done: () => resultScreen(v, ws, old, move, true) }),
+    speak: () => speak(v.ko, sentences(v, ws), c => { const h = k.hist[k.hist.length - 1]; if (h && h.v === v.id) h.sp = (h.sp || 0) + c; save(); resultScreen(v, ws, old, move, true); }),
     nextv: () => watch(nx.id),
   });
   if (!go || !nx || move) return;
-  const my = playToken; let left = miss.length ? 15 : 8;
+  const my = playToken; let left = 8;
   const stop = () => { clearInterval(t); removeEventListener("pointerdown", stop); document.removeEventListener("visibilitychange", stop); if (my === playToken) $("#cd").textContent = "다음 영상"; };
   const tick = () => { if (my !== playToken) return stop(); if (left <= 0) { stop(); return watch(nx.id); } $("#cd").textContent = `${left--}초 뒤에 다음 영상이 나와요. 화면을 누르면 멈춰요`; };
   const t = setInterval(tick, 1000); tick();
@@ -720,7 +796,7 @@ function finder() {
     <p>${allLikes().length ? `좋아하는 것: ${allLikes().map(t => TOPICS[t][1] + " " + topicName(t)).join(", ")}. 이런 영상을 더 많이 찾아요.` : "아이 화면에서 좋아하는 것을 고르면 그런 영상을 더 많이 찾아요."}</p>
     ${f && [...(f.like || [])].sort().join() !== allLikes().sort().join() ? "<p><b>좋아하는 것이 바뀌었어요. 다시 찾으면 맞는 영상이 더 들어와요.</b></p>" : ""}
     ${f ? `<p>${esc(day(new Date(f.at)))}에 찾은 영상 ${f.list.length}편이 있어요. ${FIND.days}일이 지나면 사라지니 그 전에 다시 찾아 주세요.</p>` : ""}
-    <p class="soft">시험 단어는 영상 소개 글에서 저절로 고른 것이라 영상에 안 나오는 말이 섞일 수 있어요.</p>
+    <p class="soft">단어는 영상 소개 글에서 저절로 고른 것이라 영상에 안 나오는 말이 섞일 수 있어요.</p>
     <p class="err" id="fe"></p>
     <div class="row"><button class="btn" data-do="find">${f ? "다시 찾기" : "구글 로그인하고 찾기"}</button>${f ? '<button class="btn plain" data-do="unfind">찾은 영상 모두 빼기</button>' : ""}</div></section>`;
 }
@@ -736,21 +812,27 @@ async function find() {
     if (here()) parents(`영상 ${got.list.length}편을 찾아 넣었어요.${got.part ? " 연결이 안 된 채널은 빠졌어요." : ""}`);
   } catch (e) { if (here()) { b.disabled = false; b.textContent = word; er.textContent = WHY[e.message] || WHY.net; } }
 }
+function memSum(k) {
+  const l = Object.entries(memOf(k)); if (!l.length) return "";
+  const list = (t, ok) => { const x = l.filter(([, m]) => ok(m.b)); return x.length ? `<p>${t} ${x.length}개: <span class="en" lang="en">${x.slice(-30).map(([w]) => esc(w)).join(", ")}</span></p>` : ""; };
+  return `${list("🌸 기억한 말", b => b >= KNOWN)}${list("🌱 자라는 말", b => b > 0 && b < KNOWN)}${list("🌰 처음 만난 말", b => b === 0)}
+    <p class="soft">만난 단어는 1일, 2일, 5일, 12일, 28일 뒤에 다시 나와요. 생각이 안 난 단어는 다음 날 다시 나와요. 닷새 뒤에도 떠올리면 기억한 말로 옮겨요.</p>`;
+}
 function parents(msg = "") {
   if (CLIENT_ID) loadGis().catch(() => {}); // 미리 불러 두어야 단추를 눌렀을 때 창이 바로 뜬다
   show(`<div class="top"><h1>엄마 아빠</h1><button class="btn plain" data-do="home">나가기</button></div>
   <div class="stack">${msg ? `<p class="note" role="status">${esc(msg)}</p>` : ""}
   ${S.kids.map((k, i) => `<section class="panel"><h2>${esc(k.name)}</h2>
     <div class="row"><label>단계 <select data-lv="${i}">${tested(k) ? "" : '<option value="">테스트 전</option>'}${[0, 1, 2, 3].map(l => `<option value="${l}"${l === k.lv ? " selected" : ""}>${lvName(l)}</option>`).join("")}</select></label></div>
-    ${k.hist.length ? `<div class="scroll"><table><tr><th>날짜</th><th>영상</th><th>점수</th><th>따라 말하기</th></tr>${k.hist.slice(-10).reverse().map(h => `<tr><td>${esc(h.d)}</td><td>${esc(h.ko)}</td><td>${h.s}/${h.n}</td><td>${h.sp ? h.sp + "번" : ""}</td></tr>`).join("")}</table></div>` : '<p class="soft">아직 본 영상이 없어요.</p>'}
-    ${Object.keys(k.wrong).length ? `<p>틀린 단어: <span class="en" lang="en">${Object.keys(k.wrong).map(esc).join(", ")}</span></p>` : ""}</section>`).join("")}
+    ${k.hist.length ? `<div class="scroll"><table><tr><th>날짜</th><th>영상</th><th>떠올린 단어</th><th>따라 말하기</th></tr>${k.hist.slice(-10).reverse().map(h => `<tr><td>${esc(h.d)}</td><td>${esc(h.ko)}</td><td>${h.n}개 중 ${h.s}개</td><td>${h.sp ? h.sp + "번" : ""}</td></tr>`).join("")}</table></div>` : '<p class="soft">아직 본 영상이 없어요.</p>'}
+    ${memSum(k)}</section>`).join("")}
   ${S.kids.length < 4 ? `<form class="panel" id="kidf"><h2>아이 더하기</h2><div class="row"><label style="flex:1;min-width:180px">이름<input name="n" maxlength="10" required autocomplete="off"></label><button class="btn">더하기</button></div></form>` : ""}
   ${finder()}
   <form class="panel" id="vf"><h2>영상 직접 넣기</h2>
     <label>유튜브 주소<input name="u" required placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"></label>
     <label>아이에게 보일 제목<input name="t" required maxlength="40" autocomplete="off"></label>
     <label>단계<select name="lv">${[0, 1, 2, 3].map(l => `<option value="${l}">${lvName(l)}</option>`).join("")}</select></label>
-    <label>시험 볼 단어 (한 줄에 하나, 3개에서 12개)<textarea name="w" required placeholder="apple = 사과&#10;run = 달리다&#10;happy = 행복한"></textarea></label>
+    <label>익힐 단어 (한 줄에 하나, 3개에서 12개)<textarea name="w" required placeholder="apple = 사과&#10;run = 달리다&#10;happy = 행복한"></textarea></label>
     <p class="err" id="e"></p><button class="btn">넣기</button></form>
   ${S.custom.length ? `<section class="panel"><h2>직접 넣은 영상</h2>${S.custom.map(c => `<div class="row" style="justify-content:space-between"><span>${esc(c.ko)} (${lvName(c.lv)})</span><button class="link" data-do="del" data-v="${esc(c.id)}">빼기</button></div>`).join("")}</section>` : ""}
   <section><h2 style="margin:8px 0 12px">모든 영상 ${allVideos().length}편</h2><div class="grid">${allVideos().map(v => `<button class="card" data-do="watch" data-v="${esc(v.id)}">${thumb(v)}<span>${esc(v.ko)}<br><span class="soft">${lvName(v.lv)}${v.sec ? ", " + mmss(v.sec) : ""}, ${esc(v.by || "직접 넣음")}</span></span></button>`).join("")}</div></section></div>`, {
