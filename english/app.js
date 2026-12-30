@@ -1,0 +1,608 @@
+"use strict";
+/* ───────── 저장 ───────── */
+const KEY = "yeongeo-geukjang-v1";
+let S = { v: 2, kids: [], cur: 0, custom: [] };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.kids)) {
+  if (!s.v) { s.v = 2; s.kids.forEach(k => { if (!k.lv) k.lv = null; }); } // 0.1.0에서는 0이 "테스트 전"이었다
+  S = Object.assign(S, s);
+  if (S.found && Date.now() - S.found.at > FIND.days * 864e5) S.found = null; // 유튜브에서 받아 온 내용은 30일까지만 둔다
+} } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const kid = () => S.kids[S.cur];
+const newKid = name => ({ name, lv: null, hist: [], wrong: {}, skip: 0 });
+
+/* ───────── 도우미 ───────── */
+const app = document.getElementById("app");
+const $ = s => app.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const mmss = s => s ? (s < 60 ? `${s}초` : `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ""}`) : "";
+const tested = k => k.lv !== null;
+const lvName = lv => (lv ? `${lv}단계 ${LEVELS[lv].name}` : LEVELS[0].name);
+const REPEAT = 5; // 첫걸음은 한 영상을 닷새 본다
+const daysOf = (k, id) => new Set(k.hist.filter(h => h.v === id).map(h => h.d)).size;
+// 아이마다 보다 만 자리. t: 멈춘 초, s: 지금까지 본 초(이어진 구간 [처음, 끝]으로 줄여 적음), i: 나중 것이 큼
+const posOf = (k, id) => (k.pos && k.pos[id]) || null;
+const pack = set => { const a = [...set].sort((x, y) => x - y), out = []; for (const x of a) { const l = out[out.length - 1]; if (l && x === l[1] + 1) l[1] = x; else out.push([x, x]); } return out; };
+const unpack = r => { const s = new Set(); for (const [a, b] of r || []) for (let x = a; x <= b; x++) s.add(x); return s; };
+const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const toWord = (r, vid) => ({ w: r[0], ko: r[1], pic: r[2] || "", t: r[3], ex: r[4] || "", exKo: r[5] || "", vid });
+const allVideos = () => VIDEOS.concat(S.custom, S.found ? S.found.list : []).map(v => ({ ...v, words: v.words.map(r => toWord(r, v.id)) }));
+const video = id => allVideos().find(v => v.id === id);
+const wordsOf = lv => allVideos().filter(v => v.lv === lv).flatMap(v => v.words);
+const findWord = (w, vid) => { const v = video(vid); return v && v.words.find(x => x.w === w); };
+
+function thumb(v) {
+  const small = `https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg`;
+  return `<img class="thumb" alt="" src="https://i.ytimg.com/vi/${esc(v.id)}/maxresdefault.jpg" data-small="${small}">`;
+}
+// 큰 그림이 없는 영상은 유튜브가 아주 작은 회색 그림을 준다 → 작은 그림으로 바꿈
+function fixThumb(e) {
+  const im = e.target;
+  if (im.dataset && im.dataset.small && (e.type === "error" || im.naturalWidth <= 120)) { im.src = im.dataset.small; delete im.dataset.small; }
+}
+app.addEventListener("load", fixThumb, true);
+app.addEventListener("error", fixThumb, true);
+
+/* ───────── 영어로 읽어 주기 ───────── */
+let voices = [];
+const TTS = "speechSynthesis" in window;
+const loadVoices = () => { if (TTS) voices = speechSynthesis.getVoices(); };
+loadVoices();
+if (TTS && speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", loadVoices);
+const enVoice = () => {
+  const en = voices.filter(v => /^en[-_]/i.test(v.lang)), us = en.filter(v => /US/i.test(v.lang));
+  return us.find(v => /natural|samantha|google/i.test(v.name)) || us[0] || en[0];
+};
+// 목소리 목록이 비어 있으면 아직 모르는 것이라 일단 소리를 내 본다
+const canSpeak = () => TTS && (voices.length === 0 || !!enVoice());
+function say(text, fail) {
+  if (!TTS) return fail && fail();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US"; u.rate = 0.85;
+  const v = enVoice(); if (v) u.voice = v;
+  if (fail) u.onerror = e => { if (!/interrupted|canceled|not-allowed/.test(e.error)) fail(); };
+  speechSynthesis.speak(u);
+}
+// 아이폰은 손으로 누른 순간에 한 번 소리를 내 두어야 그다음부터 저절로 읽어 준다
+if (TTS) document.addEventListener("click", () => { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }, { once: true, capture: true });
+
+/* ───────── 화면 바꾸기 ───────── */
+let acts = {};
+function show(html, handlers = {}) {
+  stopPlayer(); stopRec();
+  if (TTS) speechSynthesis.cancel();
+  app.innerHTML = html; acts = handlers; window.scrollTo(0, 0);
+}
+app.addEventListener("click", e => {
+  const b = e.target.closest("[data-do]");
+  if (!b || b.disabled) return;
+  const f = acts[b.dataset.do] || common[b.dataset.do];
+  if (f) f(b.dataset.v, b);
+});
+const common = {
+  home: () => home(),
+  say: w => say(w),
+  kid: i => { S.cur = +i; save(); tested(kid()) ? home() : beforeTest(); },
+  parents: () => gate(),
+};
+const wordRow = (w, extra = "") => `<button class="word" data-do="say" data-v="${esc(w.w)}" aria-label="${esc(w.w)} 듣기">
+  <span aria-hidden="true">${w.pic || "🔊"}</span><span class="en" lang="en">${esc(w.w)}</span><span class="soft">${esc(w.ko)}</span></button>${extra}`;
+
+/* ───────── 처음: 이름 ───────── */
+function hello() {
+  show(`<form class="panel narrow" id="f">
+    <h1>영어극장에 온 걸 환영해요</h1>
+    <p>아이 이름이나 별명을 적어 주세요. 이 기기에만 저장돼요.</p>
+    <label>첫째 <input name="a" maxlength="10" required autocomplete="off"></label>
+    <label>둘째 (없으면 비워 두세요) <input name="b" maxlength="10" autocomplete="off"></label>
+    <button class="btn">시작하기</button></form>`);
+  $("#f").onsubmit = e => {
+    e.preventDefault();
+    const n = [e.target.a.value.trim(), e.target.b.value.trim()].filter(Boolean);
+    if (!n.length) return;
+    S.kids = n.map(newKid); S.cur = 0; save(); beforeTest();
+  };
+}
+
+/* ───────── 보기 전 단어 테스트: 수준 정하기 ─────────
+   1단계 단어 5개부터. 4개 넘게 알면 2단계 단어로 올라가고, 못 하면 첫걸음 단어로 내려간다.
+   아무거나 눌러서 4개를 맞힐 확률은 2%가 안 된다. */
+const PASS = 4, ASK = 5;
+function beforeTest() {
+  show(`<div class="panel narrow">
+    <h1>${esc(kid().name)}, 어떤 영상이 딱 맞을까?</h1>
+    <p>영어 단어를 ${ASK}개에서 ${ASK * 2}개쯤 물어볼게요. 모르면 "모르겠어요"를 눌러도 괜찮아요.</p>
+    <button class="btn" data-do="go">단어 테스트 시작</button>
+    ${tested(kid()) ? '<button class="link" data-do="home">그만두기</button>' : ""}</div>`, { go: () => band(1) });
+}
+function band(lv) {
+  const pool = wordsOf(lv).filter(w => VIDEOS.some(v => v.id === w.vid) && (lv || w.pic)), picked = [], used = new Set();
+  for (const w of shuffle(pool)) if (!used.has(w.vid)) { picked.push(w); used.add(w.vid); if (picked.length === ASK) break; } // 영상마다 하나씩
+  for (const w of shuffle(pool)) { if (picked.length >= ASK) break; if (!picked.some(p => p.w === w.w)) picked.push(w); }
+  const kinds = lv === 0 ? ["listenPic", "pic2word", "listenPic", "pic2word", "listenPic"] : lv === 1 ? ["listenPic", "pic2word", "listenPic", "word2ko", "pic2word"] : ["listenKo", "word2ko", "ko2word", "word2ko", "blank"];
+  runQuiz({
+    title: "단어 테스트", placement: true,
+    qs: picked.map((w, i) => makeQ(w, kinds[i], pool)),
+    stop: r => r.filter(x => !x).length > ASK - PASS, // 이미 통과할 수 없으면 더 묻지 않음
+    done: r => {
+      const ok = r.filter(Boolean).length >= PASS;
+      if (lv === 1) band(ok ? 2 : 0); else placed(ok ? lv + 1 : lv);
+    },
+  });
+}
+function placed(lv) {
+  const k = kid(); k.lv = lv; k.placed = day(); k.from = k.hist.length; k.skip = 0; save();
+  show(`<div class="panel narrow">
+    <h1>${esc(k.name)}에게는 ${lv ? `${lv}단계, ` : ""}${LEVELS[lv].name} 영상이 좋아요</h1>
+    <p>${LEVELS[lv].desc}. 시험을 잘 보면 다음 단계로 올라가요.</p>
+    <button class="btn" data-do="home">영상 고르러 가기</button></div>`);
+}
+
+/* ───────── 영상 골라 주기 ─────────
+   지금 단계에서 안 본 것 먼저, 다 봤으면 본 지 오래된 것과 점수가 낮았던 것 먼저. */
+function pick() {
+  const k = kid(), last = {};
+  k.hist.forEach((h, i) => { last[h.v] = { i, bad: h.s / h.n < 0.7 }; });
+  const list = allVideos().filter(v => v.lv === k.lv);
+  const mine = v => (S.custom.includes(v) || S.custom.some(c => c.id === v.id) ? 0 : 1);
+  const half = v => { const p = posOf(k, v.id); return p ? -1e6 - p.i : null; }; // 보다 만 영상이 맨 먼저
+  if (k.lv === 0) { // 보던 영상을 닷새 채울 때까지 먼저, 그다음은 적어 둔 차례대로
+    const key = (v, i) => { const d = daysOf(k, v.id); return !d ? 1e3 + mine(v) * 100 + i : d < REPEAT ? -last[v.id].i : 1e6 + last[v.id].i; };
+    return list.map((v, i) => ({ v, key: half(v) ?? key(v, i), d: daysOf(k, v.id) })).sort((a, b) => a.key - b.key)
+      .map(x => ({ ...x.v, days: x.d, why: half(x.v) !== null ? "보다 만 영상" : !x.d ? "아직 안 본 영상" : x.d < REPEAT ? `${x.d}일 본 영상` : "닷새를 다 채운 영상" }));
+  }
+  return list.map((v, i) => ({ v, key: half(v) ?? (last[v.id] ? 1e6 + last[v.id].i - (last[v.id].bad ? 3 : 0) : mine(v) * 1000 + i) })) // 적어 둔 차례대로
+    .sort((a, b) => a.key - b.key)
+    .map(x => ({ ...x.v, why: half(x.v) !== null ? "보다 만 영상" : !last[x.v.id] ? "아직 안 본 영상" : last[x.v.id].bad ? "단어를 더 익힐 영상" : "전에 본 영상" }));
+}
+const topBar = () => `<div class="top"><div class="who">${S.kids.map((k, i) =>
+  `<button data-do="kid" data-v="${i}" aria-pressed="${i === S.cur}">${esc(k.name)}</button>`).join("")}</div>
+  <button class="link" data-do="parents">엄마 아빠</button></div>`;
+
+const days = n => `<div class="ticket"><span class="t">${n >= REPEAT ? "닷새를 다 채웠어요" : `${REPEAT}일 되풀이`}</span><span class="holes" aria-label="${REPEAT}일 중 ${Math.min(n, REPEAT)}일 봤어요">${Array.from({ length: REPEAT }, (_, i) => `<i class="${i < n ? "hit" : ""}"></i>`).join("")}</span></div>`;
+
+function home() {
+  stopPlayer(); // 보던 자리를 먼저 적어 두어야 첫 화면에 맞게 나온다
+  const k = kid(); if (!k) return hello(); if (!tested(k)) return beforeTest();
+  const list = pick(), n = list.length, at = k.skip % n;
+  const v = list[at], others = [1, 2].filter(d => d < n).map(d => list[(at + d) % n]);
+  const wrong = Object.keys(k.wrong).length, first = k.lv === 0 && v.days < REPEAT;
+  const p = posOf(k, v.id);
+  const today = k.hist.some(h => h.v === v.id && h.d === day());
+  show(`${topBar()}
+  <main class="stack">
+    <h1>${esc(k.name)}, ${p ? "보던 영상을 이어서 볼까?" : first && v.days ? (today ? "오늘은 다 봤어요. 또 봐도 좋아요" : `${v.days + 1}일째도 같이 볼까?`) : "오늘은 이 영상 어때?"}</h1>
+    <div class="now">
+      <section class="stage"><div class="awning"></div>
+        <button data-do="watch" data-v="${esc(v.id)}" style="display:block;width:100%" aria-label="${esc(v.ko)} 보기">${thumb(v)}</button>
+        <div class="stage-in"><h2>${esc(v.ko)}</h2>
+          <p class="meta"><span class="en" lang="en">${esc(v.en)}</span><br>${lvName(v.lv)}${v.sec ? ", " + mmss(v.sec) : ""}, ${v.why}</p>${k.lv === 0 ? days(v.days) : ""}
+          ${p && v.sec ? `<div class="bar" role="img" aria-label="${mmss(p.t)}까지 봤어요"><i style="width:${Math.min(100, p.t / v.sec * 100)}%"></i></div>` : ""}
+          <div class="row"><button class="btn" data-do="watch" data-v="${esc(v.id)}">${!p ? "영상 보기" : v.sec && p.t > v.sec - 6 ? "이어서 하기" : `${mmss(p.t)}부터 이어 보기`}</button>
+          ${n > 1 ? '<button class="btn plain" data-do="other">다른 영상</button>' : ""}</div></div>
+      </section>
+      <section class="side">
+        ${others.map(o => `<button class="mini" data-do="watch" data-v="${esc(o.id)}">${thumb(o)}<span><b>${esc(o.ko)}</b><span class="meta">${mmss(o.sec)}</span></span></button>`).join("")}
+        ${wrong ? `<button class="note" data-do="review"><h2>틀린 단어 ${wrong}개 다시 풀기</h2><span class="soft">맞히면 여기서 사라져요</span></button>` : ""}
+        <button class="note" data-do="retest"><h2>단어 테스트 다시 하기</h2><span class="soft">지금은 ${lvName(k.lv)}</span></button>
+      </section>
+    </div>
+  </main>`, {
+    watch: id => watch(id),
+    other: () => { k.skip = (k.skip + 1) % n; save(); home(); },
+    review: () => review(),
+    retest: () => beforeTest(),
+  });
+}
+
+/* ───────── 영상 보기 ───────── */
+let player = null, timer = 0, playToken = 0, keepPos = null;
+function stopPlayer() {
+  if (keepPos) { keepPos(); keepPos = null; }
+  playToken++; clearInterval(timer);
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  if (player) { try { player.destroy(); } catch (e) {} player = null; }
+}
+addEventListener("pagehide", () => keepPos && keepPos());
+document.addEventListener("visibilitychange", () => { if (document.hidden && keepPos) keepPos(); });
+let apiReady = null;
+function loadApi() {
+  return apiReady || (apiReady = new Promise((ok, no) => {
+    if (window.YT && YT.Player) return ok();
+    window.onYouTubeIframeAPIReady = ok;
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { apiReady = null; s.remove(); no(new Error("api")); };
+    document.head.append(s);
+    setTimeout(() => { if (!(window.YT && YT.Player)) { apiReady = null; no(new Error("late")); } }, 15000);
+  }));
+}
+function cannotPlay(v, from, back, peek) {
+  show(`<div class="panel narrow"><h1>이 영상을 열 수 없어요</h1>
+    <p>${location.protocol === "file:" ? "파일을 바로 열면 유튜브가 나오지 않아요. 같은 폴더의 '영어극장 시작.bat'으로 열어 주세요." : "인터넷 연결을 확인하거나 다른 영상을 골라 주세요. 유튜브에서 지워진 영상일 수도 있어요."}</p>
+    <div class="row"><button class="btn" data-do="retry">다시 열기</button><button class="btn plain" data-do="out">${back ? "결과로 돌아가기" : "다른 영상 고르기"}</button></div></div>`,
+    { retry: () => watch(v.id, from, back, peek), out: () => (back ? back() : home()) });
+}
+// back이 있으면 "그 부분만 다시 듣기"로, 끝나면 back으로 돌아간다
+// peek: 엄마 아빠가 미리 보는 것이라 아이의 이어 보기에 남기지 않는다
+async function watch(id, from, back, peek) {
+  const v = video(id); if (!v) return home();
+  const clip = from !== undefined && back, k = kid(), old = clip || peek ? null : posOf(k, v.id);
+  show(`<div class="top"><h2>${esc(v.ko)}</h2><button class="link" data-do="leave">${clip ? "결과로 돌아가기" : "그만 보기"}</button></div>
+  <div class="watch"><div class="stack">
+      <div class="player"><p>영상을 불러오고 있어요</p><div id="yt"></div></div>
+      ${clip ? '<button class="btn" data-do="leave">결과로 돌아가기</button>' : `<div class="bar" role="presentation"><i id="bar"></i></div>
+      ${peek ? "" : `<button class="btn" id="go" data-do="quiz" disabled>${v.lv ? "영상을 보면 시험이 열려요" : "영상을 보면 따라 말하기가 열려요"}</button>`}
+      ${old ? '<button class="link" data-do="first">처음부터 보기</button>' : ""}`}</div>
+    <section class="wordlist"><h2>${clip ? "이 영상의 단어" : "이 단어가 나오면 찾아봐요"}</h2>${v.words.map(w => wordRow(w)).join("")}</section>
+  </div>`, { leave: () => (clip ? back() : peek ? parents() : home()), quiz: () => after(v), first: () => { if (player && player.seekTo) { player.seekTo(0, true); player.playVideo(); } } });
+  const my = playToken;
+  if (location.protocol === "file:") return cannotPlay(v, from, back, peek);
+  try { await loadApi(); } catch (e) { if (my === playToken) cannotPlay(v, from, back, peek); return; }
+  if (my !== playToken) return;
+  const seen = unpack(old && old.s); let total = v.sec || 0, opened = false, at = old ? old.t : 0, saved = 0;
+  if (!clip && !peek) keepPos = () => {
+    if (seen.size < 5) return;
+    k.pos = k.pos || {}; k.pos[v.id] = { t: Math.floor(at), s: pack(seen), i: Date.now() }; k.skip = 0; save();
+  };
+  const open = () => { if (opened || clip || peek) return; opened = true; const b = $("#go"); b.disabled = false; b.textContent = v.lv ? "단어시험 보기" : "따라 말하기"; };
+  const start = clip ? Math.max(0, from - 2) : old ? Math.max(0, old.t - 3) : 0; // 3초 앞에서 이어 준다
+  player = new YT.Player("yt", {
+    videoId: v.id,
+    playerVars: { rel: 0, playsinline: 1, autoplay: 1, hl: "ko", start, origin: location.origin },
+    events: {
+      onReady: e => { if (my === playToken) { total = e.target.getDuration() || total; e.target.playVideo(); } },
+      onError: () => { if (my === playToken) cannotPlay(v, from, back, peek); },
+      onStateChange: e => {
+        if (my !== playToken || e.data !== YT.PlayerState.ENDED) return;
+        if (clip) return back();
+        if (peek) return parents();
+        if (opened) { at = total; return after(v); } // 끝까지 가면 바로 시험으로. 유튜브 추천 화면에 머물지 않게.
+        at = 0; $("#go").textContent = "건너뛴 곳이 많아요. 한 번 더 봐요";
+      },
+    },
+  });
+  let last = start;
+  timer = setInterval(() => {
+    if (!player || !player.getPlayerState || player.getPlayerState() !== 1) return;
+    if (clip) { if (player.getCurrentTime() > start + 14) { player.pauseVideo(); clearInterval(timer); } return; }
+    // 실제로 지나간 초만 센다. 같은 곳을 되풀이하거나 건너뛴 곳은 치지 않는다.
+    const pos = player.getCurrentTime();
+    for (let t = pos >= last && pos - last < 4 ? last : pos; t <= pos; t++) seen.add(Math.floor(t));
+    seen.add(Math.floor(pos)); last = at = pos;
+    if (keepPos && Date.now() - saved > 5000) { saved = Date.now(); keepPos(); } // 갑자기 꺼져도 자리가 남게
+    total = total || player.getDuration();
+    const need = total * 0.7; // 노래 앞뒤 화면을 빼고 70%를 보면 시험이 열림
+    $("#bar").style.width = Math.min(100, seen.size / need * 100) + "%";
+    if (need && seen.size >= need) open();
+  }, 500);
+}
+
+/* ───────── 문제 만들기 ───────── */
+function others(w, pool, ok) {
+  const out = [];
+  const near = shuffle(pool), far = shuffle(allVideos().flatMap(v => v.words));
+  for (const c of near.concat(far)) {
+    if (out.length === 3) break;
+    if (c.w === w.w || c.ko === w.ko || (c.pic && c.pic === w.pic) || !ok(c)) continue;
+    if (out.some(o => o.w === c.w || o.ko === c.ko || (o.pic && o.pic === c.pic))) continue;
+    out.push(c);
+  }
+  return out;
+}
+function makeQ(w, kind, pool) {
+  if (/^listen/.test(kind) && !canSpeak()) kind = kind === "listenPic" ? "pic2word" : "word2ko";
+  if (/pic/i.test(kind) && !w.pic) kind = kind === "listenPic" && canSpeak() ? "listenKo" : "word2ko";
+  if (kind === "blank" && !w.ex) kind = "ko2word";
+  if (kind === "spell" && !/^[a-z]{3,9}$/.test(w.w)) kind = "ko2word";
+  const q = { w, kind };
+  if (kind === "spell") {
+    let t; do t = shuffle([...w.w]); while (t.join("") === w.w && new Set(w.w).size > 1);
+    q.tiles = t;
+  } else q.opts = shuffle([w, ...others(w, pool, kind === "listenPic" ? c => !!c.pic : () => true)]);
+  return q;
+}
+const KINDS = {
+  0: ["listenPic", "pic2word", "listenPic", "listenKo"],
+  1: ["listenPic", "pic2word", "listenPic", "word2ko", "listenPic", "pic2word"],
+  2: ["listenKo", "word2ko", "blank", "ko2word", "listenKo", "spell", "blank", "word2ko"],
+  3: ["word2ko", "blank", "listenKo", "spell", "blank", "ko2word", "blank", "spell"],
+};
+function videoQuiz(v, spoke) {
+  const mixed = shuffle(v.words), words = v.lv ? mixed.slice(0, v.lv === 1 ? 6 : 8)
+    : shuffle([...mixed.filter(w => w.pic), ...mixed.filter(w => !w.pic)].slice(0, 4)); // 첫걸음은 그림 있는 단어 먼저, 네 문제만
+  runQuiz({ title: "단어시험", qs: words.map((w, i) => makeQ(w, KINDS[v.lv][i % KINDS[v.lv].length], v.words)), done: r => result(v, words, r, spoke) });
+}
+function review() {
+  const k = kid(), ws = [];
+  for (const [w, vid] of Object.entries(k.wrong)) { const f = findWord(w, vid); f ? ws.push(f) : delete k.wrong[w]; }
+  save(); if (!ws.length) return home();
+  const words = shuffle(ws).slice(0, 8);
+  runQuiz({
+    title: "틀린 단어", qs: words.map((w, i) => makeQ(w, (w.pic && k.lv === 0 ? ["listenPic", "pic2word"] : ["listenKo", "word2ko", "ko2word"])[i % (w.pic && k.lv === 0 ? 2 : 3)], wordsOf(k.lv))),
+    done: r => {
+      words.forEach((w, i) => { if (r[i]) delete k.wrong[w.w]; }); save();
+      const left = Object.keys(k.wrong).length;
+      show(`<div class="panel narrow"><h1>${r.filter(Boolean).length}개를 익혔어요</h1>
+        <p>${left ? `아직 ${left}개가 남았어요. 다음에 또 풀어 봐요.` : "틀린 단어를 모두 익혔어요!"}</p>
+        <button class="btn" data-do="home">처음으로</button></div>`);
+    },
+  });
+}
+
+/* ───────── 시험 풀기 ───────── */
+function runQuiz({ title, qs, done, placement, stop }) {
+  const res = []; let i = 0, retry = [];
+  const label = { listenPic: "잘 듣고 그림을 골라요", listenKo: "잘 듣고 뜻을 골라요", pic2word: "그림에 맞는 단어를 골라요", word2ko: "무슨 뜻일까요?", ko2word: "영어로 무엇일까요?", blank: "빈칸에 들어갈 단어를 골라요", spell: "글자를 차례로 눌러 단어를 만들어요" };
+  const exam = () => (i < qs.length ? qs[i] : retry[i - qs.length]);
+  const holes = () => qs.map((_, n) => `<i class="${placement ? (n < res.length ? "hit" : n === i ? "now" : "") : n < res.length ? (res[n] ? "hit" : "miss") : n === i ? "now" : ""}"></i>`).join("");
+  const next = () => {
+    i++;
+    if (placement && stop && stop(res)) return done(res);
+    if (i >= qs.length + retry.length) return done(res);
+    draw();
+  };
+  function draw() {
+    const q = exam(), w = q.w, extra = i >= qs.length;
+    const listen = /^listen/.test(q.kind);
+    const ask = listen ? `<button class="speaker" data-do="say" data-v="${esc(w.w)}">🔊 다시 듣기</button><button class="link" data-do="mute">소리가 안 들려요</button>`
+      : q.kind === "pic2word" ? `<div class="pic" role="img" aria-label="${esc(w.ko)}">${w.pic}</div>`
+      : q.kind === "word2ko" ? `<div class="en big" lang="en">${esc(w.w)}</div><button class="speaker" data-do="say" data-v="${esc(w.w)}">🔊 듣기</button>`
+      : q.kind === "ko2word" ? `<div class="big">${esc(w.ko)}</div>`
+      : q.kind === "blank" ? `<p class="sentence en" lang="en">${esc(w.ex).replace("___", '<span class="gap">&nbsp;</span>')}</p><p class="soft">${esc(w.exKo)}</p>`
+      : `<div class="big">${w.pic} ${esc(w.ko)}</div>`;
+    const showAs = o => q.kind === "listenPic" ? [o.pic, "pic", `그림 ${q.opts.indexOf(o) + 1}`] : /^(listenKo|word2ko)$/.test(q.kind) ? [esc(o.ko), "", ""] : [esc(o.w), "en", ""];
+    const body = q.kind === "spell"
+      ? `<button class="slots" data-do="undo" aria-label="마지막 글자 지우기">${[...w.w].map(() => "<i></i>").join("")}</button>
+         <div class="tiles">${q.tiles.map((c, n) => `<button class="tile" data-do="tile" data-v="${n}">${c}</button>`).join("")}</div>
+         <p class="soft" style="text-align:center">위 칸을 누르면 한 글자 지워져요</p>`
+      : `<div class="choices">${q.opts.map((o, n) => { const [h, c, a] = showAs(o); return `<button class="choice ${c}" data-do="choose" data-v="${n}"${a ? ` aria-label="${a}"` : ""}${c === "en" ? ' lang="en"' : ""}>${h}</button>`; }).join("")}</div>`;
+    show(`<div class="quiz">
+      <div class="ticket"><span class="t">${extra ? "한 번 더" : title}</span><span class="holes" aria-label="${qs.length}문제 중 ${Math.min(i + 1, qs.length)}번째">${holes()}</span></div>
+      <div class="ask"><h2>${label[q.kind]}</h2>${ask}</div>
+      ${body}
+      <div id="tell">${placement ? '<button class="btn plain" data-do="dunno" style="width:100%">모르겠어요</button>' : ""}</div></div>`,
+      { choose, tile, undo, next, dunno: () => settle(false), mute: () => mute() });
+    // 소리가 안 나는 기기에서는 같은 보기로 글자 문제로 바꾼다
+    const mute = () => { if (locked || exam() !== q || !/^listen/.test(q.kind)) return; q.kind = q.kind === "listenPic" ? "pic2word" : "word2ko"; draw(); };
+    if (listen) say(w.w, mute);
+
+    let typed = [], locked = false;
+    function choose(n, b) {
+      if (locked) return;
+      const ok = q.opts[n] === w;
+      if (!placement) {
+        app.querySelectorAll(".choice").forEach((c, m) => { c.disabled = true; if (q.opts[m] === w) c.classList.add("right"); });
+        if (!ok) b.classList.add("wrong");
+      }
+      settle(ok);
+    }
+    function paint() {
+      app.querySelectorAll(".slots i").forEach((s, n) => { s.textContent = n < typed.length ? q.tiles[typed[n]] : ""; });
+      app.querySelectorAll(".tile").forEach((t, n) => { t.disabled = locked || typed.includes(n); });
+    }
+    function tile(n) {
+      if (locked || typed.includes(+n)) return;
+      typed.push(+n); paint();
+      if (typed.length === q.tiles.length) { settle(typed.map(x => q.tiles[x]).join("") === w.w); paint(); }
+    }
+    function undo() { if (!locked) { typed.pop(); paint(); } }
+    function settle(ok) {
+      if (locked) return; locked = true;
+      if (!extra) { res.push(ok); if (!ok && !placement) retry.push(makeQ(w, "word2ko", qs.map(x => x.w))); }
+      if (placement) return next();
+      if ($(".holes")) $(".holes").innerHTML = holes();
+      say(w.w);
+      $("#tell").innerHTML = `<div class="tell ${ok ? "ok" : "no"}"><span>${ok ? "맞았어요!" : "아까워요."} <span class="en" lang="en">${esc(w.w)}</span> ${esc(w.ko)}</span><button class="btn" data-do="next">다음</button></div>`;
+      const b = $("#tell .btn"); b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" });
+    }
+  }
+  draw();
+}
+
+/* ───────── 듣고 따라 말하기 ─────────
+   목소리는 이 기기 안에서만 들려주고 저장하거나 보내지 않는다. 발음을 채점하지도 않는다. */
+const sentences = (v, first = []) => v.say
+  ? v.say.map(([en, ko]) => ({ en, ko }))
+  : [...first, ...shuffle(v.words.filter(w => !first.includes(w)))].slice(0, 4).map(w => (w.ex ? { en: w.ex.replace("___", w.w), ko: w.exKo } : { en: w.w, ko: w.ko }));
+function after(v) {
+  if (v.lv) return videoQuiz(v);
+  speak(v.ko, sentences(v), c => videoQuiz(v, c));
+}
+let rec = null, recUrl = "", mySound = null;
+function stopRec() {
+  if (rec) { const r = rec; rec = null; r.off(); }
+  if (mySound) { mySound.pause(); mySound = null; }
+  if (recUrl) { URL.revokeObjectURL(recUrl); recUrl = ""; }
+}
+const canRecord = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+let micOff = false; // 마이크를 못 쓰는 기기이거나 허락하지 않았을 때
+// 말이 끝나면 저절로 멈춘다. onLevel: 0~1 소리 크기, onEnd: (녹음 주소, 소리가 들렸는지)
+async function record(onLevel, onEnd) {
+  stopRec();
+  const me = rec = { off() {} };
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  if (rec !== me) return stream.getTracks().forEach(t => t.stop()); // 허락을 기다리는 사이 화면이 바뀜
+  const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx(), an = ctx.createAnalyser(), buf = new Uint8Array(1024);
+  an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an); ctx.resume();
+  const mr = new MediaRecorder(stream), parts = [], begin = Date.now();
+  let loud = 0, lastLoud = 0, tick = 0;
+  const free = () => { clearInterval(tick); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); };
+  me.off = () => { mr.onstop = null; if (mr.state !== "inactive") mr.stop(); free(); };
+  mr.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+  mr.onstop = () => {
+    free(); if (rec !== me) return; rec = null;
+    recUrl = URL.createObjectURL(new Blob(parts, { type: mr.mimeType })); onEnd(recUrl, loud >= 3);
+  };
+  me.end = () => { if (mr.state !== "inactive") mr.stop(); };
+  mr.start();
+  tick = setInterval(() => {
+    an.getByteTimeDomainData(buf);
+    let sum = 0; for (const b of buf) sum += (b - 128) ** 2;
+    const vol = Math.sqrt(sum / buf.length) / 128, now = Date.now();
+    onLevel(Math.min(1, vol * 6));
+    if (vol > 0.025) { loud++; lastLoud = now; }
+    if ((loud >= 3 && now - lastLoud > 1100) || now - begin > 7000) me.end();
+  }, 60);
+}
+function speak(title, list, done) {
+  let i = 0, count = 0;
+  const holes = () => list.map((_, n) => `<i class="${n < i ? "hit" : n === i ? "now" : ""}"></i>`).join("");
+  const next = () => { i++; i < list.length ? draw() : done(count); };
+  function draw() {
+    const p = list[i]; let said = false;
+    show(`<div class="quiz">
+      <div class="ticket"><span class="t">따라 말하기</span><span class="holes" aria-label="${list.length}개 중 ${i + 1}번째">${holes()}</span></div>
+      <div class="ask"><h2>${esc(title)}</h2><div class="en big" lang="en">${esc(p.en)}</div><p class="soft">${esc(p.ko)}</p>
+        <button class="speaker" data-do="hear">🔊 듣기</button></div>
+      <div id="mic"></div>
+      ${i === 0 && !micOff && canRecord() ? '<p class="soft" style="text-align:center">목소리는 저장하지 않고, 들려준 뒤 바로 지워요.</p>' : ""}
+      <button class="link" data-do="quit">그만하기</button></div>`,
+      { hear: () => { stopRec(); paint(said ? "again" : "ready"); say(p.en); }, go, stop: () => rec && rec.end && rec.end(), mine, next, quit: () => done(count), told: () => { mark(); next(); } });
+    const mark = () => { if (!said) { said = true; count++; } };
+    const paint = (st, msg = "") => {
+      const m = $("#mic"); if (!m) return;
+      m.innerHTML = micOff || !canRecord()
+        ? `<p style="text-align:center">듣고 나서 큰 소리로 따라 말해요</p><button class="btn wide" data-do="told">말했어요</button>`
+        : st === "ready" ? `${msg ? `<p class="tell no">${msg}</p>` : ""}<button class="btn wide" data-do="go">🎤 따라 말하기</button>`
+        : st === "wait" ? '<button class="btn wide" disabled>마이크를 켜고 있어요</button>'
+        : st === "rec" ? '<button class="btn wide rec" data-do="stop"><i id="lv"></i><span>듣고 있어요. 지금 말해요!</span></button>'
+        : `<div class="tell ok"><span>잘 들었어요! 내 목소리와 견주어 봐요.</span></div>
+           <div class="row three"><button class="btn plain" data-do="mine"${recUrl ? "" : " disabled"}>내 목소리</button><button class="btn plain" data-do="go">한 번 더</button><button class="btn" data-do="next">다음</button></div>`;
+    };
+    function mine() { if (!recUrl) return; if (TTS) speechSynthesis.cancel(); if (mySound) mySound.pause(); mySound = new Audio(recUrl); mySound.play().catch(() => {}); }
+    async function go() {
+      if (TTS) speechSynthesis.cancel(); // 읽어 주는 소리가 함께 녹음되지 않게
+      const here = p; paint("wait");
+      try {
+        const job = record(x => { const l = $("#lv"); if (l) l.style.transform = `scaleX(${x})`; }, (url, heard) => {
+          if (list[i] !== here) return;
+          if (!heard) return paint("ready", "소리가 작았어요. 조금 더 크게 말해 볼까요?");
+          mark(); paint("again"); mine();
+        });
+        await job; if (rec) paint("rec");
+      } catch (e) { stopRec(); micOff = true; paint("ready"); }
+    }
+    paint("ready"); say(p.en);
+  }
+  draw();
+}
+
+/* ───────── 결과와 단계 조절 ───────── */
+function result(v, words, r, spoke) {
+  const k = kid(), s = r.filter(Boolean).length, n = r.length;
+  k.hist.push({ d: day(), v: v.id, ko: v.ko, lv: v.lv, s, n, sp: spoke || 0 });
+  words.forEach((w, i) => { if (r[i]) delete k.wrong[w.w]; else k.wrong[w.w] = w.vid; });
+  if (k.pos) delete k.pos[v.id]; // 시험까지 마쳐야 다 본 것
+  k.skip = 0; save();
+  // 지금 단계 영상만 본다. 두 번 이어서 85% 넘으면 올리기, 두 번 이어서 반도 못 맞히면 내리기.
+  // 같은 영상 시험을 이어서 다시 보면 첫 점수만 친다.
+  const two = k.hist.slice(k.from || 0).filter(h => h.lv === k.lv).filter((h, i, a) => !i || a[i - 1].v !== h.v).slice(-2), rate = h => h.s / h.n;
+  // 첫걸음은 닷새를 채운 영상 둘의 마지막 점수로 본다.
+  const full = k.hist.slice(k.from || 0).filter(h => h.lv === 0 && daysOf(k, h.v) >= REPEAT), lastOf = Object.values(Object.fromEntries(full.map(h => [h.v, h])));
+  const move = v.lv !== k.lv ? 0 : k.lv === 0 ? (lastOf.length > 1 && lastOf.slice(-2).every(h => rate(h) >= 0.85) ? 1 : 0)
+    : two.length < 2 ? 0 : k.lv < 3 && two.every(h => rate(h) >= 0.85) ? 1 : k.lv > 0 && two.every(h => rate(h) < 0.5) ? -1 : 0;
+  resultScreen(v, words, r, s, n, move);
+}
+function resultScreen(v, words, r, s, n, move) {
+  const k = kid(), miss = words.filter((_, i) => !r[i]);
+  show(`<div class="panel" style="max-width:760px;margin:0 auto">
+    <div class="ticket"><span class="t">${esc(v.ko)}</span><span class="holes">${r.map(x => `<i class="${x ? "hit" : "miss"}"></i>`).join("")}</span></div>
+    <h1>${n}개 가운데 ${s}개 맞혔어요</h1>
+    ${v.lv === 0 ? `${days(daysOf(k, v.id))}<p>${daysOf(k, v.id) < REPEAT ? "내일 또 같이 봐요. 되풀이할수록 말이 쉬워져요." : "이 영상은 닷새를 다 채웠어요. 다음 영상으로 가요."}</p>` : ""}
+    ${miss.length ? `<div class="again"><h2>다시 들어 볼 단어</h2>${miss.map(w => wordRow(w, w.t !== undefined && w.t !== null ? `<button class="link" data-do="clip" data-v="${esc(w.w)}">영상에서 ${esc(w.w)} 듣기</button>` : "")).join("")}</div>`
+      : "<p>영상에 나온 단어를 모두 알아들었어요!</p>"}
+    ${move ? `<div class="note" style="background:var(--wall)"><h2>${move > 0 ? `잘하고 있어요. ${k.lv + 1}단계, ${LEVELS[k.lv + 1].name}에 가 볼까요?` : `조금 더 쉬운 ${lvName(k.lv - 1)}부터 볼까요?`}</h2>
+      <div class="row" style="margin-top:12px"><button class="btn" data-do="move">좋아요</button></div></div>` : ""}
+    ${v.lv ? `<button class="btn${move ? " plain" : ""}" data-do="speak">🎤 따라 말하기</button>` : ""}
+    <div class="row"><button class="btn${move || v.lv ? " plain" : ""}" data-do="home">처음으로</button><button class="btn plain" data-do="again">시험 다시 보기</button></div></div>`, {
+    clip: w => { const x = words.find(y => y.w === w); watch(v.id, x.t, () => resultScreen(v, words, r, s, n, move)); },
+    move: () => { k.lv += move; k.from = k.hist.length; k.skip = 0; save(); home(); },
+    again: () => videoQuiz(v),
+    speak: () => speak(v.ko, sentences(v, miss), c => { const h = k.hist[k.hist.length - 1]; if (h && h.v === v.id) h.sp = (h.sp || 0) + c; save(); resultScreen(v, words, r, s, n, move); }),
+  });
+}
+
+/* ───────── 엄마 아빠 ───────── */
+function gate() {
+  const a = 6 + Math.floor(Math.random() * 4), b = 12 + Math.floor(Math.random() * 7);
+  show(`<form class="panel narrow" id="f"><h1>엄마 아빠만 들어올 수 있어요</h1>
+    <label>${a} × ${b} = <input name="x" inputmode="numeric" autocomplete="off" required></label><p class="err" id="e"></p>
+    <div class="row"><button class="btn">들어가기</button><button type="button" class="btn plain" data-do="home">돌아가기</button></div></form>`);
+  const f = $("#f"); f.x.focus();
+  f.onsubmit = e => { e.preventDefault(); if (+f.x.value === a * b) parents(); else { $("#e").textContent = "답이 달라요."; f.x.value = ""; } };
+}
+const WHY = {
+  gis: "구글 로그인 창을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.", popup: "로그인 창이 막혔어요. 브라우저에서 이 사이트의 팝업을 허용하고 다시 눌러 주세요.",
+  denied: "유튜브를 볼 수 있게 허락하지 않아서 찾지 못했어요. 다시 눌러 허락해 주세요.", login: "로그인 시간이 지났어요. 다시 눌러 주세요.",
+  quota: "오늘 유튜브에 물어볼 수 있는 횟수를 다 썼어요. 내일 다시 해 주세요.", setup: "구글 쪽 준비가 덜 됐어요. YouTube Data API를 켜야 해요.",
+  none: "알맞은 새 영상을 찾지 못했어요.", net: "유튜브에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.",
+};
+function finder() {
+  if (!CLIENT_ID) return "";
+  const f = S.found;
+  return `<section class="panel" id="fs"><h2>유튜브에서 자동으로 찾기</h2>
+    <p>구글 계정으로 로그인하면 어린이 영어 채널 ${CHANNELS.length}곳에서 길이와 단계가 맞는 새 영상을 찾아 넣어요. 영상 목록만 읽고, 계정 정보는 저장하지 않아요.</p>
+    <p class="soft">${CHANNELS.map(c => esc(c[1])).join(", ")}</p>
+    ${f ? `<p>${esc(day(new Date(f.at)))}에 찾은 영상 ${f.list.length}편이 있어요. ${FIND.days}일이 지나면 사라지니 그 전에 다시 찾아 주세요.</p>` : ""}
+    <p class="soft">시험 단어는 영상 소개 글에서 저절로 고른 것이라 영상에 안 나오는 말이 섞일 수 있어요.</p>
+    <p class="err" id="fe"></p>
+    <div class="row"><button class="btn" data-do="find">${f ? "다시 찾기" : "구글 로그인하고 찾기"}</button>${f ? '<button class="btn plain" data-do="unfind">찾은 영상 모두 빼기</button>' : ""}</div></section>`;
+}
+async function find() {
+  const b = $("[data-do=find]"), er = $("#fe"), word = b.textContent, here = () => b.isConnected; if (b.disabled) return;
+  b.disabled = true; er.textContent = ""; b.textContent = "로그인을 기다리고 있어요";
+  try {
+    if (!(window.google && google.accounts)) await loadGis();
+    const token = await signIn();
+    const known = new Set(VIDEOS.concat(S.custom).map(v => v.id));
+    const got = await findVideos(token, known, (n, all, by) => { b.textContent = `${by} 살펴보는 중 (${n + 1}/${all})`; });
+    S.found = { at: Date.now(), list: got.list }; save();
+    if (here()) parents(`영상 ${got.list.length}편을 찾아 넣었어요.${got.part ? " 연결이 안 된 채널은 빠졌어요." : ""}`);
+  } catch (e) { if (here()) { b.disabled = false; b.textContent = word; er.textContent = WHY[e.message] || WHY.net; } }
+}
+function parents(msg = "") {
+  if (CLIENT_ID) loadGis().catch(() => {}); // 미리 불러 두어야 단추를 눌렀을 때 창이 바로 뜬다
+  show(`<div class="top"><h1>엄마 아빠</h1><button class="btn plain" data-do="home">나가기</button></div>
+  <div class="stack">${msg ? `<p class="note" role="status">${esc(msg)}</p>` : ""}
+  ${S.kids.map((k, i) => `<section class="panel"><h2>${esc(k.name)}</h2>
+    <div class="row"><label>단계 <select data-lv="${i}">${tested(k) ? "" : '<option value="">테스트 전</option>'}${[0, 1, 2, 3].map(l => `<option value="${l}"${l === k.lv ? " selected" : ""}>${lvName(l)}</option>`).join("")}</select></label></div>
+    ${k.hist.length ? `<div class="scroll"><table><tr><th>날짜</th><th>영상</th><th>점수</th><th>따라 말하기</th></tr>${k.hist.slice(-10).reverse().map(h => `<tr><td>${esc(h.d)}</td><td>${esc(h.ko)}</td><td>${h.s}/${h.n}</td><td>${h.sp ? h.sp + "번" : ""}</td></tr>`).join("")}</table></div>` : '<p class="soft">아직 본 영상이 없어요.</p>'}
+    ${Object.keys(k.wrong).length ? `<p>틀린 단어: <span class="en" lang="en">${Object.keys(k.wrong).map(esc).join(", ")}</span></p>` : ""}</section>`).join("")}
+  ${S.kids.length < 4 ? `<form class="panel" id="kidf"><h2>아이 더하기</h2><div class="row"><label style="flex:1;min-width:180px">이름<input name="n" maxlength="10" required autocomplete="off"></label><button class="btn">더하기</button></div></form>` : ""}
+  ${finder()}
+  <form class="panel" id="vf"><h2>영상 직접 넣기</h2>
+    <label>유튜브 주소<input name="u" required placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"></label>
+    <label>아이에게 보일 제목<input name="t" required maxlength="40" autocomplete="off"></label>
+    <label>단계<select name="lv">${[0, 1, 2, 3].map(l => `<option value="${l}">${lvName(l)}</option>`).join("")}</select></label>
+    <label>시험 볼 단어 (한 줄에 하나, 3개에서 12개)<textarea name="w" required placeholder="apple = 사과&#10;run = 달리다&#10;happy = 행복한"></textarea></label>
+    <p class="err" id="e"></p><button class="btn">넣기</button></form>
+  ${S.custom.length ? `<section class="panel"><h2>직접 넣은 영상</h2>${S.custom.map(c => `<div class="row" style="justify-content:space-between"><span>${esc(c.ko)} (${lvName(c.lv)})</span><button class="link" data-do="del" data-v="${esc(c.id)}">빼기</button></div>`).join("")}</section>` : ""}
+  <section><h2 style="margin:8px 0 12px">모든 영상 ${allVideos().length}편</h2><div class="grid">${allVideos().map(v => `<button class="card" data-do="watch" data-v="${esc(v.id)}">${thumb(v)}<span>${esc(v.ko)}<br><span class="soft">${lvName(v.lv)}${v.sec ? ", " + mmss(v.sec) : ""}, ${esc(v.by || "직접 넣음")}</span></span></button>`).join("")}</div></section></div>`, {
+    find, unfind: () => { S.found = null; save(); parents("찾은 영상을 모두 뺐어요."); },
+    watch: id => watch(id, undefined, undefined, true),
+    del: id => { S.custom = S.custom.filter(c => c.id !== id); save(); parents("영상을 뺐어요."); },
+  });
+  app.querySelectorAll("[data-lv]").forEach(s => { s.onchange = () => { const k = S.kids[+s.dataset.lv]; k.lv = s.value === "" ? null : +s.value; k.from = k.hist.length; k.skip = 0; save(); }; });
+  if ($("#kidf")) $("#kidf").onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (n) { S.kids.push(newKid(n)); save(); parents(`${n} 이름을 더했어요.`); } };
+  $("#vf").onsubmit = e => {
+    e.preventDefault();
+    const f = e.target, m = f.u.value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/), err = t => { $("#e").textContent = t; };
+    if (!m) return err("유튜브 영상 주소가 아니에요. 주소를 다시 붙여 넣어 주세요.");
+    if (video(m[1])) return err("이미 있는 영상이에요.");
+    const seen = new Set(), words = [], bad = [];
+    for (const line of f.w.value.split("\n").map(x => x.trim()).filter(Boolean)) {
+      const p = line.split(/\s*[=:,]\s*/), w = (p[0] || "").trim(), ko = p.slice(1).join(", ").trim();
+      if (!/^[A-Za-z][A-Za-z' -]*$/.test(w) || !ko) { bad.push(line); continue; }
+      if (!seen.has(w.toLowerCase())) { seen.add(w.toLowerCase()); words.push([w, ko, "", null, "", ""]); }
+    }
+    if (bad.length) return err(`이 줄을 고쳐 주세요: ${bad[0]} (예: apple = 사과)`);
+    if (words.length < 3 || words.length > 12) return err("단어를 3개에서 12개까지 적어 주세요.");
+    S.custom.push({ id: m[1], lv: +f.lv.value, ko: f.t.value.trim(), en: "", by: "직접 넣음", sec: 0, words });
+    save(); parents("영상을 넣었어요. 아이 화면에서 먼저 골라 줘요.");
+  };
+}
+
+if (S.cur >= S.kids.length) S.cur = 0;
+home();
