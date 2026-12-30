@@ -183,3 +183,28 @@ td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 #add ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: n; text-align: left; }
 #add li { counter-increment: n; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; }
 #add li::before { content: counter(n); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ticket); color: var(--ticket-dark); }
+
+/* 관심사와 새 문제들 */
+.likes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.like { display: grid; justify-items: center; gap: 4px; padding: 14px 8px; border-radius: 16px; background: var(--wall); border: 3px solid transparent; font: inherit; color: var(--ink); cursor: pointer; }
+.like span { font-size: 44px; line-height: 1.2; }
+.like[aria-pressed="true"] { background: var(--ticket); border-color: var(--ink); }
+.choice.sign { font-size: 60px; min-height: 124px; font-weight: 700; }
+.gap.one { min-width: 1.1em; }
+.big.mid { font-size: 28px; }
+.line { width: 100%; min-height: 68px; padding: 12px 16px; border-radius: 16px; border: 3px dashed var(--line); background: #fff; color: var(--ink); font-size: 24px; font-weight: 700; cursor: pointer; }
+.tile.word-tile { width: auto; min-width: 56px; padding: 0 16px; font-size: 22px; }
+.pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.pairs > div { display: grid; gap: 12px; align-content: start; }
+.pairs .choice { min-height: 74px; }
+.pairs .choice.pic { font-size: 46px; }
+.pairs .choice[aria-pressed="true"] { background: var(--ticket); border-color: var(--ink); }
+.game { padding: 18px; }
+.game .pic { font-size: 56px; line-height: 1.2; }
+.deck { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px; }
+@media (min-width: 640px) { .deck { grid-template-columns: repeat(4, 1fr); } }
+.flip { min-height: 112px; padding: 8px; border-radius: 16px; border: 3px solid var(--ink); background: repeating-linear-gradient(90deg, var(--red) 0 18px, #fff 18px 36px); color: var(--ink); font: inherit; font-size: 19px; display: grid; place-content: center; justify-items: center; cursor: pointer; word-break: keep-all; }
+.flip.up { background: #fff; }
+.flip.got { background: var(--good-bg); border-color: var(--good); }
+.flip .en { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.flip .pic { font-size: 40px; line-height: 1.2; }
