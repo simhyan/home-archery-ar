@@ -89,7 +89,7 @@ function locks(s,i){LOCKS.forEach(function(L){
     var tx='🔒 문제 '+left+'개 더';if(bd.textContent!==tx)bd.textContent=tx})})})}
 
 /* ── 다음 안내 고르기 ── */
-function next(s,i){if(cur||busyStory())return;if(townOpen())return;if(W.JWTown&&W.JWTown.on())s.done.explore=s.done.start=1;
+function next(s,i){if(cur||busyStory())return;if(townOpen())return;if(W.JWTown&&W.JWTown.on()){/* 마을에서는 토리와 직접 해 보므로 메뉴 안내는 쉬고 첫 문제 안내만 */if(!s.done.quiz&&!(W.JWTour&&W.JWTour.on())&&find('button.answer'))tell({id:'quiz',text:'알맞은 답을 콕 눌러 봐! 모르면 🔊 다시 듣기나 힌트를 써도 돼.',auto:7000});if(s.queue&&s.queue.length){s.queue=[];save(s)}return}
   var h=home();
   if(h&&s.queue&&s.queue.length){var id=s.queue[0];s.queue=s.queue.slice(1);save(s);var L=LOCKS.filter(function(x){return x.id===id})[0],el=L&&find(L.sel);
     if(el){el.classList.add('jwgNew');tell({id:'',qid:id,el:el,newEl:el,yay:1,text:'🎉 '+L.t,btn:'좋아!'})}return}
