@@ -23,7 +23,7 @@ var Z=[
  {n:'별',i:'⭐',c:'#ff9ee6',m:[['1_0','별똥별 정령','hue-rotate(110deg) brightness(1.15)'],['1_2','은하 가오리','hue-rotate(28deg) saturate(1.1) brightness(1.2)'],['5_1','별의 기사','hue-rotate(240deg) saturate(1.1) brightness(1.1)']],b:['5_3','별의 왕','hue-rotate(250deg) saturate(1.15)'],t:['gold','crystal'],r:5,x:'planet'}];
 var FXN={petal:'꽃잎',heart:'두근두근 하트',bubble:'물방울',wind:'바람잎',snow:'눈송이',gem:'보석빛',star:'별가루',bolt:'번개',moon:'달빛',planet:'행성'};
 var IT={wood:['🪵','마법 나무'],cloth:['🧵','별빛 천'],ore:['⛏️','은빛 광석'],crystal:['💎','마력 수정'],feather:['🪶','달빛 깃털'],gold:['🌟','황금 조각'],f0:['📄','일반 도안 조각'],f1:['📗','고급 도안 조각'],f2:['📘','희귀 도안 조각'],f3:['📓','영웅 도안 조각'],f4:['📒','전설 도안 조각'],f5:['📕','신화 도안 조각'],enh:['📜','강화 조각'],chest:['🎁','보물상자']};
-Z.forEach(function(z,i){IT['e'+i]=['<img class="tw-ei" alt="" src="'+BASE+'forge/ess'+i+'.webp?v=1">',z.n+'의 정수']});
+Z.forEach(function(z,i){IT['e'+i]=['<img class="tw-ei" alt="" src="'+BASE+'forge/ess'+i+'.webp?v=3">',z.n+'의 정수']});
 function FG(){return W.JWForge||null}
 function who(){var p='',g='';try{p=player;g=grade}catch(e){}return {p:p||'',g:g||''}}
 function jget(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
@@ -46,7 +46,7 @@ function nm(d){if(d[1])return d[1];var k=d[0].split('_');try{return W.JW71Assets
 function mname(f){return nm(mdef(f))}
 function zname(f){return zone(f).n+'의 구역'+(lap(f)?' ★'+lap(f):'')}
 function mimg(d){return '<img alt="" src="'+(pic(d).idle||'')+'"'+(d[2]?' style="--mf:'+d[2]+'"':'')+'>'}
-function zbg(f){return 'url('+BASE+(W.JW3D_ART&&W.JW3D_ART.tower?'toy/z':'tower/z')+zi(f)+'.webp?v=1)'}
+function zbg(f){return 'url('+BASE+(W.JW3D_ART&&W.JW3D_ART.tower?'toy/z':'tower/z')+zi(f)+'.webp?v=2)'}
 function reward(f){return isBoss(f)?'boss':f%10===5?'half':''}
 /* ── 아이템 넣기: 게임의 공식 저장 함수만 씀 ── */
 function okSave(){try{return !W.JW92Writer||JW92Writer.check()}catch(e){return false}}
@@ -163,7 +163,7 @@ function q(sc,c){return sc.querySelector(c)}
 var CH={0:'knight',1:'mfairy',4:'fknight',5:'fairy'},CHX=.47;
 var COL=[['#ffd68a','#ff9d3c'],['#b6ff8f','#35c95a'],['#d9f0ff','#5aa8ff'],['#d3b8ff','#7a5bff'],['#fff0a0','#ffb31f'],['#ffd27a','#ff5a2a']];
 function worn(){var i=cidx(),c=CH[i];if(!c)return null;var r=0;try{r=Number(String((LabGearBridge.load().eq||{}).weapon||'').slice(-1))||0}catch(e){}return {r:Math.min(5,r),key:c+5,magic:i===1||i===5}}
-function sheet(){var w=worn();return w?(W.JW3D_ART&&W.JW3D_ART.tower?BASE+'toy/th_':BASE+'tower/h/')+w.key+'.webp?v=1':''}
+function sheet(){var w=worn();return w?(W.JW3D_ART&&W.JW3D_ART.tower?BASE+'toy/th_':BASE+'tower/h/')+w.key+'.webp?v=2':''}
 /* ── 빛 효과(캔버스): 휘두른 자국·구슬·폭발·마법진·빛기둥. 그릴 것이 없으면 쉼 ── */
 function FXL(sc){var c=D.createElement('canvas'),g,L=[],on=false,k=Math.min(1.5,W.devicePixelRatio||1),w=0,h=0,glow={};c.className='tw-cv';sc.appendChild(c);
   function size(){var r=[sc.clientWidth,sc.clientHeight];if(r[0]!==w||r[1]!==h){w=r[0];h=r[1];c.width=w*k;c.height=h*k}g=c.getContext('2d');g.setTransform(k,0,0,k,0,0)}
@@ -224,7 +224,7 @@ function skill(){var sc=el()&&q(el(),'.tw-st');if(sc&&!want&&ready()){want=true;
 function napH(){return lastH&&!active(st())?lastH:null}
 function foeNow(){var s=st(),h=s.h,w=napH();if(w)return {f:w.f,d:mdef(w.f),boss:isBoss(w.f)};if(!h)return {f:s.floor+1,d:mdef(s.floor+1),boss:isBoss(s.floor+1)};var z=zone(h.f),last=h.n===1;return {f:h.f,d:last?mdef(h.f):z.m[(h.f+KILLS-h.n)%z.m.length],boss:last,last:last}}
 function foe(sc){var s=st(),h=s.h||napH(),o=foeNow(),f=o.f,m=q(sc,'.tw-mon'),a=pic(o.d),t='',i,im=q(m,'img'),z0=f-(f-1)%10;m.className='tw-mon'+(o.boss?' boss':'');im.src=a.idle||'';im.style.setProperty('--mf',o.d[2]||'brightness(1)');['attack','hit','defeat'].forEach(function(k){if(a[k])new Image().src=a[k]});
-  q(sc,'.tw-top b').textContent=zone(f).i+' '+f+'층'+(h?' 사냥터':'')+' · '+(h&&o.last&&!isBoss(f)?'대장 ':'')+nm(o.d)+(isBoss(f)&&o.boss?' 👑':'');var bg=q(sc,'.tw-bg');if(bg.dataset.z!==String(zi(f))){bg.dataset.z=zi(f);bg.style.backgroundImage=zbg(f)+',url('+BASE+'tower/bg.webp?v=2)';if(!h)new Image().src=BASE+(W.JW3D_ART&&W.JW3D_ART.tower?'toy/z':'tower/z')+zi(f+1)+'.webp?v=1'}
+  q(sc,'.tw-top b').textContent=zone(f).i+' '+f+'층'+(h?' 사냥터':'')+' · '+(h&&o.last&&!isBoss(f)?'대장 ':'')+nm(o.d)+(isBoss(f)&&o.boss?' 👑':'');var bg=q(sc,'.tw-bg');if(bg.dataset.z!==String(zi(f))){bg.dataset.z=zi(f);bg.style.backgroundImage=zbg(f)+',url('+BASE+'tower/bg.webp?v=2)';if(!h)new Image().src=BASE+(W.JW3D_ART&&W.JW3D_ART.tower?'toy/z':'tower/z')+zi(f+1)+'.webp?v=2'}
   if(h)for(i=KILLS;i>=1;i--)t+='<i class="'+(i>h.n?'ok':i===h.n?'now':'')+'">'+(i===1?'🎁':'')+'</i>';else for(i=z0;i<z0+10;i++)t+='<i class="'+(i<=s.floor?'ok':i===f?'now':'')+'">'+(i<=s.floor?'':reward(i)==='boss'?'👑':reward(i)==='half'?'🎁':'')+'</i>';q(sc,'.tw-dots').innerHTML=t;
   var b=q(sc,'.tw-top .tw-bar i');b.style.transition='none';b.style.width=h?'100%':((s.hp||hpOf(f))/hpOf(f)*100)+'%';void b.offsetWidth;b.style.transition='';mv(m,'enter')}
 function bag(sc){var h=st().h||lastH;q(sc,'.tw-bag').innerHTML=h?Object.keys(h.bag).map(function(k){return '<span>'+IT[k][0]+' '+h.bag[k]+'</span>'}).join(''):''}

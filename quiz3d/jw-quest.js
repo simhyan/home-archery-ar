@@ -11,7 +11,7 @@ var root=null,tab=-1;
 function S(){return W.JWStory}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function title(p){if(p==='intro')return '첫 그림책 · 아침별 마을';var b=S().book(p+'s1'),t=b&&b[0]&&b[0].ch||p;return t.replace(/^\d부 · /,'')}
-function pic(p){var b=S().book(p==='intro'?'intro':p+'s1');return b&&b[0]?(window.JWTOY?window.JWTOY+'story/':BASE+'story/')+b[0].img+'.webp?v=4':''}
+function pic(p){var b=S().book(p==='intro'?'intro':p+'s1');return b&&b[0]?(window.JWTOY?window.JWTOY+'story/':BASE+'story/')+b[0].img+'.webp?v=5':''}
 /* 장마다 상태: done 다 봄 · now 보는 중 · next 곧 시작 · lock 비밀 */
 function info(){var J=S(),s=J.state(),seen=(s&&s.seen)||{},CH=J.chapters||[],reg=J.region(),o={intro:{st:seen.intro?'done':'now',n:seen.intro?5:0,ids:seen.intro?['intro']:[]}};
   CH.forEach(function(h){var ids=[],n=0;for(var i=1;i<=5;i++)if(seen[h.p+'s'+i]){n++;ids.push(h.p+'s'+i)}

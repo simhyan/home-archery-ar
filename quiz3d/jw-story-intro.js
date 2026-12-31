@@ -417,7 +417,7 @@ function hush(){try{W.speechSynthesis&&W.speechSynthesis.cancel()}catch(e){}}
 
 /* ── 그림책 재생 ── */
 var root=null,P=null,ix=0,busy=false,curId='',queue=[];
-function src(p){return (window.JWTOY?window.JWTOY+'story/':BASE+'story/')+p.img+'.webp?v=4'}
+function src(p){return (window.JWTOY?window.JWTOY+'story/':BASE+'story/')+p.img+'.webp?v=5'}
 function draw(){var p=P[ix];wdEnd();
   root.querySelectorAll('.pg').forEach(function(e,i){e.classList.toggle('on',i===ix)});
   root.querySelectorAll('.dots i').forEach(function(e,i){e.classList.toggle('on',i===ix)});

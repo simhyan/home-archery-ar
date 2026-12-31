@@ -1,7 +1,7 @@
 /* 주니어퀴즈월드 3D: 한 번 켠 뒤에는 인터넷 없이도 되게 (이 폴더 안에서만 일함)
    - 첫 화면 문서는 늘 새 것을 먼저 받고(3.5초 안에 못 받으면 간직한 것), 새 문서에 적힌 파일을 다 받은 뒤에만 바꿔 간직함 → 반쯤 바뀐 게임이 안 됨
    - ?v= 가 붙은 파일은 바뀌지 않으므로 간직한 것 먼저, 나머지는 간직한 것을 보여 주고 뒤에서 새로 받음 */
-const C='jwqw3d-1',F='jwqw3d-font',ROOT=new URL('./',self.location).href,IDX=ROOT+'index.html';
+const C='jwqw3d-2',F='jwqw3d-font',ROOT=new URL('./',self.location).href,IDX=ROOT+'index.html';
 const files=t=>[...new Set([...t.matchAll(/<script[^>]*\ssrc="(\.\/[^"]+)"/g)].map(m=>new URL(m[1],ROOT).href))];
 const good=r=>r&&r.status===200&&r.type!=='opaque';
 async function keepDoc(r){const c=await caches.open(C),t=await r.clone().text();if(!t.includes('jw-3d.js'))return;

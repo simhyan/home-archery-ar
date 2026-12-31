@@ -7,9 +7,9 @@
 (function(W){'use strict';
 var TRY=/[?&]ar=1\b/.test(location.search);if(W.JWAR||/[?&]ar=0\b/.test(location.search)||!TRY&&/[?&]shop=0\b/.test(location.search))return;
 function SH(){return TRY?null:W.JWShop}function bag(k){return TRY?1:Math.min(1,SH().state()[k])}
-var D=document,BASE=(function(){var s=D.currentScript&&D.currentScript.src;return s?s.replace(/[^\/]*$/,''):'./'})(),V='?v=2',KING,BOOM,CIRC;
+var D=document,BASE=(function(){var s=D.currentScript&&D.currentScript.src;return s?s.replace(/[^\/]*$/,''):'./'})(),V='?v=3',KING,BOOM,CIRC;
 function pre(){if(KING)return;KING=img('king');BOOM=img('boom');CIRC=img('circle');['slime','fire','bat','boss','hand','bg'].forEach(function(k){var i=new Image();i.src=BASE+'ar/'+k+'.webp'+V})}
-function img(n){var i=new Image();i.src=BASE+'ar/'+n+'.webp?v=2';return i}
+function img(n){var i=new Image();i.src=BASE+'ar/'+n+'.webp?v=3';return i}
 /* 몬스터: 그림 칸 0·1 걷기, 2 준비, 3 장난, 4 맞음, 5 항복 */
 var M={slime:{n:'새싹 슬라임',hp:2,h:.8,c:'#8fe06a'},fire:{n:'꼬마 불꽃',hp:2,h:.86,c:'#ff9a4a'},bat:{n:'보석 박쥐',hp:3,h:.9,fly:.2,c:'#c98bff'},boss:{n:'솜뭉치 설인 대장',hp:22,h:1.42,c:'#8fd4ff',boss:1}};
 /* 나오는 순서: [가장 빠른 때(초), 누구, 자리(-1 왼쪽~1 오른쪽), 다가오는 시간(초)] */
