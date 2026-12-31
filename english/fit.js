@@ -30,8 +30,15 @@ const Fit = (() => {
     return k;
   }
   const comfort = k => clamp(k.fit.m + k.fit.c + (k.push || 0), 2, 98); // 편하게 볼 수 있는 영상의 자리
-  // 아이는 자란다. 날이 지나면 어림한 폭을 조금 넓혀 새 답을 더 믿는다
-  function passDays(k, today) { const n = daysApart(k.fit.at, today); if (n > 0) { k.fit.s = Math.min(18, Math.sqrt(k.fit.s ** 2 + 0.6 * n)); k.fit.at = today; } }
+  // 아이는 자란다. 날이 지나면 어림한 폭을 조금 넓혀 새 답을 더 믿고,
+  // 보면서 오르내린 몫(c)을 듣는 힘(m)으로 조금씩 옮긴다. 편한 자리는 그대로인데 물어볼 말이 새로 생기고 c가 다시 움직일 틈이 난다
+  function passDays(k, today) {
+    const n = daysApart(k.fit.at, today); if (n === 0) return; k.fit.at = today; if (n < 0) return; // 기기의 날짜를 뒤로 돌린 때
+    k.fit.s = Math.min(18, Math.sqrt(k.fit.s ** 2 + 0.6 * n));
+    // 낱말을 하나도 묻지 못한 채 느낌만으로 옮길 수 있는 몫(u)은 정해 둔다. 늘 같은 느낌을 누르는 아이가 끝없이 오르내리지 않게
+    const u = k.fit.u || 0, move = clamp(k.fit.c * (1 - (1 - T.settle) ** Math.min(n, 3)), -T.trust - u, T.trust - u), m = clamp(k.fit.m + move, 0, 100);
+    k.fit.u = u + m - k.fit.m; k.fit.c -= m - k.fit.m; k.fit.m = m;
+  }
 
   /* ── 듣는 힘: 답 하나로 고치기 ──
      맞힐 확률 = 찍어서 맞힐 확률 + 알아서 맞힐 확률. 보기 셋이면 찍기 1/3, 넷이면 1/4 */
@@ -45,7 +52,7 @@ const Fit = (() => {
     }
     const m = a / sum;
     f.s = clamp(Math.sqrt(Math.max(0, b / sum - m * m)), 4, 25);
-    f.m = clamp(f.m + clamp(m - f.m, -limit, limit), 0, 100);
+    f.m = clamp(f.m + clamp(m - f.m, -limit, limit), 0, 100); f.u = 0;
   }
   // 다시 찾기: 나이나 지금 단계로 어림한 첫 자리로 돌아간다. 관심과 기억은 그대로 둔다
   function again(k, today) {
@@ -54,6 +61,11 @@ const Fit = (() => {
   }
   // 엄마 아빠가 수준을 바로 정하면 그 자리의 한가운데에서 시작한다
   function setLevel(k, lv, today) { k.fit = { m: CENTER[lv], s: 9, c: 0, at: today }; k.push = 0; }
+  // 엄마 아빠의 "더 쉽게", "더 어렵게": 영상이 있는 자리 안에서만 움직인다. 더 갈 데가 없으면 false
+  function nudge(k, by) {
+    const raw = k.fit.m + k.fit.c + (k.push || 0), now = comfort(k), to = clamp(now + by, Math.min(LOW, now), Math.max(TOP, now)); if (Math.abs(to - now) < 1) return false;
+    k.push = (k.push || 0) + to - raw; return true;
+  }
   // 단어 테스트: 지금 어림에서 가장 많이 알려 주면서 너무 어렵지 않은 낱말
   const ASK = { min: 5, max: 10, young: 7, enough: 7.5 };
   function nextAsk(k, pool, asked, today) {
@@ -98,48 +110,55 @@ const Fit = (() => {
   /* ── 영상 한 편을 보고 나서 ──
      o: { f: 본 만큼(0~1), feel: "fun" | "hard" | "dull" | "", chosen: 아이가 직접 골랐나, again: 다시 본 것인가 } */
   function watched(k, v, o, today) {
-    const c = comfort(k), D = v.d, easyDull = o.feel === "dull" && D < c - 9;
+    // 서로 다른 주제의 영상 셋이 이어서 심심했으면 주제 탓이 아니라 쉬운 것이다
+    const c = comfort(k), D = v.d, two = k.hist.filter(h => h.v !== v.id).slice(-2), bored = o.feel === "dull" && two.length === 2 && two.every(h => h.fl === "dull") && new Set([v.tp[0], ...two.map(h => h.tp)]).size === 3;
+    const easyDull = o.feel === "dull" && (D < c - 9 || bored), room = clamp(1.25 - k.fit.c / T.roof, 0, 1); // room: 늘 "재미있어"를 누르는 아이가 끝없이 어려운 쪽으로 밀려 올라가지 않게
     // 관심: 느낌을 눌렀으면 그것을 믿고, 아니면 얼마나 봤는지로 약하게 짐작한다. "어려워"는 관심을 깎지 않는다
     let y = o.feel === "fun" ? 1 : o.feel === "dull" ? (easyDull ? -0.4 : -1) : o.feel === "hard" ? 0.1 : o.f >= 0.9 ? 0.4 : o.f >= 0.5 ? 0 : -0.5;
     if (o.feel !== "dull") y = Math.min(1, y + (o.chosen ? 0.15 : 0) + (o.again ? 0.25 : 0));
     const w = o.feel ? 1 : o.f >= 0.9 ? 0.6 : 0.4;
-    // 아이마다 "재미있어"를 누르는 버릇이 다르다. 그 아이의 평소보다 더 좋았는지, 덜 좋았는지를 본다
-    const av = k.av || (k.av = [1.6, 4]), rel = clamp((y - av[0] / av[1]) * T.gain, -1.3, 1.3);
+    // 아이마다 "재미있어"를 누르는 버릇이 다르다. 누른 그대로와, 그 아이의 평소보다 더 좋았는지를 함께 본다
+    const av = k.av || (k.av = [1.6, 4]), rel = clamp(T.plain * y + (1 - T.plain) * (y - av[0] / av[1]) * T.gain, -1.3, 1.3);
     av[0] += y * w; av[1] += w; if (av[1] > 20) { av[0] *= 20 / av[1]; av[1] = 20; }
     v.tp.forEach(t => addTaste(k.tp, t, rel, w / Math.sqrt(v.tp.length))); if (v.k) addTaste(k.fm, v.k, rel, w * 0.5);
     // 어려움: 어려웠던 영상보다는 쉬운 곳으로, 즐겁게 본 영상까지는 올라간다. 한 번에 조금씩만
     let g = 0;
     if (o.feel === "hard") g = Math.min(-2, (D - 7 - c) * T.down);
-    else if (easyDull) g = 2.5;
-    else if (o.feel === "fun" && o.f > 0.8 && D > c - 5) g = Math.max(T.least, (D + 1 - c) * T.up);
-    k.fit.c = clamp(k.fit.c + clamp(g, -6, 3.5), -20, 20);
+    else if (easyDull) g = c < TOP ? 2.5 * (D < c - 9 ? 1 : room) : 0;
+    else if (o.feel === "fun" && o.f > 0.8 && D > c - 5) g = Math.max(T.least, (D + 1 - c) * T.up) * room;
+    ease(k, clamp(g, -6, 3.5));
     // 편한 길이: 끝까지 본 영상은 그 길이까지 괜찮고, 그만둔 영상은 멈춘 곳까지가 편하다
     const sec = v.sec || 0;
     if (sec) { const now = k.len || lenStart(k, today); if (o.f >= 0.9) k.len = Math.round(now + (sec > now ? 0.25 : 0.04) * (sec - now)); else if (o.f > 0.1 && o.feel !== "dull") k.len = Math.round(now + 0.12 * (Math.max(60, sec * o.f) - now)); }
     if (o.feel) k.fl[v.id] = o.feel;
   }
-  // 배운 말을 거의 못 떠올렸으면 다음 영상을 조금 쉽게
-  const recalled = (k, ok, n) => { if (n >= 2 && ok / n < 0.5) k.fit.c = clamp(k.fit.c - 1.5, -20, 20); };
+  // 편한 자리를 조금 옮긴다. 가장 쉬운 자리보다 더 내려간 몫은 쌓아 두지 않는다. 다시 좋아졌을 때 바로 올라오게
+  function ease(k, by) { const f = k.fit; f.c = clamp(f.c + by, -20, 20); const under = 2 - (f.m + f.c + (k.push || 0)); if (under > 0 && f.c < 0) f.c = Math.min(0, f.c + under); }
+  // 배운 말을 거의 못 떠올렸으면 다음 영상을 조금 쉽게. 느낌을 안 누르는 아이(quiet)는 끝까지 보고 말도 잘 떠올렸으면 조금 어렵게
+  function recalled(k, ok, n, quiet) { if (n < 2) return; if (ok / n < 0.5) ease(k, -1.5); else if (quiet && ok / n > 0.75) ease(k, T.least * clamp(1.25 - k.fit.c / T.roof, 0, 1)); }
   // 아이가 스스로 고른 주제는 좋아하는 것이다
   const liked = (k, t) => addTaste(k.tp, t, 1, T.pick * 0.8);
   const lenStart = (k, today) => { const a = age(k, today); return a === undefined ? 170 : a <= 5 ? 120 : a === 6 ? 150 : a <= 8 ? 210 : 260; };
 
   /* ── 영상 고르기 ── 몫을 더한 점수. 곱하면 하나만 낮아도 좋은 영상이 사라진다 */
   const PART = { level: 0.4, taste: 0.36, word: 0.1, fresh: 0.14, time: 0.06 };
+  const TOP = 82, LOW = 6; // 가장 어려운 영상과 가장 쉬운 영상의 언저리. 이 안에서만 움직인다
   const HARD = 17; // 편한 자리보다 이만큼 넘게 어려우면 권하지 않는다
-  const T = { peak: -3, over: 8, under: 14, up: 0.2, least: 0.3, down: 0.5, hold: 3, memory: 9, gain: 1.2, pick: 1, heard: 6, far: 14 }; // 조절값
+  const T = { peak: -3, over: 8, under: 14, up: 0.2, least: 0.3, down: 0.5, hold: 3, memory: 9, gain: 1.2, plain: 0.5, pick: 1, heard: 6, far: 20, roof: 12, settle: 0.02, trust: 10, rest: 7, tired: 0.2, soon: 0.35, days: 6, love: 0.14, said: 0.15, wide: 0.6 }; // 조절값
+  // 첫걸음은 같은 영상을 닷새 되풀이한다. 심심하다고 하면 그만둔다. more: 이미 여러 날 이어 온 것은 수준이 조금 올라도 마저 채운다
+  const loops = (k, v, more = 0) => v.lv === 0 && k.fl[v.id] !== "dull" && comfort(k) < 26 + more;
   const levelFit = (k, D) => { const x = D - comfort(k) - T.peak, w = x > 0 ? T.over : T.under; return Math.exp(-(x * x) / (2 * (w * w + k.fit.s ** 2 / 3))); };
-  // x: { today, hist, due: 다시 만날 낱말(Set), known: 만난 낱말(Set), pos(id): 보다 만 자리, mine: 엄마 아빠가 넣은 영상(Set), pass: 오늘 "다른 영상"으로 넘긴 것(Set) }
+  // x: { today, hist, due: 다시 만날 낱말(Set), known: 만난 낱말(Set), mine: 엄마 아빠가 넣은 영상(Set), pass: 오늘 "골라 줘"로 넘긴 것(Set), idle: 여러 날 권해도 안 본 것 {번호: 날} }
   function rate(k, v, x) {
-    const mine = x.hist.filter(h => h.v === v.id), last = mine[mine.length - 1], ago = last ? daysApart(last.d, x.today) : null, days = new Set(mine.filter(h => !h.left).map(h => h.d)).size;
+    const mine = x.hist.filter(h => h.v === v.id), last = mine[mine.length - 1], ago = last ? Math.max(0, daysApart(last.d, x.today)) : null, days = new Set(mine.filter(h => !h.left).map(h => h.d)).size;
     const feel = k.fl[v.id], lately = x.hist.slice(-3), main = v.tp[0];
     const due = v.words.filter(w => x.due.has(w.w)).length, c = k.fit.m;
     const reach = v.words.filter(w => !x.known.has(w.w) && wordLevel(w.w, v.d) > c - 14 && wordLevel(w.w, v.d) < c + 18).length;
-    let fresh = ago === null ? 1 : ago === 0 ? 0 : Math.min(0.7, 0.1 + ago / 25); // 본 영상은 며칠 지나야 다시 권한다
-    if (ago && feel === "fun") fresh += 0.12; if (feel === "dull") fresh -= 0.5;
+    // 본 영상은 쉬었다가 다시 권한다. 여러 날 본 것, 어려웠던 것, 보다 만 것은 더 오래, 심심했던 것은 아주 오래 쉰다
+    const slow = feel === "dull" ? 6 : feel === "hard" || (last && last.left) ? 3 : clamp(days, 1, 3), tired = ago === null ? 0 : Math.exp(-ago / (T.rest * slow));
+    let fresh = 1 - tired; if (ago !== null) fresh = Math.min(0.7, fresh) + (feel === "fun" ? 0.12 : 0);
     const same = lately.filter(h => h.tp && main && h.tp === main).length; fresh -= same * 0.22;
-    // 첫걸음은 같은 영상을 닷새 되풀이한다. 심심하다고 하면 그만둔다
-    const series = v.lv === 0 && days > 0 && days < 5 && ago > 0 && ago < 8 && feel !== "dull" && comfort(k) < 26;
+    const series = days > 0 && days < 5 && ago > 0 && ago < 8 && loops(k, v, days > 1 ? 4 : 1);
     const curious = v.tp.length ? v.tp.reduce((s, t) => s + 1 / Math.sqrt(1 + seenTopic(k, t)), 0) / v.tp.length : 0.5; // 아직 잘 모르는 주제에 조금 더 기회를
     const pref = k.len || lenStart(k, x.today), long = v.sec ? Math.exp(-(Math.max(0, Math.log(v.sec / pref)) ** 2) / 0.6) : 0.7;
     const part = {
@@ -147,27 +166,37 @@ const Fit = (() => {
       word: Math.min(1, due / 2) * 0.7 + Math.min(1, reach / 3) * 0.3, fresh: clamp(fresh, -1, 1), time: long,
     };
     let score = Object.keys(PART).reduce((s, p) => s + PART[p] * part[p], 0) + 0.03 * wobble(x.today + v.id + x.hist.length);
-    if (series) score += 0.35; if (x.mine && x.mine.has(v.id) && !mine.length) score += 0.3;
-    return { v, score, part, due, ago, days, series, feel, tooHard: v.d - comfort(k) > HARD, out: v.tp.some(t => k.no.includes(t)) };
+    // 좋아하는 주제라면 수준이 조금 어긋나도 앞에 온다. 스스로 좋아한다고 고른 주제는 조금 더 오래 믿는다
+    score += T.love * clamp((Math.max(-1, ...v.tp.map(t => taste(k, t) + ((k.like || []).includes(t) ? T.said : 0))) - 0.1) / T.wide, 0, 1);
+    // 좋아하는 것을 또 보는 것은 좋지만 날마다 같은 것이 나오지는 않게, 여러 날 본 것일수록 며칠은 확실히 쉰다
+    const gap = clamp(days, 1, T.days) + 1; score += series ? 0.35 : -T.tired * tired - (ago !== null && ago < gap ? T.soon * (1 - ago / gap) : 0);
+    const wait = x.idle && x.idle[v.id] ? daysApart(x.idle[v.id], x.today) : 99; if (wait < 14) score -= T.tired * (1 - wait / 14); // 며칠 권해도 안 본 것은 두 주 물러난다
+    return { v, score, part, due, ago, days, series, feel, idle: wait < 14, gift: !!(x.mine && x.mine.has(v.id)) && ago === null, tooHard: tooHard(k, v), out: isOut(k, v) };
   }
+  const tooHard = (k, v) => v.d - comfort(k) > HARD;
+  const isOut = (k, v) => v.tp.some(t => k.no.includes(t)); // 엄마 아빠가 뺀 주제의 영상
   // 고른 까닭 하나. 아이 화면에는 짧은 말로 바뀌어 나온다
   function reason(k, r) {
+    if (r.gift) return { why: "mine" };
     if (r.series) return { why: "series", n: r.days };
     const t = r.v.tp.slice().sort((a, b) => taste(k, b) - taste(k, a))[0];
     if (t && taste(k, t) > 0.25) return { why: "like", t };
     if (r.due) return { why: "word", n: r.due };
     if (r.ago !== null && r.feel === "fun") return { why: "again" };
     if (t && !seenTopic(k, t)) return { why: "new", t };
-    return { why: "level" };
+    return { why: r.feel === "hard" || r.v.d > comfort(k) + 8 ? "retry" : "level" };
   }
   // 오늘의 영상 하나와 다른 것 둘: 재미있게 본 것 하나, 아직 모르는 주제에서 쉬운 것 하나
   function choose(k, videos, x) {
     const all = videos.map(v => rate(k, v, x)).filter(r => !r.out && !(x.pass && x.pass.has(r.v.id))).sort((a, b) => b.score - a.score);
     const ok = all.filter(r => !r.tooHard), list = ok.length ? ok : all.slice().sort((a, b) => a.v.d - b.v.d);
     const half = x.half && all.find(r => r.v.id === x.half); // 보다 만 영상이 맨 먼저
-    const main = half || list[0]; if (!main) return { list: [] };
+    const gift = all.find(r => r.gift && !r.tooHard && !r.idle); // 그다음이 엄마 아빠가 넣은 영상
+    const main = half || gift || list.find(r => r.ago !== 0) || list[0]; if (!main) return { side: [], list: [] }; // 오늘 본 것은 다른 것이 있으면 다시 권하지 않는다
     const rest = list.filter(r => r !== main && r.ago !== 0), topic = v => v.tp[0];
-    const again = rest.filter(r => r.ago !== null && r.feel === "fun").sort((a, b) => b.ago - a.ago || b.score - a.score)[0]
+    // 재미있게 본 지 오래된 것 다섯 편에서 날마다 하나씩 돌아가며. 이제 너무 쉬워진 것은 뺀다
+    const loved = rest.filter(r => r.ago !== null && r.feel === "fun" && r.v.d >= comfort(k) - 15).sort((a, b) => b.ago - a.ago || b.score - a.score).slice(0, 5);
+    const again = loved[Math.abs(daysApart("2026-01-01", x.today)) % (loved.length || 1)]
       || rest.find(r => topic(r.v) !== topic(main.v));
     const other = rest.filter(r => r !== again && r.ago === null && topic(r.v) !== topic(main.v) && (!again || topic(r.v) !== topic(again.v)));
     const novel = other.filter(r => r.v.d <= comfort(k) + 4).sort((a, b) => (newness(k, b.v) + b.score) - (newness(k, a.v) + a.score))[0] || other[0] || rest.find(r => r !== again);
@@ -175,8 +204,8 @@ const Fit = (() => {
     return { main: { ...main, ...tag(main) }, side: [again, novel].filter(Boolean).map(r => ({ ...r, ...(r === novel && r.ago === null ? (taste(k, topic(r.v) || "") > 0.25 ? tag(r) : { why: "new", t: topic(r.v) }) : tag(r)) })), list };
   }
   const newness = (k, v) => (v.tp.length ? Math.max(...v.tp.map(t => (taste(k, t) < -0.35 ? -1 : 0.5 / (1 + seenTopic(k, t))))) : 0);
-  // 아이가 주제를 고르면: 수준에 맞는 것부터, 어려운 것은 뒤로
-  const byTopic = (k, videos, t, x) => videos.filter(v => v.tp.includes(t)).map(v => rate(k, v, x)).sort((a, b) => (a.tooHard - b.tooHard) || (b.part.level * 0.6 + b.part.fresh * 0.4) - (a.part.level * 0.6 + a.part.fresh * 0.4));
+  // 아이가 주제를 고르면: 엄마 아빠가 넣은 새 영상, 수준에 맞는 것, 어려운 것 차례로
+  const byTopic = (k, videos, t, x) => videos.filter(v => v.tp.includes(t) && !isOut(k, v)).map(v => rate(k, v, x)).sort((a, b) => (b.gift - a.gift) || (a.tooHard - b.tooHard) || (b.part.level * 0.6 + b.part.fresh * 0.4) - (a.part.level * 0.6 + a.part.fresh * 0.4));
 
   /* ── 이 영상에서 만날 낱말 ── 때가 된 말, 조금 어려운 새 말, 덜 익은 말 차례. 이미 알 것 같은 말은 뒤로 */
   function newRoom(k, x) { // 다시 만날 말이 밀렸거나 오늘 새 말을 많이 만났으면 줄인다
@@ -190,15 +219,15 @@ const Fit = (() => {
       if (m) return { w, old: true, r: m.d <= x.today ? 0 : 6 + m.b };
       return { w, old: false, r: 1 + Math.abs(p - 0.45) * 2 + (p > 0.85 ? 2 : 0) + (w.pic ? 0 : small ? 3 : low ? 1.2 : 0) + i * 0.08 };
     }).sort((a, b) => a.r - b.r);
-    const out = []; let fresh = 0;
-    for (const e of l) { if (out.length >= Math.max(2, room, small ? 2 : 3)) break; if (!e.old && fresh >= room) continue; if (!e.old) fresh++; out.push(e.w); }
+    const out = [], same = (a, b) => a.ko === b.ko || (a.pic && a.pic === b.pic); let fresh = 0; // 뜻이나 그림이 같은 두 말은 한자리에서 가르치지 않는다
+    for (const e of l) { if (out.length >= Math.max(2, room, small ? 2 : 3)) break; if ((!e.old && fresh >= room) || out.some(q => same(q, e.w))) continue; if (!e.old) fresh++; out.push(e.w); }
     return out;
   }
   // 깜짝 낱말: 가르치지 않고 하나만 물어본다. 실력이 자랐는지 알고, 이미 아는 말도 찾아낸다.
   // 영상에서 들은 말(x.heard)은 되도록 피하고, 수준에서 먼 말뿐이면 묻지 않는다. 너무 어려운 말을 자꾸 물으면 실력을 낮게 어림하게 된다
   function surprise(k, pool, x) {
-    const goal = k.fit.m - 4, side = q => (q > 0 ? 1.8 * q : -q), l = pool.filter(w => w.pic && !x.known.has(w.w) && !(k.asked || []).slice(0, 12).includes(w.w))
-      .map(w => ({ w, r: side(wordLevel(w.w) - goal) + (x.heard && x.heard.has(w.w) ? T.heard : 0) + 7 * Math.random() })).sort((a, b) => a.r - b.r);
+    const goal = k.fit.m - 4, side = q => (q > 0 ? 1.8 * q : -q), reads = hangul(k, x.today) >= 0.9, l = pool.filter(w => (w.pic || reads) && !x.known.has(w.w) && !(k.asked || []).slice(0, 12).includes(w.w))
+      .map(w => ({ w, r: side(wordLevel(w.w) - goal) + (x.heard && x.heard.has(w.w) ? T.heard : 0) + (w.pic ? 0 : 4) + 7 * Math.random() })).sort((a, b) => a.r - b.r);
     return l.length && l[0].r < T.far ? l[0].w : null;
   }
 
@@ -216,5 +245,5 @@ const Fit = (() => {
   const options = (k, today) => (young(k, today) ? 3 : 4); // 어린아이는 보기 셋
   const HASTY = 700; // 듣기도 전에 누른 답(0.7초)은 실력이나 기억으로 치지 않는다
 
-  return { T, PART, CENTER, EDGE, zone, clamp, wordLevel, videoLevel, age, young, setup, comfort, passDays, learn, nextAsk, askDone, ASK, again, setLevel, recalled, liked, reading, readAnswer, hangul, taste, seenTopic, chose, watched, levelFit, rate, reason, choose, byTopic, newRoom, wordsFor, surprise, NEED, recall, chance, kindFor, options, HASTY, lenStart, daysApart, wobble };
+  return { T, PART, CENTER, EDGE, zone, clamp, wordLevel, videoLevel, age, young, setup, comfort, passDays, learn, nextAsk, askDone, ASK, again, setLevel, nudge, recalled, loops, liked, reading, readAnswer, hangul, taste, seenTopic, chose, watched, levelFit, rate, tooHard, isOut, reason, choose, byTopic, newRoom, wordsFor, surprise, NEED, recall, chance, kindFor, options, HASTY, lenStart, daysApart, wobble };
 })();
