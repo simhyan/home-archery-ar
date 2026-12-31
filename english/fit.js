@@ -111,7 +111,7 @@ const Fit = (() => {
      o: { f: 본 만큼(0~1), feel: "fun" | "hard" | "dull" | "", chosen: 아이가 직접 골랐나, again: 다시 본 것인가 } */
   function watched(k, v, o, today) {
     // 서로 다른 주제의 영상 셋이 이어서 심심했으면 주제 탓이 아니라 쉬운 것이다
-    const c = comfort(k), D = v.d, two = k.hist.filter(h => h.v !== v.id).slice(-2), bored = o.feel === "dull" && two.length === 2 && two.every(h => h.fl === "dull") && new Set([v.tp[0], ...two.map(h => h.tp)]).size === 3;
+    const c = comfort(k), D = v.d, two = k.hist.filter(h => h.v !== v.id).slice(-2), bored = o.feel === "dull" && two.length === 2 && two.every(h => h.fl === "dull") && new Set([v.tp[0], ...two.map(h => h.tp)].filter(Boolean)).size === 3;
     const easyDull = o.feel === "dull" && (D < c - 9 || bored), room = clamp(1.25 - k.fit.c / T.roof, 0, 1); // room: 늘 "재미있어"를 누르는 아이가 끝없이 어려운 쪽으로 밀려 올라가지 않게
     // 관심: 느낌을 눌렀으면 그것을 믿고, 아니면 얼마나 봤는지로 약하게 짐작한다. "어려워"는 관심을 깎지 않는다
     let y = o.feel === "fun" ? 1 : o.feel === "dull" ? (easyDull ? -0.4 : -1) : o.feel === "hard" ? 0.1 : o.f >= 0.9 ? 0.4 : o.f >= 0.5 ? 0 : -0.5;

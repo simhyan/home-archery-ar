@@ -15,7 +15,7 @@ const reopen = then => (Date.now() - lastIn < 18e4 ? then() : gate(then));
 const peekAt = (id, then) => { lastIn = Date.now(); watch(id, { peek: true, back: () => reopen(then) }); };
 // 두 번 눌러야 지워진다
 const sure = (b, t = "정말 지울까요? 되돌릴 수 없어요") => { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = t; return false; };
-function wipe(b) { if (!sure(b)) return; findNo++; finding = null; S = blank(); wrote = stored(); changed(); home(); draft = null; } // 다른 창에 남은 것과 합치지 않고 비운다
+function wipe(b) { if (!sure(b)) return; findNo++; finding = null; news = ""; S = blank(); wrote = stored(); changed(); home(); draft = null; } // 다른 창에 남은 것과 합치지 않고 비운다
 
 /* 갈래: 아이마다 하나, 영상, 설정 */
 function parents(at = 0, msg = "", more = {}) {
@@ -52,8 +52,8 @@ function kidTab(i) {
   const r = was ? chooseFor(k) : null, mem = Object.entries(memOf(k)), group = (t2, ok) => { const l = mem.filter(([, m]) => ok(m.b)); return l.length ? `<p><b>${t2} ${l.length}</b>${l.length > 40 ? " (최근 40개만 적었어요)" : ""} <span lang="en">${l.slice(-40).map(([w]) => esc(w)).join(", ")}</span></p>` : ""; };
   const known = Object.entries(TOPICS).filter(([id]) => Fit.seenTopic(k, id) >= 1).map(([id, x]) => [id, x, Fit.taste(k, id)]).sort((a, b) => b[2] - a[2]);
   const up = known.filter(x => x[2] > 0.25).slice(0, 4), down = known.filter(x => x[2] < -0.2).slice(-3), say2 = l => l.map(x => x[1][0]).join(", ");
-  const pickOf = r => (r && r.main ? `<h2>오늘 고른 영상</h2><button class="film film--row" data-do="peek" data-v="${esc(r.main.v.id)}">${thumb(r.main.v)}<span class="film__name">${esc(r.main.v.ko)}</span><span class="film__tag">${esc(whyFor(k, r.main))}</span></button>${CREDIT}` : "");
-  const flip = (box, id, el) => { const l = new Set(k[box] || []); l.has(id) ? l.delete(id) : l.add(id); k[box] = [...l]; el.setAttribute("aria-pressed", l.has(id)); save(); const p = $("#pick"); if (p) p.innerHTML = pickOf(chooseFor(k)) || '<p class="lead">볼 영상이 없어요. 빼고 싶은 주제를 줄여 주세요.</p>'; };
+  const pickOf = r => (r && r.main ? `<h2>오늘 고른 영상</h2><button class="film film--row" data-do="peek" data-v="${esc(r.main.v.id)}">${thumb(r.main.v)}<span class="film__name">${esc(r.main.v.ko)}</span><span class="film__tag">${esc(whyFor(k, r.main))}</span></button>${CREDIT}` : '<p class="lead">볼 영상이 없어요. 빼고 싶은 주제를 줄여 주세요.</p>');
+  const flip = (box, id, el) => { const l = new Set(k[box] || []); l.has(id) ? l.delete(id) : l.add(id); k[box] = [...l]; el.setAttribute("aria-pressed", l.has(id)); save(); const p = $("#pick"); if (p) p.innerHTML = pickOf(chooseFor(k)); };
   const spread = Math.min(16, 4 + k.fit.s * 0.7), a = Math.max(0, c - spread), b = Math.min(100, c + spread);
   return [`<section class="part"><h2>편하게 듣는 영어</h2>
       <div class="range" aria-hidden="true">${was ? `<i style="left:${a}%;width:${b - a}%"></i><b style="left:${c}%"></b>` : ""}</div>
@@ -61,7 +61,7 @@ function kidTab(i) {
       <p class="lead">${was ? "처음 들은 낱말의 답과 영상을 본 느낌으로 조금씩 움직여요." : "아직 낱말을 들어 보지 않았어요."} 이름을 누르면 그 수준으로 바로 정해요.</p>
       <div class="acts">${was ? `<button class="btn btn--soft" data-do="push" data-v="-5">더 쉽게</button><button class="btn btn--soft" data-do="push" data-v="5">더 어렵게</button>${k.push ? '<button class="quiet" data-do="push" data-v="0">원래대로</button>' : ""}` : ""}<button class="btn btn--soft" data-do="retest">${was ? "수준 다시 찾기" : "수준 찾기"}</button></div>
       <div class="fields"><label>나이${ageSelect("age", age)}</label></div></section>
-    ${pickOf(r) ? `<section class="part" id="pick">${pickOf(r)}</section>` : ""}
+    ${was ? `<section class="part" id="pick">${pickOf(r)}</section>` : ""}
     <section class="part"><h2>좋아하는 것</h2>${toggles("like", new Set(k.like || []), Object.entries(TOPICS))}
       ${up.length ? `<p class="lead">요즘 좋아한 주제: ${say2(up)}</p>` : ""}${down.length ? `<p class="lead">요즘 덜 좋아한 주제: ${say2(down)}</p>` : ""}</section>
     <section class="part"><h2>빼고 싶은 주제</h2><p class="lead">누르면 이 주제의 영상은 나오지 않아요.</p>${toggles("no", new Set(k.no), Object.entries(TOPICS))}</section>
@@ -147,6 +147,7 @@ function filmsTab({ topic = "" }) {
 // 이미 아는 말이면 적힌 꼴을 맞추고(Dog → dog), 뜻이 같으면 그림과 예문도 가져온다
 function asKnown(w, ko) {
   const low = w.toLowerCase(), l = [...allWords().filter(x => x.w.toLowerCase() === low).map(x => [x.w, x.ko, x.pic, null, x.ex, x.exKo]), DICT.get(low)].filter(Boolean), d = l.find(x => x[2] && alike({ ko: x[1] }, { ko })) || l.find(x => alike({ ko: x[1] }, { ko }));
+  if (/^(Christmas|Halloween|Santa)\b/.test(w) || (w === "Turkey" && !d)) return [w, ko, d ? d[2] || "" : "", null, d ? d[4] || "" : "", d ? d[5] || "" : ""]; // 이름처럼 크게 적는 말은 적은 대로
   return d ? [d[0], ko, d[2] || "", null, d[4] || "", d[5] || ""] : [l.length ? l[0][0] : w, ko, "", null, "", ""];
 }
 function addFilm(e) {
@@ -184,7 +185,7 @@ function setTab() {
 }
 function cutGoogle() {
   const on = ytToken && window.google && google.accounts, token = ytToken, note = ok => { const p = $(".note"); if (document.body.dataset.at === "parents" && tabNow === "set" && p) p.textContent = ok ? "구글 연결을 끊고 찾은 영상을 지웠어요." : CUT; };
-  findNo++; finding = null; ytToken = ""; setFound(null); parents("set", on ? "찾은 영상을 지웠어요. 구글 연결을 끊고 있어요." : CUT);
+  findNo++; finding = null; news = ""; ytToken = ""; setFound(null); parents("set", on ? "찾은 영상을 지웠어요. 구글 연결을 끊고 있어요." : CUT);
   if (on) { const late = setTimeout(() => note(false), 8000); google.accounts.oauth2.revoke(token, r => { clearTimeout(late); note(!!r && r.successful !== false); }); }
 }
 const CUT = "찾은 영상을 지웠어요. '구글 계정에서 연결 관리'에서 영어극장 연결도 끊을 수 있어요.";

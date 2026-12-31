@@ -449,6 +449,7 @@ th,td{padding:12px 18px 12px 0;border-bottom:1px solid var(--bare-cushion)}
 td:nth-child(2){min-width:200px;white-space:normal}
 .films{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-2) var(--s-4);width:100%}
 .films__do{display:grid;justify-items:end}
+.films__do .quiet{max-width:calc(4.6em + 32px);justify-content:end;white-space:normal;text-align:right;line-height:1.2} /* 되묻는 말이 길어져도 자리가 움직이지 않게 */
 .films li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s-3)}
 .film--row{display:grid;grid-template-columns:176px minmax(0,1fr);align-content:center;column-gap:18px;text-align:left}
 .film--row img{grid-row:1/3}
@@ -689,7 +690,7 @@ td:nth-child(2){min-width:200px;white-space:normal}
   .home__side img{aspect-ratio:2.2/1}
 }
 /* 눕힌 작은 휴대폰: 영상 아래 단추가 밀려나지 않게 */
-@media (max-height:500px) and (max-width:660px) and (min-aspect-ratio:1/1){
+@media (max-height:500px) and (max-width:740px) and (min-aspect-ratio:1/1){
   .watch__hint{display:none}
   .watch__side:last-child{flex-direction:column;gap:0}
   .watch__side:last-child > *{min-height:46px}
@@ -700,3 +701,7 @@ td:nth-child(2){min-width:200px;white-space:normal}
   .bar:has(.who button:nth-child(3)) .tabs{gap:0 20px}
   .bar:has(.who button:nth-child(3)) .who button{padding:0 9px}
 }
+@media (max-width:340px){.bar:has(.who button:nth-child(3)) .tabs{gap:0 16px}}
+@media (max-aspect-ratio:1/1) and (min-width:601px){.bar:has(.who button:nth-child(3)) ~ .home .home__film img{max-height:30dvh}}
+@media (max-aspect-ratio:1/1) and (min-width:601px) and (max-width:680px){.home__credit{flex-direction:column;align-items:end;justify-content:center;gap:0}}
+.bar:has(.who button:nth-child(3)) .tabs button{padding-inline:8px;margin-inline:-8px}

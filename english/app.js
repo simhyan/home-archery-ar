@@ -23,7 +23,8 @@ function mix(o) {
   const was = fromText(wrote) || blank(), mine = S, me = mine.kids[mine.cur], old = k => was.kids.find(x => x.id === k.id);
   const kids = o.kids.filter(k => !old(k) || mine.kids.some(m => m.id === k.id)).map(k => {
     const m = mine.kids.find(x => x.id === k.id); if (!m) return k;
-    const w = old(m) || {}; for (const p of new Set([...Object.keys(m), ...Object.keys(k)])) if (same(m[p], w[p]) && !same(m[p], k[p])) { if (k[p] === undefined) delete m[p]; else m[p] = k[p]; } // 지금 화면이 붙들고 있는 아이라서 속만 바꾼다
+    const w = old(m) || {}, own = !same(m.fit, w.fit) && !same(k.fit, w.fit); // 수준은 두 창에서 다 바뀌었으면 이 창의 것 한 벌로 둔다
+    for (const p of new Set([...Object.keys(m), ...Object.keys(k)])) if (!(own && /^(push|lv)$/.test(p)) && same(m[p], w[p]) && !same(m[p], k[p])) { if (k[p] === undefined) delete m[p]; else m[p] = k[p]; } // 지금 화면이 붙들고 있는 아이라서 속만 바꾼다
     return m;
   }).concat(mine.kids.filter(m => !old(m)));
   for (const p of Object.keys(mine)) if (p !== "kids" && p !== "cur" && !same(mine[p], was[p])) o[p] = mine[p];
@@ -166,7 +167,7 @@ app.addEventListener("click", e => {
 const common = {
   home: () => home(), words: () => myWords(), games: () => games(), topics: () => topics(),
   say: w => say(w),
-  kid: i => { const k = S.kids[S.cur]; if (k && tested(k)) from = k.id; S.cur = +i; save(); tested(kid()) ? home() : beforeTest(); },
+  kid: i => { S.cur = +i; save(); tested(kid()) ? home() : beforeTest(); },
   parents: () => gate(),
   shortcut: () => Shortcut.open(), swap: () => goBack(),
 };
@@ -369,7 +370,7 @@ const WHYS = {
 function home() {
   stopPlayer(); // 보던 자리를 먼저 적어 두어야 첫 화면에 맞게 나온다
   if (S.found && freshFound().length < S.found.list.length) setFound(freshFound().length ? { ...S.found, list: freshFound() } : null);
-  const k = kid(), t = day(); drew = t; if (!k) return hello(); if (!tested(k)) return beforeTest();
+  const k = kid(), t = day(); drew = t; if (!k) return hello(); if (!tested(k)) return beforeTest(); from = k.id;
   Fit.passDays(k, t); settle(k); const c = offer(k); k.lv = Fit.zone(Fit.comfort(k)); save();
   if (!c.main) return show(`${bar("home")}<main class="screen lobby"><div class="lobby__in"><h1 class="title">볼 영상이 없어요</h1><p class="lead">엄마 아빠 화면에서 영상이나 주제를 다시 넣어 주세요.</p></div></main>`, {}, "home");
   const v = c.main.v, p = posOf(k, v.id), due = dueWords(k).slice(0, ONLY);
@@ -465,9 +466,9 @@ async function watch(id, o = {}) {
     found: (n, b) => { b.setAttribute("aria-pressed", "true"); b.parentNode.classList.add("is-remembered"); },
     first: (_, b) => { if (player && player.seekTo) { player.seekTo(0, true); player.playVideo(); b.remove(); } },
   }, "watch");
-  const my = playToken, seen = unpack(old && old.s), had = seen.size, now = focusNow; let total = v.sec || 0, at = old ? old.t : 0, saved = 0, moved = false;
+  const my = playToken, seen = unpack(old && old.s), here = new Set(), now = focusNow; let total = v.sec || 0, at = old ? old.t : 0, saved = 0, moved = false;
   // 끝까지 가면 저절로 다음으로. 단추를 먼저 눌러도 된다(유튜브 규칙: 시청을 대가로 삼지 않기)
-  const back2 = () => { const p = posOf(k, v.id); if (p && p.x) for (const q of ["x", "felt", "fl"]) delete p[q]; }; // 넘어갔던 영상으로 정말 돌아왔다
+  const back2 = () => { const p = posOf(k, v.id); if (p && p.x) { for (const q of ["x", "felt", "fl"]) delete p[q]; p.i = Date.now(); } }; // 넘어갔던 영상으로 정말 돌아왔다
   const finish = end => {
     if (!kept) return o.back();
     back2(); const f = total ? Math.min(1, seen.size / total) : end ? 1 : 0, p = posOf(k, v.id) || {};
@@ -485,10 +486,11 @@ async function watch(id, o = {}) {
   try { await loadApi(); } catch (e) { if (my === playToken) cannotPlay(v, o); return; }
   if (my !== playToken) return;
   if (kept) keepPos = () => {
-    const more = seen.size - had; if (more < 5) return; // 이번에 본 초
+    const more = here.size; if (more < 5) return; // 이번에 본 초. 처음부터 다시 보는 것도 센다
     k.pos = k.pos || {}; const p = k.pos[v.id] = { ...posOf(k, v.id), t: Math.floor(at), s: pack(seen), n: Math.round(total), i: Date.now(), ...(now.chosen && { c: now.chosen }) };
-    if (!moved && (more >= 30 || (total && more / total >= 0.25))) { moved = true; back2(); settle(k, v.id); } // 새 영상을 정말 보기 시작했을 때에야 보던 영상에서 넘어간 것으로 친다
-    if (lenOf(v, p) && partOf(v, p) >= 0.9) for (const w of now.ws) if (!memOf(k)[w.w]) meetNew(w); // 끝나기 조금 전에 나가도 다 본 것이라 만난 말이 남는다
+    const most = lenOf(v, p) > 0 && partOf(v, p) >= 0.9;
+    if (!moved && (most || more >= 30 || (total && more / total >= 0.25))) { moved = true; back2(); settle(k, v.id); } // 새 영상을 정말 보기 시작했을 때에야 보던 영상에서 넘어간 것으로 친다
+    if (most) for (const w of now.ws) if (!memOf(k)[w.w]) meetNew(w); // 끝나기 조금 전에 나가도 다 본 것이라 만난 말이 남는다
     save();
   };
   let quiet = false, shown = false; // 자막은 한 번만 끈다. 그 뒤에 아이나 부모가 직접 켜는 것은 그대로 둔다
@@ -513,8 +515,8 @@ async function watch(id, o = {}) {
     if (total) $("#bar").value = pos / total * 100;
     if (clip) { if (pos > start + 14) o.back(); return; }
     // 실제로 지나간 초만 센다. 같은 곳을 되풀이하거나 건너뛴 곳은 치지 않는다.
-    for (let t = pos >= last && pos - last < 4 ? last : pos; t <= pos; t++) seen.add(Math.floor(t));
-    seen.add(Math.floor(pos)); last = at = pos;
+    for (let t = pos >= last && pos - last < 4 ? last : pos; t <= pos; t++) { seen.add(Math.floor(t)); here.add(Math.floor(t)); }
+    seen.add(Math.floor(pos)); here.add(Math.floor(pos)); last = at = pos;
     if (keepPos && Date.now() - saved > 5000) { saved = Date.now(); keepPos(); } // 갑자기 꺼져도 자리가 남게
     if (total && seen.size >= total * 0.7 && $("#go")) $("#go").classList.remove("btn--soft"); // 거의 다 보면 단추가 도드라진다
     const all = player.getDuration(); if (all > 0 && all - pos < 0.7) finish(true); // 끝났다는 신호가 안 오는 기기도 있다
