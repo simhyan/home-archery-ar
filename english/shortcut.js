@@ -18,7 +18,7 @@ const Shortcut = (() => {
     const box = document.createElement("div");
     box.id = "add"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "addh");
     box.innerHTML = `<div class="panel"><img src="icon192.png" alt=""><h1 id="addh">바탕화면에 바로가기 만들기</h1><div id="addb"></div>
-      <button class="btn" id="addgo">바로가기 만들기</button><button class="btn plain" id="addno">나중에 하기</button></div>`;
+      <button class="btn" id="addgo">바로가기 만들기</button><button class="btn btn--soft" id="addno">나중에 하기</button></div>`;
     document.body.append(box); app.inert = true;
     const at = i => box.querySelector("#" + i), go = at("addgo"), no = at("addno");
     const text = t => { at("addb").innerHTML = `<p>${t}</p>`; };

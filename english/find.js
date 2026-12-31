@@ -3,17 +3,17 @@
    유튜브에 로그인하면 아래 공식 어린이 채널의 새 영상을 살펴보고,
    한국에서 볼 수 있고 길이가 알맞은 것만 단계에 맞게 넣는다.
    시험 단어는 영상 제목과 소개 글(노래는 가사가 적혀 있음)에서 아래 사전에 있는 말을 고른다. */
-const CHANNELS = [ // [채널 주소 이름, 보이는 이름, 단계]
-  ["SuperSimpleSongs", "Super Simple Songs", 1],
+const CHANNELS = [ // [채널 주소 이름, 보이는 이름, 단계, 그 채널 영상이면 모두 붙이는 관심사]
+  ["SuperSimpleSongs", "Super Simple Songs", 1, "music"],
   ["EnglishSingsing", "English Singsing", 1],
-  ["MapleLeafLearning", "Maple Leaf Learning", 1],
+  ["MapleLeafLearning", "Maple Leaf Learning", 1, "music"],
   ["LittleFoxKids", "Little Fox", 2],
   ["StorylineOnline", "Storyline Online", 2],
   ["Blippi", "Blippi", 2],
   ["SesameStreet", "Sesame Street", 1],
-  ["Pinkfong", "Pinkfong", 1],
+  ["Pinkfong", "Pinkfong", 1, "music"],
   ["ArtforKidsHub", "Art for Kids Hub", 2],
-  ["SciShowKids", "SciShow Kids", 3],
+  ["SciShowKids", "SciShow Kids", 3, "science"],
   ["natgeokids", "Nat Geo Kids", 3],
   ["FreeSchool", "Free School", 3],
   ["HomeschoolPop", "Homeschool Pop", 3],
@@ -59,7 +59,7 @@ const cleanTitle = t => t.split(/\s*\|\s*|\s[–-]\s|\s+read by\s/)[0].replace(/
 const badVideo = t => /^\s*ad\s*\||compilation|trailer|#shorts|\blive\b|\+ more|collection|hours?\b|\d+\s*min/i.test(t);
 
 // 한 채널의 영상 묶음 → 앱에 넣을 영상. 같은 채널 소개 글 열 개 가운데 셋 넘게 나오는 말은 채널 소개말로 보고 뺀다.
-function choose(list, by, lv, known, likes = []) {
+function choose(list, by, lv, known, likes = [], base = "") {
   const bag = list.map(v => new Set(tokens(story(v)).map(t => FORMS.get(t)).filter(Boolean))), df = {};
   for (const b of bag) for (const w of b) df[w] = (df[w] || 0) + 1;
   const names = new Set(), common = w => list.length >= 8 && df[w] / list.length > 0.3, out = [], hit = v => v.tp.some(t => likes.includes(t));
@@ -76,6 +76,7 @@ function choose(list, by, lv, known, likes = []) {
     }
     const name = cleanTitle(v.title);
     const tp = topicsOf(name, words.map(r => r[0]));
+    if (base ? !tp.includes(base) : !tp.length && /\blyrics\b/i.test(v.desc)) tp.push(base || "music");
     if (words.length < FIND.words - (hit({ tp }) ? 1 : 0) || !name || names.has(name)) return; // 좋아하는 영상은 단어가 하나 적어도 넣는다
     names.add(name);
     out.push({ id: v.id, lv, ko: name.slice(0, 70), en: "", by, sec: v.sec, words, tp });
@@ -136,8 +137,8 @@ async function findVideos(token, known, onStep, likes = []) {
   const wait = CHANNELS.map((c, i) => [i, ...c]);
   const work = async () => { // 네 채널씩 함께. 관심사가 있으면 더 깊이(400편까지) 살펴본다
     while (wait.length && !stop) {
-      const [i, handle, by, lv] = wait.shift(); onStep(done++, CHANNELS.length, by);
-      try { lists[i] = choose(await channelVideos(token, handle, likes.length ? 8 : 3), by, lv, known, likes); }
+      const [i, handle, by, lv, base] = wait.shift(); onStep(done++, CHANNELS.length, by);
+      try { lists[i] = choose(await channelVideos(token, handle, likes.length ? 8 : 3), by, lv, known, likes, base); }
       catch (e) { fail = e; if (/login|quota|setup|denied/.test(e.message)) stop = true; }
     }
   };
