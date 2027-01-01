@@ -101,3 +101,9 @@ dialog::backdrop{background:rgba(10,18,38,.55)}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;width:max-content;max-width:88vw;z-index:20;text-align:center}
 #toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.inst.bill{border:0;background:var(--waitsoft);border-radius:14px;padding:12px 14px;margin:10px 0 12px}
+.apphead{display:flex;align-items:center;gap:14px;margin-bottom:6px}.apphead img{width:60px;height:60px;border-radius:14px}
+.steps{list-style:none;padding:0;margin:12px 0}
+.steps li{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
+.steps svg{flex:none;width:44px;height:44px;padding:9px;border-radius:12px;background:var(--bluesoft);fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.steps svg.fill{fill:var(--blue);stroke:none}
