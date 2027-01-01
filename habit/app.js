@@ -181,8 +181,8 @@ function today() {
     if (m.type === 'bed') body += `<p class="sub">${clock(m.by)}까지 침실에 들어가면 엄마나 아빠가 사진을 올려 줘요.</p>`;
     else body += `<div class="acts">${m.acts.map((a, i) => `<button data-act="${i}" aria-pressed="${i === act}">${esc(a.name)}</button>`).join('')}</div>
       <button class="btn" data-shoot="start">시작 영상 찍기</button>${m.photo ? '<button class="btn line" data-shoot="photo">다 했으면 사진 한 장으로 내기</button>' : ''}`;
-  } else if (c.st === 'doing') body = `<div class="timer" data-from="${c.t1}"></div><p class="sub" id="left" data-min="${c.min || 0}"></p><button class="btn" data-shoot="end">끝나는 영상 찍기</button>`;
-  else if (c.st === 'wait') body = `<p class="sub">가족이 영상을 보고 OK를 누르면 끝나요.</p>`;
+  } else if (c.st === 'doing') body = `<div class="timer" data-from="${c.t1}"></div><p class="sub" id="left" data-min="${c.min || 0}"></p><button class="btn" data-shoot="end">끝나는 영상 찍기</button><button class="btn line" data-shoot="endphoto">끝나는 사진 찍기</button>`;
+  else if (c.st === 'wait') body = `<p class="sub">가족이 보고 OK를 누르면 끝나요.</p>`;
   else body = `<p class="sub">${esc(line(m, c))}</p>`;
   const show = !['todo', 'redo', 'doing'].includes(c.st);
   /* 아이들 것은 부모 화면에서 올립니다. 낮 12시 전에는 어젯밤 것입니다. */
@@ -224,9 +224,9 @@ app.addEventListener('click', e => {
   if (d.act) { act = +d.act; return draw(); }
   if (d.do === 'resend') return resend(b);
   if (d.shoot) {
-    if (d.shoot === 'end') {
+    if (d.shoot === 'end' || d.shoot === 'endphoto') {
       const c = S.days[S.mine][me.id], left = (c.min || 0) - Math.floor((now() - c.t1) / 60000);
-      if (left > 0) return ask(`아직 ${left}분 남았어요`, '지금 끝내면 가족이 시간을 보고 OK를 안 할 수 있어요.', '그래도 찍기', () => camera('end'));
+      if (left > 0) return ask(`아직 ${left}분 남았어요`, '지금 끝내면 가족이 시간을 보고 OK를 안 할 수 있어요.', '그래도 찍기', () => camera(d.shoot));
     }
     if (d.shoot === 'bed') {
       const p = mem(d.kid), x = new Date(now() + 9 * 3600000), late = S.bed < S.today || pad(x.getUTCHours()) + ':' + pad(x.getUTCMinutes()) > p.by;
@@ -278,7 +278,7 @@ function detail(date, who) {
   if (c.t1) {
     if (m.type === 'bed') facts.push(`${hm(c.t1)}에 ${esc(mem(c.by)?.name || '')} ${c.album ? '앨범 사진 올림' : '사진 올림'}${c.late ? ` <b class="red">(${clock(m.by)} 지남)</b>` : ''}`);
     else if (c.photo) facts.push(`${hm(c.t1)}에 사진으로 냄${c.album ? ' (앨범에서 고름)' : ''}`);
-    else if (c.t2) facts.push(`${hm(c.t1)} 시작, ${hm(c.t2)} 끝. <b class="${mins(c) < c.min ? 'red' : ''}">${mins(c)}분 걸림</b>`);
+    else if (c.t2) facts.push(`${hm(c.t1)} 시작, ${hm(c.t2)} 끝. <b class="${mins(c) < c.min ? 'red' : ''}">${mins(c)}분 걸림</b>${c.album ? ' (끝 사진은 앨범에서 고름)' : ''}`);
     if (c.lag) facts.push('인터넷 때문에 나중에 올라왔어요');
   }
   if (c.by && c.ok !== undefined && m.type !== 'bed') facts.push(`${esc(mem(c.by)?.name)}: ${c.ok ? 'OK' : esc(c.note || '다시 찍기')}`);
@@ -305,10 +305,11 @@ function detail(date, who) {
     const box = $('#med', d);
     try {
       const vs = judge && clips.length ? await Promise.all(clips.map(i => media(date, who, i))) : [];
-      const is = vs.length ? [] : await Promise.all(shots.map(i => media(date, who, i)));
+      /* 끝을 사진으로 냈으면 시작 영상 아래에 그 사진을 함께 보여 줍니다. */
+      const end = vs.length === 1 && c.t2, is = vs.length && !end ? [] : await Promise.all((end ? shots.slice(-1) : shots).map(i => media(date, who, i)));
       if (!d.isConnected) return;
-      box.innerHTML = vs.map((u, i) => `${vs.length > 1 ? `<p class="sub" style="margin-top:12px">${['시작', '끝'][i]} 영상</p>` : ''}<video src="${u}" controls playsinline preload="auto"></video>`).join('') +
-        (is.length ? `<div class="shots">${is.map((u, i) => `<figure><img src="${u}" alt="${cap(i)} 사진"><figcaption>${cap(i)}</figcaption></figure>`).join('')}</div>` : '');
+      box.innerHTML = vs.map((u, i) => `${vs.length > 1 || end ? `<p class="sub" style="margin-top:12px">${['시작', '끝'][i]} 영상</p>` : ''}<video src="${u}" controls playsinline preload="auto"></video>`).join('') +
+        (is.length ? `<div class="shots">${is.map((u, i) => `<figure><img src="${u}" alt="${end ? '끝' : cap(i)} 사진"><figcaption>${end ? '끝 사진' : cap(i)}</figcaption></figure>`).join('')}</div>` : '');
       if (yes) yes.disabled = no.disabled = false;
     } catch (e) { box.innerHTML = `<p class="red" style="margin-top:12px">${esc(e.message)}</p>`; }
   })();
@@ -316,10 +317,10 @@ function detail(date, who) {
 
 /* ---------- 카메라 ---------- */
 const MAX = 15, MIN = 3;
-const HINT = { start: '얼굴과 운동하는 모습이 보이게 찍어요', end: '얼굴과 마지막 모습이 보이게 찍어요', bed: '침실에 들어간 모습을 찍어요', photo: '시간이 보이는 화면이나 내 모습을 찍어요' };
+const HINT = { start: '얼굴과 운동하는 모습이 보이게 찍어요', end: '얼굴과 마지막 모습이 보이게 찍어요', endphoto: '시간이 보이는 화면이나 마지막 모습을 찍어요', bed: '침실에 들어간 모습을 찍어요', photo: '시간이 보이는 화면이나 내 모습을 찍어요' };
 async function camera(kind, kid) {
-  let stream, rec, facing = kind === 'photo' || kind === 'bed' ? 'environment' : 'user', alive = true, url, flipping = false, countT, dark = false;
-  const photo = kind === 'photo' || kind === 'bed', who = me.id, chosen = act;
+  let stream, rec, facing = ['photo', 'bed', 'endphoto'].includes(kind) ? 'environment' : 'user', alive = true, url, flipping = false, countT, dark = false;
+  const photo = ['photo', 'bed', 'endphoto'].includes(kind), who = me.id, chosen = act;
   const d = sheet(`<div class="in"><div class="bar"><button id="cx">닫기</button><button id="cf">카메라 바꾸기</button></div><div class="view"></div><div class="foot"></div></div>`, 'cam');
   const view = $('.view', d), foot = $('.foot', d);
   const stop = () => { stream && stream.getTracks().forEach(t => t.stop()); stream = null; };
