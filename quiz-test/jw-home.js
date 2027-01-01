@@ -10,10 +10,11 @@ function open(){if(D.getElementById('jwAdd'))return;const v=D.createElement('div
  const hand=()=>ios?steps(['공유 단추(네모에 위쪽 화살표)를 눌러요. 안 보이면 점 세 개 단추 안에 있어요.','목록을 내려 ‘홈 화면에 추가’를 눌러요.','오른쪽 위 ‘추가’를 눌러요.'],'아이패드와 아이폰은 바로가기로 열면 기록이 따로 저장돼요. 하던 기록이 있으면 먼저 백업 파일로 저장해 두세요.'):sam?steps(['메뉴 단추(줄 세 개)를 눌러요.','‘현재 페이지 추가’를 눌러요.','‘홈 화면’을 고르고 ‘추가’를 눌러요.']):mob?steps(['오른쪽 위 점 세 개 단추를 눌러요.','‘홈 화면에 추가’를 눌러요.','‘설치’나 ‘추가’를 눌러요.']):steps(['태블릿이나 휴대폰 카메라로 QR을 찍어 열어요.','컴퓨터에서는 주소창 오른쪽의 설치 단추를 누르면 돼요.']);
  no.onclick=()=>v.remove();W.addEventListener('appinstalled',made,{once:true});
  if(inapp){if(ios&&!kakao)return steps(['화면의 메뉴 단추를 눌러요.','‘Safari로 열기’나 ‘브라우저로 열기’를 눌러요.','이 안내가 다시 나오면 따라 해요.']);say('지금 화면에서는 만들 수 없어요. 인터넷 앱으로 열어 주세요.');go.textContent='인터넷 앱으로 열기';go.onclick=()=>{location.href=kakao?'kakaotalk://web/openExternal?url='+encodeURIComponent(full):'intent://'+full.replace(/^https?:\/\//,'')+'#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end'};return}
+ if(app&&!ios){say('지금은 다른 게임의 바로가기 안에서 열렸어요. 크롬으로 열면 바로가기를 만들 수 있어요.');go.textContent='크롬으로 열기';go.onclick=()=>{location.href='intent://'+full.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end'};return}
  if(ios||!('onbeforeinstallprompt'in W))return hand();
  say('아래 단추를 누르면 홈 화면에 게임 그림이 생겨요. 다음부터는 그 그림만 누르면 바로 열려요.');
  go.onclick=async()=>{go.disabled=true;for(let n=0;n<30&&!W.__jwAsk;n++)await new Promise(r=>setTimeout(r,100));const a=W.__jwAsk;W.__jwAsk=null;if(!a)return hand();try{await a.prompt();if((await a.userChoice).outcome==='accepted')return made()}catch(e){return hand()}go.disabled=false;say('아직 안 만들었어요. 만들려면 다시 눌러 주세요.')}}
-if(u.searchParams.has('add')){u.searchParams.delete('add');if(!inapp)history.replaceState(null,'',u.pathname+u.search+u.hash);if(!app)open()}
+if(u.searchParams.has('add')){u.searchParams.delete('add');if(!inapp&&!app)history.replaceState(null,'',u.pathname+u.search+u.hash);open()}
 /* 탐험가 화면 단추 */
 let R=null;
 function put(){if(!app){const t=R.querySelector('.login-tools');if(t&&!R.getElementById('jwAddBtn')){const b=D.createElement('button');b.id='jwAddBtn';b.type='button';b.className='loginback';b.style.cssText='font-size:18px!important;min-height:52px';b.textContent='홈 화면에 바로가기 만들기';b.onclick=open;t.after(b)}}
