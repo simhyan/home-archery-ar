@@ -41,14 +41,14 @@ let me = demo || invite ? null : store.get('me');      // {id, t}
 let S = me ? store.get('state') : null, skew = 0, tab = 'today', act = 0, month = null, busy = false;
 const now = () => (demo ? demo.now() : Date.now()) + skew;
 
-async function call(a, body = {}) {
+async function call(a, body = {}, keepalive = false) {
   const q = { m: me && me.id, t: me && me.t, a, ...body };
   let o;
   if (demo) o = await demo.call(q);
   else {
     const c = new AbortController(), timer = setTimeout(() => c.abort(), 90000);
     try {
-      const r = await fetch('https://script.google.com/macros/s/' + link.id + '/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q), signal: c.signal });
+      const r = await fetch('https://script.google.com/macros/s/' + link.id + '/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q), signal: c.signal, keepalive });
       o = await r.json();
     } catch { throw new Error('인터넷이 고르지 않아요. 잠시 뒤 다시 해 주세요.'); }
     finally { clearTimeout(timer); }
@@ -56,16 +56,35 @@ async function call(a, body = {}) {
   if (!o.ok) {
     if (o.err) console.error(o.err);
     const e = new Error(o.say); e.server = true;
-    if (o.login) { me = null; S = null; store.set('me', null); store.set('state', null); closeAll(); gate(); }
+    if (o.login) { me = null; S = null; store.set('me', null); store.set('state', null); forget(); closeAll(); gate(); }
     throw e;
   }
   return o.r;
 }
-function take(s) { S = s; skew = 0; skew = s.now - now(); month = s.month; if (!demo) store.set('state', s); }
+/* base는 저장소가 마지막으로 알려 준 것, S는 지금 보이는 것. 늦게 도착한 옛 답은 판 번호(rev)로 가려 버립니다. */
+let base = null, jobs = 0, chain = Promise.resolve();
+function got(s) { const a = s.rev || 0, b = base && base.me === s.me ? base.rev || 0 : -1; if (a > b || (a === b && s.now >= base.now)) base = s; return base === s; }
+function take(s) { base = s; S = structuredClone(s); skew = 0; skew = s.now - now(); month = s.month; if (!demo) store.set('state', s); ahead(); }
+/* 이름 고르기나 비밀번호 화면 위에는 덮어 그리지 않습니다. */
+function paint() { if (S && me && !$('.gate .pick, form.gate', app)) draw(); }
+/* 누르면 화면을 먼저 바꾸고, 저장은 뒤에서 차례로 합니다. 저장하지 못하면 되돌리고 알려 줍니다. */
+function later(a, body, change, say) {
+  const who = me.id, q = { m: me.id, t: me.t, month, ...body };
+  jobs++; change(); closeAll(); draw(); if (say) toast(say);
+  chain = chain.then(async () => { let s, e; try { s = await call(a, q, true); } catch (x) { e = x; } settle(s, e, who); });
+}
+function settle(s, e, who) {
+  jobs--;
+  if (!me || me.id !== who) return;
+  if (s) got(s);
+  if (e) toast(e.server ? e.message : '저장하지 못했어요. ' + e.message);
+  if (jobs) return;
+  if (base && base.me === who && base.month === month) { take(base); paint(); if (e) refresh(true); } else refresh(true);
+}
 async function refresh(quiet) {
-  if (!me || busy) return;
-  const who = me.id;
-  try { const s = await call('state', { month }); if (me && me.id === who) { take(s); if (!document.querySelector('dialog[open]')) draw(); } }
+  if (!me || busy || jobs) return;
+  const who = me.id, mo = month;
+  try { const s = await call('state', { month }); if (me && me.id === who && month === mo && got(s) && !jobs) { take(s); if (!document.querySelector('dialog[open]')) paint(); } }
   catch (e) { if (!quiet || !S) { toast(e.message); if (!S && me) app.innerHTML = `<div class="gate"><h1>불러오지 못했어요</h1><p class="sub">${esc(e.message)}</p><button class="btn" style="margin-top:20px" onclick="location.reload()">다시 열기</button></div>`; } }
 }
 async function run(btn, fn) {
@@ -152,9 +171,10 @@ const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let bip = null;
 const canInstall = () => !demo && !standalone() && (!!bip || ((IOS || DROID) && !store.get('installed')));
+/* 아이폰은 시험해 보지 못해 화면 파일 보관을 쓰지 않습니다. */
+if (!demo && !IOS && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!demo && !IOS) {
   const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'app.webmanifest?v=5'; document.head.append(l);
-  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('beforeinstallprompt', e => {
     e.preventDefault(); bip = e;
     const d = $('#inst'); if (d) { d.close(); installSheet(); } else if (S && me && !document.querySelector('dialog[open]') && $('.mine')) draw();
@@ -220,7 +240,9 @@ function today() {
   const m = mem(me.id), d = S.mine, c = (S.days[d] || {})[m.id] || { st: 'todo' };
   const practice = S.today < S.start;
   let body = '';
-  if (pending) body = `<p class="sub">찍은 것이 아직 안 올라갔어요. 지우지 말고 다시 올려 주세요.</p><button class="btn" data-do="resend">다시 올리기</button>`;
+  const mineUp = pending && pending.who === me.id;
+  if (mineUp && sending) body = `${c.st === 'doing' ? `<div class="timer" data-from="${c.t1}"></div><p class="sub" id="left" data-min="${c.min || 0}"></p>` : ''}<p class="sub up">올리는 중이에요. 잠깐만 앱을 닫지 말아 주세요.</p>`;
+  else if (mineUp) body = `<p class="sub">찍은 것이 아직 안 올라갔어요. 지우지 말고 다시 올려 주세요.</p><button class="btn" data-do="resend">다시 올리기</button>`;
   else if (c.st === 'todo' || c.st === 'redo') {
     if (c.st === 'redo') body += `<p class="sub red">${esc(mem(c.by)?.name || '가족')}: ${esc(c.note || '이 영상으로는 모르겠어요')}. 오늘 안에 다시 찍으면 벌금이 없어요.</p>`;
     if (m.type === 'bed') body += `<p class="sub">${clock(m.by)}까지 침실에 들어가고 ${clock(m.quiet)} 넘어 조용히 자면 엄마나 아빠가 확인해 줘요.</p>`;
@@ -235,7 +257,7 @@ function today() {
   return `${canInstall() ? '<div class="bill inst"><span class="t"><b>홈 화면에 앱 넣기</b><br><span class="sub">아이콘만 누르면 바로 열려요</span></span><button class="small" data-do="install">설치</button></div>' : ''}<section class="mine"><div class="head"><p class="vow">${esc(m.promise)}</p>${show ? stamp(c.st) : ''}</div>
     ${show || c.st !== 'todo' ? '' : `<p class="sub">${practice ? '오늘은 연습이에요. 벌금은 내일부터 시작해요.' : `오늘 안 올리면 벌금 ${won(m.fine)}`}</p>`}${body}</section>
     ${S.todo.length ? `<h2>확인해 주세요</h2>${S.todo.map(x => { const p = mem(x.m), k = S.days[x.date][x.m]; return `<button class="check" data-open="${x.date}|${x.m}"><span class="t"><b>${esc(p.name)}</b> ${ago(x.date)}<br><span class="sub">${esc(k.act || p.promise)}</span></span><span class="go">보기</span></button>`; }).join('')}` : ''}
-    ${beds.length ? `<h2>아이들 ${S.bed === S.today ? '오늘 밤' : '어젯밤'}</h2><p class="sub">${clock(beds[0].by)}에 들어가고 ${clock(beds[0].quiet)} 넘어 조용히 자면 한 번 눌러 주세요. 엄마 아빠 중 한 사람만 누르면 돼요.</p><div class="people">${beds.map(p => { const k = S.days[S.bed][p.id], ok = k.st === 'ok'; return `<div class="bill"><span class="t"><b>${esc(p.name)}</b><br><span class="sub">${ok ? `${esc(mem(k.by)?.name || '')} 확인, 벌금 없음` : `안 누르면 벌금 ${won(p.fine)}`}</span></span><button class="small ${ok ? 'gray' : 'yes'}" data-kid="${p.id}" data-on="${ok ? '' : 1}" aria-label="${esc(p.name)} ${ok ? '확인 취소' : '확인'}">${ok ? '취소' : '확인'}</button></div>`; }).join('')}</div>` : ''}
+    ${beds.length ? `<h2>아이들 ${S.bed === S.today ? '오늘 밤' : '어젯밤'}</h2><p class="sub">${clock(beds[0].by)}에 들어가고 ${clock(beds[0].quiet)} 넘어 조용히 자면 한 번 눌러 주세요. 엄마 아빠 중 한 사람만 누르면 돼요.</p><div class="people">${beds.map(p => { const k = S.days[S.bed][p.id], ok = k.st === 'ok'; return `<div class="bill"><span class="t"><b>${esc(p.name)}</b><br><span class="sub">${k.saving ? '저장하는 중이에요' : ok ? `${esc(mem(k.by)?.name || '')} 확인, 벌금 없음` : `안 누르면 벌금 ${won(p.fine)}`}</span></span><button class="small ${ok ? 'gray' : 'yes'}" data-kid="${p.id}" data-on="${ok ? '' : 1}" ${k.saving ? 'disabled ' : ''}aria-label="${esc(p.name)} ${ok ? '확인 취소' : '확인'}">${ok ? '취소' : '확인'}</button></div>`; }).join('')}</div>` : ''}
     <h2>오늘 우리 가족</h2><div class="people">${S.members.map(p => { const k = S.days[S.today][p.id]; return `<button class="person" data-open="${S.today}|${p.id}">${stamp(k.st)}<span class="t"><b>${esc(p.name)}</b><br><span class="sub">${esc(line(p, k))}</span></span></button>`; }).join('')}</div>`;
 }
 function log() {
@@ -267,9 +289,11 @@ app.addEventListener('click', e => {
   if (b.id === 'sw') return gate();
   if (d.tab) { tab = d.tab; draw(); scrollTo(0, 0); return; }
   if (d.act) { act = +d.act; return draw(); }
-  if (d.do === 'resend') return resend(b);
+  if (d.do === 'resend') return resend();
   if (d.do === 'install') return installSheet();
-  if (d.kid) return act_('kidok', { who: d.kid, date: S.bed, on: !!d.on }, b, d.on ? `${mem(d.kid).name}, 확인했어요.` : '확인을 취소했어요.');
+  if (d.kid) return later('kidok', { who: d.kid, date: S.bed, on: !!d.on }, () => {
+    S.days[S.bed][d.kid] = d.on ? { st: 'ok', ok: true, t1: now(), by: me.id, saving: true } : { st: S.bed < S.today ? 'fine' : 'todo', saving: true };
+  }, d.on ? `${mem(d.kid).name}, 확인했어요.` : '확인을 취소했어요.');
   if (d.shoot) {
     if (d.shoot === 'end' || d.shoot === 'endphoto') {
       const c = S.days[S.mine][me.id], left = (c.min || 0) - Math.floor((now() - c.t1) / 60000);
@@ -309,10 +333,38 @@ function ask(title, text, yes, fn) {
 }
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const cache = new Map();
+/* 한 번 받은 사진과 영상은 휴대폰에 두고 바로 엽니다. 기록에서 지워지면 휴대폰에서도 지웁니다. */
 async function media(date, who, id) {
-  if (!cache.has(id)) { const r = await call('media', { date, who, id }); cache.set(id, new Blob([bytes(r.data)], { type: r.mime })); if (cache.size > 12) cache.delete(cache.keys().next().value); }
-  return URL.createObjectURL(cache.get(id));
+  if (!cache.has(id)) {
+    cache.set(id, (async () => {
+      const kept = demo ? null : await idb('readonly', s => s.get(id), 'media'); if (kept) return kept;
+      const r = await call('media', { date, who, id }), b = new Blob([bytes(r.data)], { type: r.mime });
+      if (!demo) idb('readwrite', s => s.put(b, id), 'media');
+      return b;
+    })());
+    if (cache.size > 24) cache.delete(cache.keys().next().value);
+  }
+  try { return URL.createObjectURL(await cache.get(id)); } catch (e) { cache.delete(id); throw e; }
 }
+/* 확인할 것은 누르기 전에 미리 받아 둡니다. */
+let fetching = false;
+async function ahead() {
+  if (fetching || document.hidden || (navigator.connection && navigator.connection.saveData)) return;
+  fetching = true;
+  try {
+    for (const x of [...S.todo].slice(0, 4)) {
+      const c = S && S.days[x.date] && S.days[x.date][x.m]; if (!c || !me) break;
+      (await Promise.all([...(c.shots || []), ...(c.clips || [])].map(i => media(x.date, x.m, i)))).forEach(u => URL.revokeObjectURL(u));
+    }
+    if (!demo && S && S.month === S.today.slice(0, 7)) {
+      const live = new Set(Object.values(S.days).flatMap(d => Object.values(d)).flatMap(c => [...(c.shots || []), ...(c.clips || [])]));
+      const keys = await idb('readonly', s => s.getAllKeys(), 'media') || [], dead = keys.filter(k => !live.has(k));
+      if (dead.length) idb('readwrite', s => dead.map(k => s.delete(k))[0], 'media');
+      dead.forEach(k => cache.delete(k));
+    }
+  } catch {} finally { fetching = false; }
+}
+function forget() { cache.clear(); if (!demo) idb('readwrite', s => s.clear(), 'media'); }
 function detail(date, who) {
   const m = mem(who), c = (S.days[date] || {})[who] || { st: 'none' }, my = mem(me.id);
   const can = who !== me.id && (my.parent || m.parent), judge = can && c.st === 'wait';
@@ -334,10 +386,14 @@ function detail(date, who) {
   $('#x', d).onclick = () => d.close();
   const sent = c.t2 || c.t1, yes = $('#yes', d), no = $('#no', d);
   if (yes) {
-    yes.onclick = () => act_('judge', { date, who, ok: true, sent }, yes, '약속을 지켰어요. OK!');
+    const judged = (ok, note) => later('judge', { date, who, ok, note, sent }, () => {
+      Object.assign(S.days[date][who], { ok, note, by: me.id, clips: [], st: ok ? 'ok' : date < S.today ? 'fine' : 'redo' });
+      S.todo = S.todo.filter(x => x.date !== date || x.m !== who);
+    }, ok ? '약속을 지켰어요. OK!' : '다시 찍어 달라고 남겼어요.');
+    yes.onclick = () => judged(true);
     no.onclick = () => {
       const r = sheet(`<div class="sheet"><h3>왜 다시 찍어야 하나요?</h3>${['시간이 모자라요', '얼굴이나 모습이 안 보여요', '오늘 찍은 게 아닌 것 같아요', '약속한 내용이 아니에요'].map(t => `<button class="btn line">${t}</button>`).join('')}</div>`);
-      r.querySelectorAll('button').forEach(b => b.onclick = () => act_('judge', { date, who, ok: false, note: b.textContent, sent }, b, '다시 찍어 달라고 남겼어요.'));
+      r.querySelectorAll('button').forEach(b => b.onclick = () => judged(false, b.textContent));
     };
   }
   const rest = $('#rest', d); if (rest) rest.onclick = () => act_('rest', { date, who, on: c.st !== 'rest' }, rest);
@@ -473,42 +529,47 @@ async function camera(kind, file) {
     up.onclick = () => run(up, async () => {
       pending = { who, kind, act: chosen, blob, shots, album: fromAlbum, at, uid: at + '-' + Math.random().toString(36).slice(2) };
       await keep(pending);
-      try { await send(); d.close(); draw(); toast(kind === 'start' || kind === 'startphoto' ? '시작! 끝나면 마지막 모습을 찍어요.' : '올렸어요. 가족이 보고 OK를 눌러 줘요.'); }
-      catch (e) { d.close(); draw(); throw e; }
+      d.close(); send(kind === 'start' || kind === 'startphoto' ? '시작! 끝나면 마지막 모습을 찍어요.' : '올렸어요. 가족이 보고 OK를 눌러 줘요.');
     });
   }
   if (file) { $('#cf', d).style.visibility = 'hidden'; load(file); } else open();
 }
 
 /* ---------- 올리기: 인터넷이 끊겨도 찍은 것을 잃지 않게 휴대폰에 잠깐 둡니다 ---------- */
-let pending = null;
-function idb(mode, fn) {
+let pending = null, sending = false;
+function idb(mode, fn, name = 'up') {
   return new Promise(res => {
     try {
-      const o = indexedDB.open('habit', 1);
-      o.onupgradeneeded = () => o.result.createObjectStore('up');
-      o.onerror = () => res(null);
-      o.onsuccess = () => { const t = o.result.transaction('up', mode), r = fn(t.objectStore('up')); t.oncomplete = () => { o.result.close(); res(r.result); }; t.onerror = t.onabort = () => res(null); };
+      const o = indexedDB.open('habit', 2);
+      o.onupgradeneeded = () => ['up', 'media'].forEach(n => o.result.objectStoreNames.contains(n) || o.result.createObjectStore(n));
+      o.onerror = o.onblocked = () => res(null);
+      o.onsuccess = () => { const t = o.result.transaction(name, mode), r = fn(t.objectStore(name)); t.oncomplete = () => { o.result.close(); res(r.result); }; t.onerror = t.onabort = () => res(null); };
     } catch { res(null); }
   });
 }
 const keep = p => demo ? null : idb('readwrite', s => p ? s.put(p, 'one') : s.delete('one'));
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(blob); });
-async function send() {
-  const p = pending;
-  try {
-    const s = await call('upload', { kind: p.kind, act: p.act, mime: p.blob ? p.blob.type : '', data: p.blob ? await b64(p.blob) : '', shots: p.shots, album: p.album, age: Date.now() - p.at, uid: p.uid, month });
-    pending = null; await keep(null); take(s);
-  } catch (e) {
-    /* 저장소가 이유를 말하며 거절한 것만 버립니다. 잠깐 붐빈 경우는 남겨 둡니다. */
-    if (e.server && me && !/붐비|문제가/.test(e.message)) { pending = null; await keep(null); }
-    throw e;
-  }
+/* 올리는 동안에도 다른 것을 누를 수 있습니다. 화면에는 올린 것으로 먼저 보여 줍니다. */
+async function send(say) {
+  const p = pending; if (!p || sending) return;
+  const who = me.id, q = { m: me.id, t: me.t, month }, first = p.kind === 'start' || p.kind === 'startphoto', day = S.days[S.mine] = S.days[S.mine] || {}, c = day[who] || {}, a = (mem(who).acts || [])[p.act] || {}, at = p.at + skew;
+  sending = true; jobs++;
+  day[who] = first ? { st: 'doing', t1: at, act: a.name, min: a.min } : p.kind === 'photo' ? { st: 'wait', t1: at, photo: true, act: a.name } : { ...c, st: 'wait', t2: at, ok: undefined };
+  paint();
+  let s, e;
+  try { s = await call('upload', { ...q, kind: p.kind, act: p.act, mime: p.blob ? p.blob.type : '', data: p.blob ? await b64(p.blob) : '', shots: p.shots, album: p.album, age: Date.now() - p.at, uid: p.uid }); }
+  catch (x) { e = x; }
+  sending = false;
+  /* 저장소가 이유를 말하며 거절한 것만 버립니다. 잠깐 붐빈 경우는 남겨 둡니다. */
+  if (!e || (e.server && me && !/붐비|문제가/.test(e.message))) { pending = null; await keep(null); }
+  settle(s, e, who); paint();
+  if (!e && say && me && me.id === who) toast(say);
 }
-async function resend(btn) {
-  if (!pending) { const p = demo ? null : await idb('readonly', s => s.get('one')); if (!p) return; if (!me || p.who !== me.id) return; if (Date.now() - p.at > 12 * 3600000) return keep(null); pending = p; }
+async function resend() {
+  if (sending) return;
+  if (!pending) { const p = demo ? null : await idb('readonly', s => s.get('one')); if (!p) return; if (!me || p.who !== me.id || !S) return; if (Date.now() - p.at > 12 * 3600000) return keep(null); pending = p; }
   if (pending.who !== me.id) { pending = null; return; }
-  await run(btn, send); draw();
+  await send('올렸어요.');
 }
 
 /* ---------- 시작 ---------- */
