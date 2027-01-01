@@ -121,7 +121,7 @@ function pin(m) {
       const r = invite ? await call('join', { i: invite, m: m.id, pin: i.value }) : await call('login', { m: m.id, key: devs[m.id], pin: i.value });
       if (r.key) { devs[r.id] = r.key; invite = ''; keepDevs(); }
       me = { id: m.id, t: r.t }; if (!demo) store.set('me', me);
-      tab = 'today'; act = 0; take(r.state); draw(); resend(); if (r.key && canInstall()) installSheet();
+      tab = 'today'; act = 0; take(r.state); draw(); resend(); if (canInstall() && (r.key || !store.get('asked'))) installSheet();
     }).then(() => { if (i.isConnected) i.value = ''; });
   };
 }
@@ -162,16 +162,22 @@ if (!demo && !IOS) {
   addEventListener('appinstalled', () => { installed(); toast('설치됐어요. 이제 홈 화면의 "가족 습관"을 눌러 여세요.'); });
 }
 function installed() { bip = null; store.set('installed', 1); const d = $('#inst'); if (d) d.close(); if (S && me && $('.mine')) draw(); }
-function installSheet() {
+/* 삼성 인터넷은 메뉴가 숨어 있어 찾기 어렵습니다. 이 휴대폰의 열쇠가 든 주소를 크롬에 그대로 넘겨 거기서 설치합니다. */
+const SAM = /SamsungBrowser/.test(UA);
+const chromeUrl = () => `intent://${location.host}${location.pathname}${location.hash}#Intent;scheme=https;package=com.android.chrome;end`;
+function installSheet(menu) {
+  store.set('asked', 1);
   const share = '<svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4 4 4M7 10H5v11h14V10h-2"/></svg>', plus = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8m-4-4h8"/></svg>',
     dots = '<svg viewBox="0 0 24 24" class="fill"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>', bars = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>', ok = '<svg viewBox="0 0 24 24"><path d="m5 13 4.5 4.5L19 7"/></svg>';
   const steps = IOS ? [[share, '<b>공유</b> 단추를 눌러요. 안 보이면 <b>⋯</b>를 먼저 눌러요.'], [plus, '목록을 내려 <b>홈 화면에 추가</b>를 눌러요.'], [ok, '오른쪽 위 <b>추가</b>를 눌러요.']]
-    : /SamsungBrowser/.test(UA) ? [[bars, '아래쪽 <b>메뉴</b>를 눌러요.'], [plus, '<b>현재 페이지 추가</b>를 누르고 <b>홈 화면</b>을 골라요.'], [ok, '<b>추가</b>를 눌러요.']]
+    : SAM ? [[bars, '화면을 아래로 살짝 끌면 맨 아래에 나오는 <b>줄 세 개</b>를 눌러요.'], [plus, '<b>현재 페이지 추가</b>를 누르고 <b>홈 화면</b>을 골라요.'], [ok, '<b>추가</b>를 눌러요.']]
     : [[dots, '오른쪽 위 <b>점 세 개</b>를 눌러요.'], [plus, '<b>홈 화면에 추가</b>를 눌러요.'], [ok, '<b>설치</b>나 <b>추가</b>를 눌러요.']];
   const d = sheet(`<div class="sheet"><div class="apphead"><img src="icon.png" alt=""><div><h3>홈 화면에 앱 넣기</h3><p class="sub">다음부터 아이콘만 누르면 열려요.</p></div></div>
-    ${bip ? '<button class="btn" id="go">앱 설치하기</button>' : `<ol class="steps">${steps.map(([i, t]) => `<li>${i}<span>${t}</span></li>`).join('')}</ol>${IOS ? '<p class="sub">아이콘으로 처음 열 때 이름과 비밀번호를 한 번 더 넣어요.</p>' : ''}<button class="btn" id="did">넣었어요</button>`}<button class="btn line" id="x">나중에</button></div>`, 'inst');
+    ${bip ? '<button class="btn" id="go">앱 설치하기</button>' : SAM && !menu ? `<a class="btn" id="chrome" href="${esc(chromeUrl())}">크롬에서 설치하기</a>
+      <p class="sub" style="margin-top:10px">크롬이 열리면 내 이름과 비밀번호를 한 번 더 넣고 <b>앱 설치하기</b>를 누르세요.</p><button class="btn line" id="menu">크롬이 없으면 다른 방법</button>` : `<ol class="steps">${steps.map(([i, t]) => `<li>${i}<span>${t}</span></li>`).join('')}</ol>${IOS ? '<p class="sub">아이콘으로 처음 열 때 이름과 비밀번호를 한 번 더 넣어요.</p>' : ''}<button class="btn" id="did">넣었어요</button>`}<button class="btn line" id="x">나중에</button></div>`, 'inst');
   $('#x', d).onclick = () => d.close();
   if ($('#did', d)) $('#did', d).onclick = installed;
+  if ($('#menu', d)) $('#menu', d).onclick = () => { d.close(); installSheet(true); };
   if ($('#go', d)) $('#go', d).onclick = async () => {
     const e = bip; bip = null; d.close(); if (!e) return;
     try { await e.prompt(); const r = await e.userChoice; if (r.outcome === 'accepted') installed(); else draw(); } catch { draw(); }
@@ -267,14 +273,14 @@ app.addEventListener('click', e => {
   if (d.shoot) {
     if (d.shoot === 'end' || d.shoot === 'endphoto') {
       const c = S.days[S.mine][me.id], left = (c.min || 0) - Math.floor((now() - c.t1) / 60000);
-      if (left > 0) return ask(`아직 ${left}분 남았어요`, '지금 끝내면 가족이 시간을 보고 OK를 안 할 수 있어요.', '그래도 찍기', () => camera(d.shoot));
+      if (left > 0) return ask(`아직 ${left}분 남았어요`, '지금 끝내면 가족이 시간을 보고 OK를 안 할 수 있어요.', '그래도 내기', () => shoot(d.shoot));
     }
     if (d.shoot === 'bed') {
       const p = mem(d.kid), x = new Date(now() + 9 * 3600000), late = S.bed < S.today || pad(x.getUTCHours()) + ':' + pad(x.getUTCMinutes()) > p.by;
-      if (late) return ask(`${clock(p.by)}이 지났어요`, `제때 들어갔으면 올려 주세요. 늦었으면 안 올리면 돼요. 지금 찍으면 기록에 늦은 시각이 남아요.`, '제때 들어갔어요', () => camera('bed', p.id));
-      return camera('bed', p.id);
+      if (late) return ask(`${clock(p.by)}이 지났어요`, `제때 들어갔으면 올려 주세요. 늦었으면 안 올리면 돼요.`, '제때 들어갔어요', () => shoot('bed', p.id));
+      return shoot('bed', p.id);
     }
-    return camera(d.shoot);
+    return shoot(d.shoot);
   }
   if (d.open) { const [dt, m] = d.open.split('|'); return detail(dt, m); }
   if (d.month) { const [y, m] = S.month.split('-').map(Number), x = new Date(Date.UTC(y, m - 1 + +d.month, 1)); return run(b, async () => { take(await call('state', { month: x.toISOString().slice(0, 7) })); draw(); }); }
@@ -317,9 +323,9 @@ function detail(date, who) {
   const can = who !== me.id && (my.parent || m.parent), judge = can && c.st === 'wait', quiet = can && m.type === 'bed' && c.quietOpen && c.quiet === undefined && c.ok === true;
   const facts = [];
   if (c.t1) {
-    if (m.type === 'bed') facts.push(`${hm(c.t1)}에 ${esc(mem(c.by)?.name || '')} ${c.album ? '앨범 사진 올림' : '사진 올림'}${c.late ? ` <b class="red">(${clock(m.by)} 지남)</b>` : ''}`);
-    else if (c.photo) facts.push(`${hm(c.t1)}에 사진으로 냄${c.album ? ' (앨범에서 고름)' : ''}`);
-    else if (c.t2) facts.push(`${hm(c.t1)} 시작, ${hm(c.t2)} 끝. <b class="${mins(c) < c.min ? 'red' : ''}">${mins(c)}분 걸림</b>${c.album ? ' (앨범 사진이 있음)' : ''}`);
+    if (m.type === 'bed') facts.push(`${hm(c.t1)}에 ${esc(mem(c.by)?.name || '')} ${c.album ? '갤러리 사진 올림' : '사진 올림'}${c.late ? ` <b class="red">(${clock(m.by)} 지남)</b>` : ''}`);
+    else if (c.photo) facts.push(`${hm(c.t1)}에 사진으로 냄${c.album ? ' (갤러리에서 고름)' : ''}`);
+    else if (c.t2) facts.push(`${hm(c.t1)} 시작, ${hm(c.t2)} 끝. <b class="${mins(c) < c.min ? 'red' : ''}">${mins(c)}분 걸림</b>${c.album ? ' (갤러리 사진이 있음)' : ''}`);
     if (c.lag) facts.push('인터넷 때문에 나중에 올라왔어요');
   }
   if (c.by && c.ok !== undefined && m.type !== 'bed') facts.push(`${esc(mem(c.by)?.name)}: ${c.ok ? 'OK' : esc(c.note || '다시 찍기')}`);
@@ -360,9 +366,18 @@ function detail(date, who) {
 /* ---------- 카메라 ---------- */
 const MAX = 15, MIN = 3;
 const HINT = { start: '얼굴과 운동하는 모습이 보이게 찍어요', end: '얼굴과 마지막 모습이 보이게 찍어요', startphoto: '시작하는 내 모습이나 기계 화면을 찍어요', endphoto: '시간이 보이는 화면이나 마지막 모습을 찍어요', bed: '침실에 들어간 모습을 찍어요', photo: '시간이 보이는 화면이나 내 모습을 찍어요' };
-async function camera(kind, kid) {
-  let stream, rec, facing = ['photo', 'bed', 'startphoto', 'endphoto'].includes(kind) ? 'environment' : 'user', alive = true, url, flipping = false, countT, dark = false;
-  const photo = ['photo', 'bed', 'startphoto', 'endphoto'].includes(kind), who = me.id, chosen = act;
+const isPhoto = kind => ['photo', 'bed', 'startphoto', 'endphoto'].includes(kind);
+/* 사진은 갤러리를 바로 열고, 영상은 카메라를 엽니다. */
+function shoot(kind, kid) { return isPhoto(kind) ? pick(f => camera(kind, kid, f)) : camera(kind, kid); }
+function pick(fn) {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.hidden = true; i.className = 'pickfile';
+  document.querySelectorAll('.pickfile').forEach(x => x.remove()); document.body.append(i);
+  i.onchange = () => { const f = i.files[0]; i.remove(); if (f) fn(f); };
+  i.click();
+}
+async function camera(kind, kid, file) {
+  let stream, rec, facing = isPhoto(kind) ? 'environment' : 'user', alive = true, url, flipping = false, countT, dark = false;
+  const photo = isPhoto(kind), who = me.id, chosen = act;
   const d = sheet(`<div class="in"><div class="bar"><button id="cx">닫기</button><button id="cf">카메라 바꾸기</button></div><div class="view"></div><div class="foot"></div></div>`, 'cam');
   const view = $('.view', d), foot = $('.foot', d);
   const stop = () => { stream && stream.getTracks().forEach(t => t.stop()); stream = null; };
@@ -411,17 +426,13 @@ async function camera(kind, kid) {
     bindAlbum();
     $('.shoot', foot).onclick = () => photo ? (v.videoWidth >= 16 && preview(null, [grab(v, 900, .7)], false)) : record(v);
   }
-  const album = () => '<button class="btn line" id="al" style="margin-top:14px">앨범에서 고르기</button><input type="file" accept="image/*" hidden>';
-  function bindAlbum() {
-    const b = $('#al', foot), f = $('input', foot); if (!b) return;
-    b.onclick = () => f.click();
-    f.onchange = () => {
-      if (!f.files[0]) return;
-      const i = new Image(), u = URL.createObjectURL(f.files[0]);
-      i.onload = () => { const s = grab(i, 900, .7); URL.revokeObjectURL(u); preview(null, [s], true); };
-      i.onerror = () => { URL.revokeObjectURL(u); toast('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'); };
-      i.src = u;
-    };
+  const album = () => '<button class="btn line" id="al" style="margin-top:14px">갤러리에서 고르기</button>';
+  function bindAlbum() { const b = $('#al', foot); if (b) b.onclick = () => pick(load); }
+  function load(f) {
+    const i = new Image(), u = URL.createObjectURL(f);
+    i.onload = () => { const s = grab(i, 900, .7); URL.revokeObjectURL(u); if (alive) preview(null, [s], true); };
+    i.onerror = () => { URL.revokeObjectURL(u); toast('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'); if (file && !$('img', view)) d.close(); };
+    i.src = u;
   }
   function record(v) {
     if (rec && rec.state === 'recording') { if (Date.now() - rec.at >= MIN * 1000) rec.stop(); else toast(`${MIN}초는 찍어야 해요.`); return; }
@@ -451,9 +462,10 @@ async function camera(kind, kid) {
     const at = Date.now(); stop(); freeVideos(view); $('#cf', d).style.visibility = 'hidden';
     if (blob) { url = URL.createObjectURL(blob); view.innerHTML = `<video src="${url}" controls playsinline autoplay loop></video>`; }
     else view.innerHTML = `<img src="data:image/jpeg;base64,${shots[0]}" alt="찍은 사진">`;
-    foot.innerHTML = (dark ? '<p class="hint">화면이 거의 까매요. 불을 켜고 다시 찍으면 좋아요.</p>' : '') + '<div class="row" style="margin-top:12px"><button class="btn line">다시 찍기</button><button class="btn">올리기</button></div>';
+    foot.innerHTML = (dark ? '<p class="hint">화면이 거의 까매요. 불을 켜고 다시 찍으면 좋아요.</p>' : '') + '<div class="row" style="margin-top:12px"><button class="btn line">' + (fromAlbum ? '다른 사진' : '다시 찍기') + '</button><button class="btn">올리기</button></div>' + (fromAlbum ? '<button class="btn line" id="cam2" style="margin-top:12px">카메라로 찍기</button>' : '');
     const [again, up] = foot.querySelectorAll('button');
-    again.onclick = open;
+    again.onclick = fromAlbum ? () => pick(load) : open;
+    if ($('#cam2', foot)) $('#cam2', foot).onclick = open;
     up.onclick = () => run(up, async () => {
       pending = { who, kid, kind, act: chosen, blob, shots, album: fromAlbum, at, uid: at + '-' + Math.random().toString(36).slice(2) };
       await keep(pending);
@@ -461,7 +473,7 @@ async function camera(kind, kid) {
       catch (e) { d.close(); draw(); throw e; }
     });
   }
-  open();
+  if (file) { $('#cf', d).style.visibility = 'hidden'; load(file); } else open();
 }
 
 /* ---------- 올리기: 인터넷이 끊겨도 찍은 것을 잃지 않게 휴대폰에 잠깐 둡니다 ---------- */

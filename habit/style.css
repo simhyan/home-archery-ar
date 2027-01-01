@@ -107,3 +107,4 @@ dialog::backdrop{background:rgba(10,18,38,.55)}
 .steps li{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
 .steps svg{flex:none;width:44px;height:44px;padding:9px;border-radius:12px;background:var(--bluesoft);fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .steps svg.fill{fill:var(--blue);stroke:none}
+a.btn{text-decoration:none}
