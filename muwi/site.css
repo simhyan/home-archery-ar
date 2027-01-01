@@ -46,8 +46,6 @@ figcaption{font-size:16px}.pair figcaption{margin-top:10px;color:var(--soft)}
 .moments a:hover b,.moments a:hover span{color:var(--blue)}
 .sim{padding:var(--gap) 0;display:grid;grid-template-columns:5fr 6fr;gap:72px;align-items:center}.sim p{margin-top:24px}
 dl div{display:grid;grid-template-columns:72px 1fr;gap:12px;padding:16px 0;border-top:1px solid var(--line)}dt{font-weight:600}.sim dl{margin-top:34px}.sns{display:flex;gap:24px}
-.price{background:var(--mist);padding:calc(var(--gap)*.8) 0}.price-grid{display:grid;grid-template-columns:5fr 7fr;gap:64px}
-table{width:100%;border-collapse:collapse}caption{text-align:left;color:var(--soft);padding-bottom:14px}th,td{padding:22px 0;border-top:1px solid #b9c7da;text-align:left;font-size:20px;font-weight:600}td{text-align:right;font-size:clamp(22px,2.6vw,30px);font-weight:700;letter-spacing:-.03em;white-space:nowrap}small{display:block;font-size:16px;font-weight:400;color:var(--soft)}
 .faq{padding:var(--gap) 0;display:grid;grid-template-columns:5fr 7fr;gap:64px}
 details{border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:600;font-size:19px;padding:20px 40px 20px 0;list-style:none;position:relative}summary::-webkit-details-marker{display:none}
 summary::after{content:"";position:absolute;right:6px;top:28px;width:10px;height:10px;border:solid var(--blue);border-width:0 2px 2px 0;transform:rotate(45deg)}details[open] summary::after{transform:translateY(5px) rotate(225deg)}
@@ -59,7 +57,7 @@ footer{padding:40px 0 48px;font-size:15px;color:var(--soft)}footer b{color:var(-
 @media(max-width:960px){.top nav{display:none}}
 @media(max-width:800px){
  body{font-size:16.5px;padding-bottom:64px}.top{height:64px}html{scroll-padding-top:72px}.top .btn{display:none}
- .hero,.try-grid,.first,.sim,.price-grid,.faq,.way-grid{grid-template-columns:minmax(0,1fr);gap:36px}
+ .hero,.try-grid,.first,.sim,.faq,.way-grid{grid-template-columns:minmax(0,1fr);gap:36px}
  .hero{gap:0;min-height:0}.hero-copy{padding:40px 24px 36px}.lead{font-size:17.5px;margin-top:20px}.offer{margin:26px 0 20px}.hero-pic img{position:static;height:auto;aspect-ratio:1/1.08}
  .hero .btn{width:100%}.pair{gap:12px}.pair figcaption{font-size:15px;line-height:1.5}.pair img{height:240px}
  .moments a{grid-template-columns:1fr}.answer{min-height:6.5em}.figure{order:0}.figure svg{max-height:340px}
