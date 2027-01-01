@@ -88,6 +88,13 @@ async function gate() {
   try { r = invite ? await call('peek', { i: invite }) : await call('hello', { devs }); }
   catch (e) {
     const bad = e.server && invite;
+    /* 이미 들어와 있는 휴대폰이 쓴 QR을 또 찍었으면 막지 않고 그대로 들여보냅니다. */
+    if (bad && Object.keys(devs).length) {
+      invite = ''; keepDevs(); me = store.get('me'); S = me ? store.get('state') : null;
+      if (!me) return gate();
+      if (S) draw(); await refresh(); if (S && me && canInstall()) installSheet();
+      return;
+    }
     app.innerHTML = `<div class="gate"><h1>${bad ? '이 초대는<br>쓸 수 없어요' : '불러오지 못했어요'}</h1><p class="sub">${esc(e.message)}</p><button class="btn" style="margin-top:20px">${bad ? '처음으로' : '다시 열기'}</button></div>`;
     $('.gate .btn').onclick = () => { if (bad) { invite = ''; keepDevs(); me = store.get('me'); } me ? location.reload() : gate(); };
     return;
