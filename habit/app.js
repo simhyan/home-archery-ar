@@ -192,14 +192,13 @@ const ago = d => d === S.today ? '오늘' : dayName(d);
 const hm = t => { const x = new Date(t + 9 * 3600000), h = x.getUTCHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(x.getUTCMinutes())}`; };
 const clock = s => { let [h, m] = s.split(':').map(Number); return `${h % 12 || 12}시${m ? ' ' + m + '분' : ''}`; };
 const mins = c => Math.floor((c.t2 - c.t1) / 60000);
-const LABEL = { ok: 'OK', fine: '벌금', wait: '확인<br>기다림', quiet: '자는 것<br>확인', doing: '하는 중', todo: '아직', redo: '다시', rest: '쉬는 날', none: '연습' };
+const LABEL = { ok: 'OK', fine: '벌금', wait: '확인<br>기다림', doing: '하는 중', todo: '아직', redo: '다시', rest: '쉬는 날', none: '연습' };
 const stamp = st => `<span class="stamp ${st}"><span>${LABEL[st]}</span></span>`;
 function line(m, c) {
   switch (c.st) {
     case 'ok': return m.type === 'bed' ? '제때 들어가서 조용히 잤어요' : `${c.act || '약속'} 지켰어요`;
-    case 'fine': return c.quiet === false ? `10시 넘어 떠들었어요. ${won(m.fine)}` : c.ok === false ? `인정받지 못했어요. ${won(m.fine)}` : `안 올렸어요. ${won(m.fine)}`;
+    case 'fine': return m.type === 'bed' ? `확인을 못 받았어요. ${won(m.fine)}` : c.ok === false ? `인정받지 못했어요. ${won(m.fine)}` : `안 올렸어요. ${won(m.fine)}`;
     case 'wait': return '올렸어요. 가족이 볼 차례예요';
-    case 'quiet': return c.quietOpen ? '조용히 잤는지 확인할 차례예요' : `침실은 OK. ${clock(m.quiet)}부터 조용히`;
     case 'doing': return `${hm(c.t1)}에 시작했어요`;
     case 'redo': return '다시 찍어야 해요';
     case 'rest': return '오늘은 벌금이 없어요';
@@ -224,24 +223,24 @@ function today() {
   if (pending) body = `<p class="sub">찍은 것이 아직 안 올라갔어요. 지우지 말고 다시 올려 주세요.</p><button class="btn" data-do="resend">다시 올리기</button>`;
   else if (c.st === 'todo' || c.st === 'redo') {
     if (c.st === 'redo') body += `<p class="sub red">${esc(mem(c.by)?.name || '가족')}: ${esc(c.note || '이 영상으로는 모르겠어요')}. 오늘 안에 다시 찍으면 벌금이 없어요.</p>`;
-    if (m.type === 'bed') body += `<p class="sub">${clock(m.by)}까지 침실에 들어가면 엄마나 아빠가 사진을 올려 줘요.</p>`;
+    if (m.type === 'bed') body += `<p class="sub">${clock(m.by)}까지 침실에 들어가고 ${clock(m.quiet)} 넘어 조용히 자면 엄마나 아빠가 확인해 줘요.</p>`;
     else body += `<div class="acts">${m.acts.map((a, i) => `<button data-act="${i}" aria-pressed="${i === act}">${esc(a.name)}</button>`).join('')}</div>
       <div class="row"><button class="btn" data-shoot="start">시작 영상</button><button class="btn" data-shoot="startphoto">시작 사진</button></div>${m.photo ? '<button class="btn line" data-shoot="photo">다 했으면 사진 한 장으로 끝내기</button>' : ''}`;
   } else if (c.st === 'doing') body = `<div class="timer" data-from="${c.t1}"></div><p class="sub" id="left" data-min="${c.min || 0}"></p><div class="row"><button class="btn" data-shoot="end">끝 영상</button><button class="btn" data-shoot="endphoto">끝 사진</button></div>`;
   else if (c.st === 'wait') body = `<p class="sub">가족이 보고 OK를 누르면 끝나요.</p>`;
   else body = `<p class="sub">${esc(line(m, c))}</p>`;
   const show = !['todo', 'redo', 'doing'].includes(c.st);
-  /* 아이들 것은 부모 화면에서 올립니다. 낮 12시 전에는 어젯밤 것입니다. */
-  const beds = m.parent && !pending ? S.members.filter(p => { const k = p.type === 'bed' && (S.days[S.bed] || {})[p.id]; return k && !k.t1 && k.st !== 'rest' && !(S.bed < S.today && k.st === 'none'); }) : [];
+  /* 아이들 것은 부모 화면에서 한 번 눌러 확인합니다. 낮 12시 전에는 어젯밤 것입니다. */
+  const beds = m.parent ? S.members.filter(p => { const k = p.type === 'bed' && (S.days[S.bed] || {})[p.id]; return k && k.st !== 'rest' && !(S.bed < S.today && k.st === 'none'); }) : [];
   return `${canInstall() ? '<div class="bill inst"><span class="t"><b>홈 화면에 앱 넣기</b><br><span class="sub">아이콘만 누르면 바로 열려요</span></span><button class="small" data-do="install">설치</button></div>' : ''}<section class="mine"><div class="head"><p class="vow">${esc(m.promise)}</p>${show ? stamp(c.st) : ''}</div>
     ${show || c.st !== 'todo' ? '' : `<p class="sub">${practice ? '오늘은 연습이에요. 벌금은 내일부터 시작해요.' : `오늘 안 올리면 벌금 ${won(m.fine)}`}</p>`}${body}</section>
-    ${S.todo.length ? `<h2>확인해 주세요</h2>${S.todo.map(x => { const p = mem(x.m), k = S.days[x.date][x.m]; return `<button class="check" data-open="${x.date}|${x.m}"><span class="t"><b>${esc(p.name)}</b> ${ago(x.date)}<br><span class="sub">${k.st === 'quiet' ? '10시 넘어 조용히 잤나요?' : esc(k.act || '침실 들어가기')}</span></span><span class="go">보기</span></button>`; }).join('')}` : ''}
-    ${beds.length ? `<h2>아이들 침실 사진</h2><div class="people">${beds.map(p => `<div class="bill"><span class="t"><b>${esc(p.name)}</b> ${S.bed === S.today ? '오늘 밤' : '어젯밤'}<br><span class="sub">${clock(p.by)}까지 침실에 들어가기</span></span><button class="small" data-shoot="bed" data-kid="${p.id}" aria-label="${esc(p.name)} 침실 사진 올리기">사진 올리기</button></div>`).join('')}</div>` : ''}
+    ${S.todo.length ? `<h2>확인해 주세요</h2>${S.todo.map(x => { const p = mem(x.m), k = S.days[x.date][x.m]; return `<button class="check" data-open="${x.date}|${x.m}"><span class="t"><b>${esc(p.name)}</b> ${ago(x.date)}<br><span class="sub">${esc(k.act || p.promise)}</span></span><span class="go">보기</span></button>`; }).join('')}` : ''}
+    ${beds.length ? `<h2>아이들 ${S.bed === S.today ? '오늘 밤' : '어젯밤'}</h2><p class="sub">${clock(beds[0].by)}에 들어가고 ${clock(beds[0].quiet)} 넘어 조용히 자면 한 번 눌러 주세요. 엄마 아빠 중 한 사람만 누르면 돼요.</p><div class="people">${beds.map(p => { const k = S.days[S.bed][p.id], ok = k.st === 'ok'; return `<div class="bill"><span class="t"><b>${esc(p.name)}</b><br><span class="sub">${ok ? `${esc(mem(k.by)?.name || '')} 확인, 벌금 없음` : `안 누르면 벌금 ${won(p.fine)}`}</span></span><button class="small ${ok ? 'gray' : 'yes'}" data-kid="${p.id}" data-on="${ok ? '' : 1}" aria-label="${esc(p.name)} ${ok ? '확인 취소' : '확인'}">${ok ? '취소' : '확인'}</button></div>`; }).join('')}</div>` : ''}
     <h2>오늘 우리 가족</h2><div class="people">${S.members.map(p => { const k = S.days[S.today][p.id]; return `<button class="person" data-open="${S.today}|${p.id}">${stamp(k.st)}<span class="t"><b>${esc(p.name)}</b><br><span class="sub">${esc(line(p, k))}</span></span></button>`; }).join('')}</div>`;
 }
 function log() {
   const ds = Object.keys(S.days).filter(d => d.startsWith(S.month)).sort().reverse();
-  const short = (p, c) => c.st === 'fine' ? '−' + p.fine.toLocaleString() : { ok: 'OK', wait: '확인', quiet: '확인', doing: '하는 중', todo: '아직', redo: '다시', rest: '쉼', none: '연습' }[c.st];
+  const short = (p, c) => c.st === 'fine' ? '−' + p.fine.toLocaleString() : { ok: 'OK', wait: '확인', doing: '하는 중', todo: '아직', redo: '다시', rest: '쉼', none: '연습' }[c.st];
   return `<div class="month"><button data-month="-1" aria-label="지난달">‹</button><b>${+S.month.slice(0, 4)}년 ${+S.month.slice(5)}월</b><button data-month="1" aria-label="다음 달" ${S.month >= S.today.slice(0, 7) ? 'disabled' : ''}>›</button></div>
     ${ds.length ? `<table><thead><tr><th>날짜</th>${S.members.map(m => `<th>${esc(m.name)}</th>`).join('')}</tr></thead><tbody>${ds.map(d => `<tr><td>${+d.slice(8)}일 ${wk(d)}</td>${S.members.map(m => { const c = S.days[d][m.id] || { st: 'none' }; return `<td><button class="cell ${c.st}" data-open="${d}|${m.id}">${short(m, c)}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table>` : '<p class="sub">이 달에는 기록이 없어요.</p>'}`;
 }
@@ -270,15 +269,11 @@ app.addEventListener('click', e => {
   if (d.act) { act = +d.act; return draw(); }
   if (d.do === 'resend') return resend(b);
   if (d.do === 'install') return installSheet();
+  if (d.kid) return act_('kidok', { who: d.kid, date: S.bed, on: !!d.on }, b, d.on ? `${mem(d.kid).name}, 확인했어요.` : '확인을 취소했어요.');
   if (d.shoot) {
     if (d.shoot === 'end' || d.shoot === 'endphoto') {
       const c = S.days[S.mine][me.id], left = (c.min || 0) - Math.floor((now() - c.t1) / 60000);
       if (left > 0) return ask(`아직 ${left}분 남았어요`, '지금 끝내면 가족이 시간을 보고 OK를 안 할 수 있어요.', '그래도 내기', () => shoot(d.shoot));
-    }
-    if (d.shoot === 'bed') {
-      const p = mem(d.kid), x = new Date(now() + 9 * 3600000), late = S.bed < S.today || pad(x.getUTCHours()) + ':' + pad(x.getUTCMinutes()) > p.by;
-      if (late) return ask(`${clock(p.by)}이 지났어요`, `제때 들어갔으면 올려 주세요. 늦었으면 안 올리면 돼요.`, '제때 들어갔어요', () => shoot('bed', p.id));
-      return shoot('bed', p.id);
     }
     return shoot(d.shoot);
   }
@@ -320,10 +315,10 @@ async function media(date, who, id) {
 }
 function detail(date, who) {
   const m = mem(who), c = (S.days[date] || {})[who] || { st: 'none' }, my = mem(me.id);
-  const can = who !== me.id && (my.parent || m.parent), judge = can && c.st === 'wait', quiet = can && m.type === 'bed' && c.quietOpen && c.quiet === undefined && c.ok === true;
+  const can = who !== me.id && (my.parent || m.parent), judge = can && c.st === 'wait';
   const facts = [];
   if (c.t1) {
-    if (m.type === 'bed') facts.push(`${hm(c.t1)}에 ${esc(mem(c.by)?.name || '')} ${c.album ? '갤러리 사진 올림' : '사진 올림'}${c.late ? ` <b class="red">(${clock(m.by)} 지남)</b>` : ''}`);
+    if (m.type === 'bed') facts.push(`${hm(c.t1)}에 ${esc(mem(c.by)?.name || '')} 확인`);
     else if (c.photo) facts.push(`${hm(c.t1)}에 사진으로 냄${c.album ? ' (갤러리에서 고름)' : ''}`);
     else if (c.t2) facts.push(`${hm(c.t1)} 시작, ${hm(c.t2)} 끝. <b class="${mins(c) < c.min ? 'red' : ''}">${mins(c)}분 걸림</b>${c.album ? ' (갤러리 사진이 있음)' : ''}`);
     if (c.lag) facts.push('인터넷 때문에 나중에 올라왔어요');
@@ -334,8 +329,7 @@ function detail(date, who) {
   const d = sheet(`<div class="sheet"><h3>${esc(m.name)}, ${ago(date)}</h3><p class="sub">${esc(c.act || m.promise)}</p><p style="margin-top:6px">${facts.join('<br>') || esc(line(m, c))}</p>
     <div id="med">${(judge && clips.length) || shots.length ? '<p class="sub" style="margin-top:12px">불러오는 중…</p>' : ''}</div>
     ${judge ? `<div class="row"><button class="btn no" id="no" disabled>다시 찍기</button><button class="btn" id="yes" disabled>OK</button></div><p class="sub" style="margin-top:10px">${clips.length ? '누르면 영상은 지워지고 사진만 남아요.' : ''}</p>` : ''}
-    ${quiet ? `<p style="margin-top:14px"><b>${clock(m.quiet)} 넘어 조용히 잤나요?</b></p><div class="row"><button class="btn no" id="loud">떠들었어요</button><button class="btn" id="calm">조용히 잤어요</button></div>` : ''}
-    ${can && my.parent && !judge && !quiet && (c.st === 'fine' || c.st === 'todo' || c.st === 'rest') ? `<button class="btn line" id="rest">${c.st === 'rest' ? '쉬는 날 취소하기' : '아프거나 사정이 있어 벌금 빼기'}</button>` : ''}
+    ${can && my.parent && !judge && (c.st === 'fine' || c.st === 'todo' || c.st === 'rest') ? `<button class="btn line" id="rest">${c.st === 'rest' ? '쉬는 날 취소하기' : '아프거나 사정이 있어 벌금 빼기'}</button>` : ''}
     <button class="btn line" id="x">닫기</button></div>`);
   $('#x', d).onclick = () => d.close();
   const sent = c.t2 || c.t1, yes = $('#yes', d), no = $('#no', d);
@@ -346,7 +340,6 @@ function detail(date, who) {
       r.querySelectorAll('button').forEach(b => b.onclick = () => act_('judge', { date, who, ok: false, note: b.textContent, sent }, b, '다시 찍어 달라고 남겼어요.'));
     };
   }
-  if (quiet) { $('#calm', d).onclick = e => act_('quiet', { date, who, ok: true }, e.target); $('#loud', d).onclick = e => act_('quiet', { date, who, ok: false }, e.target); }
   const rest = $('#rest', d); if (rest) rest.onclick = () => act_('rest', { date, who, on: c.st !== 'rest' }, rest);
   (async () => {
     const box = $('#med', d);
@@ -356,26 +349,37 @@ function detail(date, who) {
       const mix = vs.length === 1 && c.t2, is = vs.length && !mix ? [] : await Promise.all((mix ? [c.sp ? shots[0] : shots[shots.length - 1]] : shots).map(i => media(date, who, i)));
       if (!d.isConnected) return;
       const film = vs.map((u, i) => `${vs.length > 1 || mix ? `<p class="sub" style="margin-top:12px">${mix && c.sp ? '끝' : ['시작', '끝'][i]} 영상</p>` : ''}<video src="${u}" controls playsinline preload="auto"></video>`).join('');
-      const still = is.length ? `<div class="shots">${is.map((u, i) => { const n = mix ? (c.sp ? '시작' : '끝') + ' 사진' : cap(i); return `<figure><img src="${u}" alt="${n}"><figcaption>${n}</figcaption></figure>`; }).join('')}</div>` : '';
+      const still = is.length ? `<div class="shots">${is.map((u, i) => { const n = mix ? (c.sp ? '시작' : '끝') + ' 사진' : cap(i); return `<figure><button class="big" aria-label="${n} 크게 보기"><img src="${u}" alt="${n}"></button><figcaption>${n}</figcaption></figure>`; }).join('')}</div><p class="sub">사진을 누르면 크게 보여요.${judge ? ' 화면의 시간과 칼로리를 보고 확인해 주세요.' : ''}</p>` : '';
       box.innerHTML = c.sp ? still + film : film + still;
+      box.querySelectorAll('.big').forEach(b => b.onclick = () => bigger($('img', b)));
       if (yes) yes.disabled = no.disabled = false;
     } catch (e) { box.innerHTML = `<p class="red" style="margin-top:12px">${esc(e.message)}</p>`; }
   })();
 }
 
+/* 사진 크게 보기: 누르면 두 배로, 한 번 더 누르면 원래대로 */
+function bigger(img) {
+  const d = sheet(`<div class="zoom"><img src="${img.src}" alt="${esc(img.alt)}"></div><button class="btn line" id="zx">닫기</button>`, 'zoom'), z = $('.zoom', d), i = $('img', d);
+  $('#zx', d).onclick = () => d.close();
+  i.onclick = e => {
+    const r = i.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    if (i.classList.toggle('x2')) { z.scrollLeft = x * i.offsetWidth - z.clientWidth / 2; z.scrollTop = y * i.offsetHeight - z.clientHeight / 2; }
+  };
+}
+
 /* ---------- 카메라 ---------- */
 const MAX = 15, MIN = 3;
-const HINT = { start: '얼굴과 운동하는 모습이 보이게 찍어요', end: '얼굴과 마지막 모습이 보이게 찍어요', startphoto: '시작하는 내 모습이나 기계 화면을 찍어요', endphoto: '시간이 보이는 화면이나 마지막 모습을 찍어요', bed: '침실에 들어간 모습을 찍어요', photo: '시간이 보이는 화면이나 내 모습을 찍어요' };
-const isPhoto = kind => ['photo', 'bed', 'startphoto', 'endphoto'].includes(kind);
+const HINT = { start: '얼굴과 운동하는 모습이 보이게 찍어요', end: '얼굴과 마지막 모습이 보이게 찍어요', startphoto: '시작하는 내 모습이나 기계 화면을 찍어요', endphoto: '시간이 보이는 화면이나 마지막 모습을 찍어요', photo: '시간이 보이는 화면이나 내 모습을 찍어요' };
+const isPhoto = kind => ['photo', 'startphoto', 'endphoto'].includes(kind);
 /* 사진은 갤러리를 바로 열고, 영상은 카메라를 엽니다. */
-function shoot(kind, kid) { return isPhoto(kind) ? pick(f => camera(kind, kid, f)) : camera(kind, kid); }
+function shoot(kind) { return isPhoto(kind) ? pick(f => camera(kind, f)) : camera(kind); }
 function pick(fn) {
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.hidden = true; i.className = 'pickfile';
   document.querySelectorAll('.pickfile').forEach(x => x.remove()); document.body.append(i);
   i.onchange = () => { const f = i.files[0]; i.remove(); if (f) fn(f); };
   i.click();
 }
-async function camera(kind, kid, file) {
+async function camera(kind, file) {
   let stream, rec, facing = isPhoto(kind) ? 'environment' : 'user', alive = true, url, flipping = false, countT, dark = false;
   const photo = isPhoto(kind), who = me.id, chosen = act;
   const d = sheet(`<div class="in"><div class="bar"><button id="cx">닫기</button><button id="cf">카메라 바꾸기</button></div><div class="view"></div><div class="foot"></div></div>`, 'cam');
@@ -467,9 +471,9 @@ async function camera(kind, kid, file) {
     again.onclick = fromAlbum ? () => pick(load) : open;
     if ($('#cam2', foot)) $('#cam2', foot).onclick = open;
     up.onclick = () => run(up, async () => {
-      pending = { who, kid, kind, act: chosen, blob, shots, album: fromAlbum, at, uid: at + '-' + Math.random().toString(36).slice(2) };
+      pending = { who, kind, act: chosen, blob, shots, album: fromAlbum, at, uid: at + '-' + Math.random().toString(36).slice(2) };
       await keep(pending);
-      try { await send(); d.close(); draw(); toast(kind === 'start' || kind === 'startphoto' ? '시작! 끝나면 마지막 모습을 찍어요.' : kind === 'bed' ? '올렸어요. 10시 넘어 조용히 잤는지도 눌러 주세요.' : '올렸어요. 가족이 보고 OK를 눌러 줘요.'); }
+      try { await send(); d.close(); draw(); toast(kind === 'start' || kind === 'startphoto' ? '시작! 끝나면 마지막 모습을 찍어요.' : '올렸어요. 가족이 보고 OK를 눌러 줘요.'); }
       catch (e) { d.close(); draw(); throw e; }
     });
   }
@@ -493,7 +497,7 @@ const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onlo
 async function send() {
   const p = pending;
   try {
-    const s = await call('upload', { kind: p.kind, who: p.kid, act: p.act, mime: p.blob ? p.blob.type : '', data: p.blob ? await b64(p.blob) : '', shots: p.shots, album: p.album, age: Date.now() - p.at, uid: p.uid, month });
+    const s = await call('upload', { kind: p.kind, act: p.act, mime: p.blob ? p.blob.type : '', data: p.blob ? await b64(p.blob) : '', shots: p.shots, album: p.album, age: Date.now() - p.at, uid: p.uid, month });
     pending = null; await keep(null); take(s);
   } catch (e) {
     /* 저장소가 이유를 말하며 거절한 것만 버립니다. 잠깐 붐빈 경우는 남겨 둡니다. */
